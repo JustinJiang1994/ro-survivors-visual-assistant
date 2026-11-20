@@ -592,6 +592,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     private func act(_ name: String, observations: [TextObservation], match: (String) -> Bool) {
         guard runActive else { return }
+        // A selected card animates out before battle resumes. OCR names may
+        // change during that animation; do not send another column key then.
+        if name.hasPrefix("选卡 "), lastAction.hasPrefix("选卡 "), Date().timeIntervalSince(actionAt) < 1.2 { return }
         if lastAction == name {
             guard Date().timeIntervalSince(actionAt) > 2 else { return }
             if actionAttempts >= 3 {

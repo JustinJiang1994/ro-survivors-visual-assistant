@@ -111,11 +111,15 @@ enum MageCardPolicy {
         for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where observations.contains(where: { $0.y < 0.74 && optionMatches($0.text, keyword: item) }) { return item }
         // Unknown equipment still has three visible card columns. Prefer a
         // rarity label, then a concrete card text inside the picker body.
-        let candidates = observations.filter { $0.y > 0.18 && $0.y < 0.70 && $0.x > 0.10 && $0.x < 0.90 && $0.text.count > 2 && !$0.text.contains("選擇") && !$0.text.contains("選一張") }
+        let candidates = observations.filter {
+            $0.y > 0.18 && $0.y < 0.70 && $0.x > 0.10 && $0.x < 0.90 && $0.text.count > 2 &&
+            !$0.text.contains("選擇") && !$0.text.contains("選一張") &&
+            !["GMT", "維護", "伺服器", "Beta", "update", "Maint", "minutes", "take about"].contains(where: $0.text.contains)
+        }
         for rarity in ["傳說", "史詩", "稀有"] {
             if let item = candidates.first(where: { $0.text.contains(rarity) }) { return item.text }
         }
-        return candidates.sorted { $0.y > $1.y }.first?.text
+        return candidates.filter { $0.y < 0.55 }.sorted { $0.y > $1.y }.first?.text
     }
 }
 

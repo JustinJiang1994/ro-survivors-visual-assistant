@@ -84,6 +84,8 @@ import Foundation
   precondition(VisualScene.classify(smallHUD + [obs("你死了 返回角色")]) == .result)
   precondition(VisualScene.classify([obs("寶箱 30z"), obs("00:11")]) != .battle)
   precondition(VisualScene.classify(plaza + [obs("雞度 敵人數量 敵人傷害 戰利品×1 前征野外")]) == .menu, "Difficulty dialog must mask plaza even with corrupt title/button OCR")
-  print("73 visual classification/card policy checks passed")
+  let banner = [TextObservation(text:"GMT+8 下午07:45",confidence:1,x:0.3,y:0.63,width:0.2,height:0.03), TextObservation(text:"0.7.7 update. Maintenance will take about 50 minutes.",confidence:1,x:0.33,y:0.60,width:0.4,height:0.03)]
+  precondition(MageCardPolicy.choose(banner) == nil, "Closing picker with only maintenance banner must not select another card")
+  print("74 visual classification/card policy checks passed")
  }
 }

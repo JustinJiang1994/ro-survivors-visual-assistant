@@ -103,6 +103,8 @@ import Foundation
   precondition(VisualHealth.fraction([hp("82 / 82")]) == 1)
   precondition(VisualHealth.fraction([hp("0 / 0")]) == nil)
   precondition(VisualHealth.fraction([obs("技能 1/4")]) == nil)
-  print("90 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("暫離 你已5分鐘沒有動作，已離開遊戲 接受 開始遊戲")]) == .away)
+  precondition(VisualScene.classify([obs("接受 開始遊戲")]) == .title, "Generic acceptance text must not authorize dismissing an unknown dialog")
+  print("92 visual classification/card policy checks passed")
  }
 }

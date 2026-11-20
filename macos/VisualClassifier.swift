@@ -1,0 +1,72 @@
+import Foundation
+import Vision
+
+struct TextObservation: Codable {
+    let text: String
+    let confidence: Float
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+}
+
+enum VisualScene: String, Codable {
+    case title, lobby, battle, picker, result, menu, paused, unknown
+
+    static func classify(_ observations: [TextObservation]) -> VisualScene {
+        let text = observations.map(\.text).joined(separator: " ").lowercased()
+        if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }
+        if text.contains("你死了") || text.contains("返回角色") { return .result }
+        if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("升級！") { return .picker }
+        if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") { return .menu }
+        if text.contains("噴泉廣場") || text.contains("與隊長交談") || text.contains("選擇大廳") { return .lobby }
+        if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }
+        if text.contains("普隆德拉在等著你") || text.contains("開始遊戲") || text.contains("建立帳號") { return .title }
+        return .unknown
+    }
+}
+
+enum MageCardPolicy {
+    static func choose(_ observations: [TextObservation]) -> String? {
+        let text = observations.map(\.text).joined(separator: " ")
+        let health = observations.compactMap { item -> Double? in
+            let pattern = #"(\d+)\s*/\s*(\d+)"#
+            guard let range = item.text.range(of: pattern, options: .regularExpression) else { return nil }
+            let numbers = item.text[range].split(separator: "/").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            return numbers.count == 2 && numbers[1] > 0 ? numbers[0] / numbers[1] : nil
+        }.first
+        if let health, health < 0.4 {
+            for item in ["護甲", "生命", "回復"] where text.contains(item) { return item }
+        }
+        for item in ["火箭術", "冰箭術", "雷擊術", "護甲", "生命", "回復"] where text.contains(item) { return item }
+        return nil
+    }
+}
+
+enum VisualOCR {
+    static func inspect(_ image: CGImage) -> [TextObservation] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["zh-Hant", "en-US"]
+        request.usesLanguageCorrection = true
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).compactMap { item in
+            guard let candidate = item.topCandidates(1).first else { return nil }
+            let bounds = item.boundingBox
+            return TextObservation(text: candidate.string, confidence: candidate.confidence,
+                                   x: bounds.minX, y: bounds.minY,
+                                   width: bounds.width, height: bounds.height)
+        }
+    }
+}
+
+ enum VisualPosition {
+    static func read(_ observations: [TextObservation]) -> String? {
+        for item in observations where item.x > 0.7 && item.y > 0.8 {
+            if let range = item.text.range(of: #"\d+\s*[,，]\s*\d+"#, options: .regularExpression) {
+                return "(" + String(item.text[range]).replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "（", with: "(").replacingOccurrences(of: "）", with: ")").replacingOccurrences(of: "，", with: ",") + ")"
+            }
+        }
+        return nil
+    }
+ }

@@ -22,13 +22,15 @@ import AppKit
   precondition(abs(magnetMap.minimapPlayer!.y-0.210)<0.01)
   let elite = VisualBattle.inspect(images[5])
   precondition(elite.threats.contains { $0.x > 0.92 && $0.y > 0.74 && $0.pixels > 100 }, "Orange elite Poring must be detected")
-  let night = VisualBattle.inspect(images[6])
+  let night = VisualBattle.inspect(images[6], bossHUD: true)
   precondition(night.hazards.contains { $0.x > 0.62 && $0.y > 0.5 && $0.width > 0.05 }, "Boss charge telegraph must be detected")
   precondition(night.threats.contains { abs($0.x-0.645)<0.03 && abs($0.y-0.513)<0.03 && $0.pixels > 100 }, "Blue night boss is a threat, not loot")
   precondition(elite.minimapClearance.count == 4 && elite.minimapClearance[1] < elite.minimapClearance[2], "Eastern rock edge is darker than the northern path")
   let road = VisualBattle.inspect(images[7])
   precondition(!road.threats.contains { $0.x > 0.1 && $0.x < 0.30 && $0.y > 0.4 && $0.y < 0.75 }, "Empty tan road is not orange enemies")
   precondition(road.threats.contains { abs($0.x-0.394)<0.02 && abs($0.y-0.444)<0.02 }, "Road filtering must retain visible Poring")
-  print("17 real-frame sprite/minimap/loot/hazard regression checks passed")
+  precondition(!night.threats.contains { $0.x > 0.25 && $0.x < 0.75 && $0.y < 0.26 }, "Boss HUD is not an enemy")
+  precondition(night.bossHealthFraction! > 0.3 && night.bossHealthFraction! < 0.5, "Visible boss bar is about forty percent")
+  print("19 real-frame sprite/minimap/loot/hazard regression checks passed")
  }
 }

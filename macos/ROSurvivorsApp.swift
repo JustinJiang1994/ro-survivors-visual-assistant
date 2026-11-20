@@ -585,7 +585,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let textRects = observations.filter {
                     $0.text.range(of: #"^[0-9]+$"#, options: .regularExpression) != nil && $0.y < 0.82 && $0.y > 0.2
                 }.map { CGRect(x: $0.x-0.008, y: 1-$0.y-$0.height-0.008, width: $0.width+0.016, height: $0.height+0.016) }
-                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects) : BattlePerception()
+                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: observations.contains { $0.text.contains("頭目") }) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing else { return }

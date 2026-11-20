@@ -16,6 +16,7 @@ struct VisualHazard: Codable {
 }
 struct BattlePerception: Codable {
     var hazards: [VisualHazard] = []
+    var bossHealthFraction: Double?
     var minimapClearance: [Double] = [] // left, right, up, down; rendered brightness
     var player: VisualTarget?
     var threats: [VisualTarget] = []
@@ -25,7 +26,7 @@ struct BattlePerception: Codable {
     var magnets: [VisualTarget] = []
 }
 enum VisualBattle {
-    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = []) -> BattlePerception {
+    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
         var bytes = [UInt8](repeating: 0, count: w*h*4)
         let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -48,6 +49,7 @@ enum VisualBattle {
             }
             // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
             if ny < 0.17 || ny > 0.85 || (nx > 0.80 && ny < 0.34) { continue }
+            if bossHUD && nx > 0.25 && nx < 0.75 && ny < 0.26 { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if r > 190 && r > g*15/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
@@ -60,6 +62,16 @@ enum VisualBattle {
             else if b > 90 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
+        if bossHUD {
+            let y = Int(Double(h)*0.233), left = Int(Double(w)*0.262), right = Int(Double(w)*0.738)
+            var filled = 0
+            for x in left..<right {
+                let i=(y*w+x)*4
+                let r=Int(bytes[i]), g=Int(bytes[i+1]), b=Int(bytes[i+2])
+                if r > 150 && g > 60 && r > b*13/10 && g > b { filled += 1 }
+            }
+            result.bossHealthFraction = Double(filled)/Double(right-left)
+        }
         for start in mask.indices where mask[start] != 0 {
             let kind = mask[start]
             var queue = [start], next = 0, sx = 0, sy = 0

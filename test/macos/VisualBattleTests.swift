@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 4)
+  precondition(paths.count == 5)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -17,6 +17,9 @@ import AppKit
   precondition(emptyMap.minimapPlayer != nil && emptyMap.chests.isEmpty, "Arrow border is not a chest")
   precondition(emptyMap.drops.contains { abs($0.x-0.36)<0.02 && abs($0.y-0.676)<0.02 }, "Ground gem must be detected")
   precondition(!emptyMap.drops.contains { abs($0.x-0.47)<0.02 && abs($0.y-0.48)<0.02 }, "Tiny player projectile pixels are not loot")
-  print("9 real-frame sprite/minimap/loot regression checks passed")
+  let magnetMap = VisualBattle.inspect(images[4])
+  precondition(magnetMap.magnets.contains { abs($0.y-0.195)<0.01 })
+  precondition(abs(magnetMap.minimapPlayer!.y-0.210)<0.01)
+  print("11 real-frame sprite/minimap/loot regression checks passed")
  }
 }

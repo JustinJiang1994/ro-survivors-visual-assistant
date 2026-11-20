@@ -14,6 +14,7 @@ struct BattlePerception: Codable {
     var drops: [VisualTarget] = []
     var minimapPlayer: VisualTarget?
     var chests: [VisualTarget] = []
+    var magnets: [VisualTarget] = []
 }
 enum VisualBattle {
     static func inspect(_ image: CGImage, excluding textRects: [CGRect] = []) -> BattlePerception {
@@ -70,7 +71,10 @@ enum VisualBattle {
             else if kind == 3 && n >= 6 && n < 70 { result.drops.append(target) }
             else if kind == 4 && n >= 5 && n < 60 { result.chests.append(target) }
             else if kind == 5 && n >= 5 && n < 60 {
-                if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
+                let center = (sy/n*w + sx/n)*4
+                if bytes[center] < 170 {
+                    result.magnets.append(target)
+                } else if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
             }
         }
         if let player=result.player {

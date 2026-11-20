@@ -36,6 +36,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastCapture = Date.distantPast
     private var latestFrame: CGImage?
     private var perception = BattlePerception()
+    private var rememberedChest: VisualTarget?
+    private var chestSeenAt = Date.distantPast
+    private var lastChestGold: Int?
     private var lastPlayer: VisualTarget?
     private var playerSeenAt = Date.distantPast
     private var movementReason = "baseline"
@@ -99,14 +102,31 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let urgent = perception.player.map { player in
             perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.10 }
         } ?? true
+        if !urgent, let marker = perception.minimapPlayer,
+           let magnet = perception.magnets.first {
+            let dx = magnet.x-marker.x, dy = (magnet.y-marker.y)*0.67
+            key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+            movementReason = "小地图磁铁拾取"
+        }
         let money = observations.filter { $0.y > 0.85 && $0.x > 0.45 && $0.x < 0.65 }
             .sorted { $0.x < $1.x }.compactMap { item -> Int? in
                 guard let range = item.text.range(of: #"\d+\s*z"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
                 return Int(item.text[range].filter { $0.isNumber })
             }
+        if let gold = money.first {
+            if let previous = lastChestGold, gold < previous { rememberedChest = nil }
+            lastChestGold = gold
+        }
+        if let marker = perception.minimapPlayer,
+           let seen = perception.chests.min(by: { hypot($0.x-marker.x,$0.y-marker.y) < hypot($1.x-marker.x,$1.y-marker.y) }) {
+            rememberedChest = seen
+            chestSeenAt = Date()
+        }
+        let chestTargets = perception.chests.isEmpty && Date().timeIntervalSince(chestSeenAt) < 30
+            ? rememberedChest.map { [$0] } ?? [] : perception.chests
         if !urgent, money.count >= 2, money[0] >= money[1],
            let marker = perception.minimapPlayer,
-           let chest = perception.chests.min(by: {
+           let chest = chestTargets.min(by: {
                hypot($0.x-marker.x,$0.y-marker.y) < hypot($1.x-marker.x,$1.y-marker.y)
            }) {
             let dx = chest.x-marker.x, dy = (chest.y-marker.y)*0.67
@@ -244,6 +264,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         runOrigin = "unknown"
         chosenCards = []
         movementStep = 0
+        rememberedChest = nil
+        lastChestGold = nil
         lastPosition = nil
         stationaryFrames = 0
         enteredBattle = false
@@ -305,6 +327,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 enteredBattle = false
                 resultSaved = false
                 chosenCards = []
+                rememberedChest = nil
+                lastChestGold = nil
                 lastPosition = nil
                 stationaryFrames = 0
                 lastAction = ""

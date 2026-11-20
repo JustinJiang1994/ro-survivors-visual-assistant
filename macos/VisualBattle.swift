@@ -66,6 +66,7 @@ enum VisualBattle {
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             if lootPhase && r > 210 && g > 135 && g < 225 && b < 140 && r > g*11/10 && g > b*14/10 { mask[y*w+x] = 9 }
             else if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
+            else if r > 170 && g > 145 && b < 100 && g > b*2 { mask[y*w+x] = 10 }
             else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
             else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
             else if r > 145 && r > g*125/100 && (b > g*90/100 || (r > 210 && g > 90 && b > g*80/100)) && b < r { mask[y*w+x] = 2 }
@@ -113,6 +114,15 @@ enum VisualBattle {
             if playerBar {
                 // The green fill shrinks leftward, but the full bar remains centered.
                 if result.player == nil || n > result.player!.pixels { result.player=VisualTarget(x:0.5,y:target.y,pixels:n) }
+            } else if (kind == 1 || kind == 10), n >= 4 {
+                let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
+                let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
+                // Health bars stay visible through trees even when sprite colors
+                // are hidden. Exclude the camera-centered player's own bar.
+                let ownBar = abs(target.x-0.5) < 0.04 && abs(target.y-0.56) < 0.025
+                if !ownBar && height <= 3 && width >= 3 && width >= height*3 && width <= 20 {
+                    result.threats.append(VisualTarget(x:target.x,y:target.y-0.04,pixels:n))
+                }
             } else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 8 && n >= 70 && n < 1500 { result.threats.append(target); result.blueThreats.append(target) }
             else if kind == 7 && n >= 40 && n < 1500 && target.y < 0.80 { result.threats.append(target) }

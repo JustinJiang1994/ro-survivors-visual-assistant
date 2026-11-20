@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 19)
+  precondition(paths.count == 20)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -62,6 +62,9 @@ import AppKit
   precondition(victory.chests.contains { abs($0.x-0.8993)<0.002 && abs($0.y-0.2193)<0.01 }, "Nearby genuine chest remains visible")
   let gold = VisualBattle.inspect(images[17],lootPhase:true)
   let toast = CGRect(x:0.27,y:0.33,width:0.46,height:0.085)
+  let hidden = VisualBattle.inspect(images[19],excluding:[toast])
+  precondition(hidden.threats.contains { $0.x > 0.35 && $0.x < 0.41 && $0.y > 0.51 && $0.y < 0.56 }, "Yellow enemy bar through canopy must produce a threat")
+  precondition(!hidden.threats.contains { abs($0.x-0.5)<0.035 && $0.y>0.49 && $0.y<0.58 }, "Player bar must not become its own threat")
   let obscured = VisualBattle.inspect(images[18], excluding:[toast])
   precondition(obscured.player != nil, "Toast mask must retain visible player health bar")
   precondition(!obscured.drops.contains { toast.contains(CGPoint(x:$0.x,y:$0.y)) }, "Announcement text is not collectible")
@@ -102,6 +105,6 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("43 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("45 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

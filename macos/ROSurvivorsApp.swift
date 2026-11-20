@@ -22,6 +22,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var completedRuns = 0
     private var chosenCards: [String] = []
     private var lastAction = ""
+    private var actionAttempts = 0
     private var actionAt = Date.distantPast
     private var enteredBattle = false
     private var resultSaved = false
@@ -245,14 +246,25 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private func act(_ name: String, observations: [TextObservation], match: (String) -> Bool) {
         guard runActive else { return }
         if lastAction == name {
-            if Date().timeIntervalSince(actionAt) > 12 { stopRun("\(name) 后画面未变化") }
-            return
-        }
+            guard Date().timeIntervalSince(actionAt) > 2 else { return }
+            if actionAttempts >= 3 { stopRun("\(name) 重试后画面未变化"); return }
+        } else { actionAttempts = 0 }
         guard let target = observations.first(where: { $0.confidence >= 0.25 && match($0.text) }) else {
             if Date().timeIntervalSince(actionAt) > 20 { stopRun("持续无法定位 \(name)") }
             return
         }
-        if clickVisual(target) { lastAction = name; actionAt = Date(); status.stringValue = "已点击 \(name)，等待画面确认" }
+        let sent: Bool
+        if name.hasPrefix("选卡 ") {
+            // The picker visibly documents 1–3. Use its OCR column to select
+            // locally without relying on inactive-window mouse acceptance.
+            let center = target.x + target.width / 2
+            let key: CGKeyCode = center < 0.37 ? 18 : (center < 0.63 ? 19 : 20)
+            window?.makeFirstResponder(webView)
+            sendKey(key, down: true)
+            sendKey(key, down: false)
+            sent = true
+        } else { sent = clickVisual(target) }
+        if sent { actionAttempts += 1; lastAction = name; actionAt = Date(); status.stringValue = "已发送 \(name)，等待画面确认" }
         else { stopRun("无法发送 \(name)") }
     }
 
@@ -354,7 +366,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     private func sendKey(_ key: CGKeyCode, down: Bool) {
         guard let window else { return }
-        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w"]
+        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3"]
         guard let event = NSEvent.keyEvent(with: down ? .keyDown : .keyUp,
             location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: chars[key] ?? "",

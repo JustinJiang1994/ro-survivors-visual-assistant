@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 16)
+  precondition(paths.count == 17)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -56,6 +56,10 @@ import AppKit
   precondition(afternoon.threats.contains { abs($0.x-0.54)<0.03 && abs($0.y-0.48)<0.03 }, "Adjacent afternoon Poring must be visible to avoidance")
   let boots = VisualBattle.inspect(images[15])
   precondition(!boots.drops.contains { abs($0.x-0.49)<0.025 && abs($0.y-0.54)<0.025 }, "Purple boots inside the player silhouette are not a loot destination")
+  let victory = VisualBattle.inspect(images[16])
+  precondition(victory.drops.isEmpty, "Bottom equipment icons must not pull victory loot movement downward")
+  precondition(!victory.chests.contains { abs($0.x-0.9065)<0.002 && abs($0.y-0.213)<0.002 }, "Gold player-arrow fragment is not a new boss chest")
+  precondition(victory.chests.contains { abs($0.x-0.8993)<0.002 && abs($0.y-0.2193)<0.01 }, "Nearby genuine chest remains visible")
   let offsets = VisualMap.chestSearchOffsets
   for x in -6...6 { for y in -6...6 {
     var distance = Double.infinity
@@ -89,6 +93,6 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("34 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("37 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

@@ -60,7 +60,8 @@ enum VisualBattle {
                 continue
             }
             // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
-            if ny < 0.17 || ny > 0.85 || (nx > 0.80 && ny < 0.34) { continue }
+            if ny < 0.17 || ny > 0.85 || (nx > 0.80 && ny < 0.34)
+                || (nx > 0.34 && nx < 0.66 && ny > 0.78) { continue }
             if bossHUD && nx > 0.25 && nx < 0.75 && ny < 0.26 { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
@@ -131,6 +132,10 @@ enum VisualBattle {
                     result.magnets.append(target)
                 } else if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
             }
+        }
+        // Tiny gold fragments attached to the player arrow are not new chests.
+        if let marker = result.minimapPlayer {
+            result.chests.removeAll { $0.pixels <= 6 && hypot($0.x-marker.x, ($0.y-marker.y)*0.67) < 0.0045 }
         }
         if let marker = result.minimapPlayer {
             let mx = Int(marker.x*Double(w)), my = Int(marker.y*Double(h))

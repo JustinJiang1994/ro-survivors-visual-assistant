@@ -268,3 +268,13 @@ enum VisualSteering {
         return directions.max { score($0) < score($1) }?.2 ?? preferred
     }
 }
+
+// A normal spell cast can pause motion for around 1.8 seconds. Recovery must
+// require a longer observed stall, otherwise it overrides safe movement on open ground.
+enum VisualMotion {
+    static func isStalled(_ trail: [(Date,Double,Double)]) -> Bool {
+        guard let first = trail.first, let last = trail.last,
+              last.0.timeIntervalSince(first.0) >= 2.4 else { return false }
+        return hypot(last.1-first.1,last.2-first.2) < 2
+    }
+}

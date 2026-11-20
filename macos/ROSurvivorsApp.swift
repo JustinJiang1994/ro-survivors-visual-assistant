@@ -270,10 +270,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let x = coordinates[0], y = coordinates[1]
             let now = Date()
             positionTrail.append((now,x,y))
-            positionTrail.removeAll { now.timeIntervalSince($0.0) > 1.5 }
-            if let first = positionTrail.first, now.timeIntervalSince(first.0) > 0.9 {
-                lowDisplacement = hypot(x-first.1,y-first.2) < 2
-            }
+            positionTrail.removeAll { now.timeIntervalSince($0.0) > 3.2 }
+            lowDisplacement = VisualMotion.isStalled(positionTrail)
             if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 13 : 1 }
             if (y < 80 && key == 1) || (y > 320 && key == 13) { key = x < 200 ? 2 : 0 }
         }

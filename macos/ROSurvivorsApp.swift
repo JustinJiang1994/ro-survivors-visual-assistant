@@ -18,6 +18,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var observing = false
     private var pending = false
     private var runActive = false
+    private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var completedRuns = 0
     private var chosenCards: [String] = []
     private var lastAction = ""
@@ -33,6 +34,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastCapture = Date.distantPast
     private var latestFrame: CGImage?
     private var perception = BattlePerception()
+    private var lastPlayer: VisualTarget?
+    private var playerSeenAt = Date.distantPast
     private var movementReason = "baseline"
 
     private func releaseMovement() {
@@ -89,7 +92,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         sendKey(key, down: true)
         let work = DispatchWorkItem { [weak self] in self?.releaseMovement() }
         releaseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     init() {
@@ -310,7 +313,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
         let record = RunRecord(stage: "普隆德拉原野", date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
-                               codeVersion: (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown")
+                               codeVersion: buildVersion)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try JSONEncoder().encode(record).write(to: directory.appendingPathComponent(name), options: .atomic)
@@ -396,7 +399,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         timer?.invalidate()
         timer = nil
         if observing {
-            timer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak self] _ in self?.inspectFrame() }
+            timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in self?.inspectFrame() }
             inspectFrame()
         } else {
             if runActive { stopRun("视觉观察已暂停") }
@@ -428,6 +431,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     }
                     self.latestFrame = cgImage
                     self.perception = perception
+                    if let player = perception.player { self.lastPlayer = player; self.playerSeenAt = Date() }
+                    else if scene == .battle && Date().timeIntervalSince(self.playerSeenAt) < 8 {
+                        self.perception.player = self.lastPlayer
+                        if let player = self.lastPlayer {
+                            self.perception.threats.removeAll { abs($0.x-player.x) < 0.04 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
+                        }
+                    }
                     if self.runActive && Date().timeIntervalSince(self.lastCapture) >= 5 {
                         self.lastCapture = Date()
                         self.captureEvidence(cgImage, scene: scene, observations: observations)

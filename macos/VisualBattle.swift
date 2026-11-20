@@ -29,12 +29,13 @@ enum VisualBattle {
         for y in 0..<h { for x in 0..<w {
             let nx = Double(x)/Double(w), ny = Double(y)/Double(h)
             // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
-            if ny < 0.17 || ny > 0.82 || (nx > 0.80 && ny < 0.34) { continue }
+            if ny < 0.17 || ny > 0.77 || (nx > 0.80 && ny < 0.34) { continue }
             let i = (y*w+x)*4
             let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
-            else if r > 150 && r > g*12/10 && b > g*105/100 && b < r { mask[y*w+x] = 2 }
+            else if r > 145 && r > g*125/100 && b > g*75/100 && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
+            else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 45 { mask[y*w+x] = 2 }
             else if b > 110 && b > r*12/10 && b > g*115/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()

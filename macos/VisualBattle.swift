@@ -347,3 +347,34 @@ enum VisualMotion {
         return hypot(last.1-first.1,last.2-first.2) < 2
     }
 }
+
+// HUD damage is independent evidence when canopies hide nearby enemies.
+// Retreat only toward recently traversed, higher-health positions, never a
+// hard-coded map coordinate. A short lease bridges one missing OCR frame.
+struct VisualRetreat {
+    private var history: [(time: Date, health: Double, x: Double, y: Double)] = []
+    private var target: [Double]?
+    private var until = Date.distantPast
+
+    mutating func observe(health: Double?, world: [Double], at now: Date) -> [Double]? {
+        guard world.count == 2 else { return nil }
+        history.removeAll { now.timeIntervalSince($0.time) > 6 }
+        if now >= until || target.map({ hypot($0[0]-world[0],$0[1]-world[1]) < 4 }) == true {
+            target = nil
+        }
+        if let health, health >= 0, health <= 1 {
+            if target == nil {
+                let safe = history.filter {
+                    now.timeIntervalSince($0.time) >= 1.5 && $0.health-health >= 0.18 &&
+                    hypot($0.x-world[0],$0.y-world[1]) >= 6 && hypot($0.x-world[0],$0.y-world[1]) <= 40
+                }
+                if let point = safe.max(by: { $0.health < $1.health }) {
+                    target = [point.x, point.y]
+                    until = now.addingTimeInterval(2)
+                }
+            }
+            history.append((now,health,world[0],world[1]))
+        }
+        return target
+    }
+}

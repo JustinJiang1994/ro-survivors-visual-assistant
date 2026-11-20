@@ -57,6 +57,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastPosition: String?
     private var positionTrail: [(Date, Double, Double)] = []
     private var stationaryFrames = 0
+    private var damageRetreat = VisualRetreat()
     private var lastCapture = Date.distantPast
     private var latestFrame: CGImage?
     private var perception = BattlePerception()
@@ -117,6 +118,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // The former nine-second legs carried ranged drops off screen.
         let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
+        let retreatTarget = damageRetreat.observe(health: VisualHealth.fraction(observations), world: world, at: Date())
         let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
         var key: CGKeyCode = 2
         if world.count == 2 {
@@ -133,7 +135,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return (primary == 0 || primary == 2) ? (dy > 0 ? 1 : 13) : (dx > 0 ? 2 : 0)
         }
         movementReason = "出生点附近循环收集"
-        let criticalHealth = VisualHealth.fraction(observations).map { $0 < 0.4 } ?? false
+        let criticalHealth = retreatTarget != nil || (VisualHealth.fraction(observations).map { $0 < 0.4 } ?? false)
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
             var vx = 0.0, vy = 0.0
@@ -164,9 +166,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         // Minimap targets are visual landmarks; urgent contact overrides loot.
-        let urgent = perception.player.map { player in
+        let urgent = retreatTarget != nil || (perception.player.map { player in
             perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < (criticalHealth ? 0.23 : 0.10) }
-        } ?? true
+        } ?? true)
         if !urgent, let player = perception.player {
             let safeDrops = perception.drops.filter { drop in
                 let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
@@ -312,6 +314,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "战后拾取：未见可达目标，等待新画面"
                 return
             }
+        }
+        if !victoryLoot, let retreatTarget, world.count == 2 {
+            let dx = retreatTarget[0]-world[0], dy = world[1]-retreatTarget[1]
+            key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+            plannedPrimary = key
+            secondary = diagonal(dx,dy,key)
+            movementReason = "短时失血：沿已走路线撤退"
         }
         let preferred = Set([Optional(key), secondary].compactMap { $0 })
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world)
@@ -553,6 +562,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         chestCostFrames = 0
         lastPosition = nil
         stationaryFrames = 0
+        damageRetreat = VisualRetreat()
         enteredBattle = false
         resultSaved = false
         lastAction = ""
@@ -704,6 +714,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 lastPosition = nil
                 positionTrail.removeAll()
                 stationaryFrames = 0
+                damageRetreat = VisualRetreat()
                 lastAction = ""
                 if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }
             }

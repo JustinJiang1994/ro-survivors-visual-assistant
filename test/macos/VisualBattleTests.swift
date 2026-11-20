@@ -127,6 +127,13 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("50 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks passed")
+  var retreat = VisualRetreat()
+  precondition(retreat.observe(health:1,world:[185,151],at:start) == nil)
+  precondition(retreat.observe(health:0.9,world:[181,145],at:start.addingTimeInterval(2)) == nil, "Small damage must not cause oscillating retreats")
+  precondition(retreat.observe(health:0.65,world:[178,138],at:start.addingTimeInterval(4)) == [185,151], "Rapid damage under canopy must return toward a recently safe traversed point")
+  precondition(retreat.observe(health:nil,world:[180,143],at:start.addingTimeInterval(4.5)) == [185,151], "One OCR dropout must not resume chest pursuit")
+  precondition(retreat.observe(health:nil,world:[184,150],at:start.addingTimeInterval(5)) == nil, "Reaching safe point ends retreat")
+  precondition(retreat.observe(health:0.3,world:[170,130],at:start.addingTimeInterval(12)) == nil, "Stale higher-health history must not choose an old destination")
+  print("50 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks passed")
  }
 }

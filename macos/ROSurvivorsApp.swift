@@ -577,6 +577,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         case .result:
             guard enteredBattle else { stopRun("未记录本局开始") ; return }
+            // Victory's timed loot phase is not the statistics screen.
+            guard all.contains("返回角色") else { return }
             if all.contains("正在分配") || all.contains("分配戰利品") { return }
             if !resultSaved {
                 guard saveResult(observations) else { return }

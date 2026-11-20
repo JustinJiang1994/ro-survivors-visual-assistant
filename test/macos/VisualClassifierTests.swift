@@ -42,6 +42,8 @@ import Foundation
   precondition(MageCardPolicy.choose([hp("90/100"),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "傷害")
   precondition(MageCardPolicy.choose([hp("20/100"),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "護甲")
   precondition(MageCardPolicy.choose([card("技能 1/4",0.4),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "傷害", "Skill-slot fraction must not masquerade as low HP")
-  print("32 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("EXP 寶箱 勝利！你有15秒拾取戰利品")]) == .battle)
+  precondition(VisualScene.classify([obs("你存活下來了！本局傷害 返回角色")]) == .result)
+  print("34 visual classification/card policy checks passed")
  }
 }

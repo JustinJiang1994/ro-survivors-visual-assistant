@@ -196,6 +196,22 @@ struct MovementKeyState {
 // This keeps a loot goal from directing movement through a nearby monster,
 // and biases open-space escape away from map borders.
 enum VisualSteering {
+    static func hazardExit(_ perception: BattlePerception, _ hazard: VisualHazard) -> UInt16? {
+        guard let player = perception.player else { return nil }
+        let left=hazard.x-0.045, right=hazard.x+hazard.width+0.045
+        let top=hazard.y-0.045, bottom=hazard.y+hazard.height+0.065
+        guard player.x>=left && player.x<=right && player.y>=top && player.y<=bottom else { return nil }
+        let exits: [(UInt16,Double)] = [(0,player.x-left),(2,right-player.x),(13,(player.y-top)*0.67),(1,(bottom-player.y)*0.67)]
+        let brightest = perception.groundClearance.max() ?? 0
+        func cost(_ index: Int) -> Double {
+            var cost = exits[index].1
+            if perception.groundClearance.count == 8 {
+                cost += max(0,brightest-perception.groundClearance[index])/1500
+            }
+            return cost
+        }
+        return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
+    }
     static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double]) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [

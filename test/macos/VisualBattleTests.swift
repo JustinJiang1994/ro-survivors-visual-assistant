@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 12)
+  precondition(paths.count == 13)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -45,6 +45,9 @@ import AppKit
   let aura = VisualBattle.inspect(images[11],bossHUD:true)
   precondition(aura.player != nil && abs(aura.player!.x-0.5)<0.005 && aura.player!.y>0.55, "Green aura and casting bars must not displace the player anchor")
   precondition(aura.groundClearance.count == 8 && aura.groundClearance[3]>aura.groundClearance[0], "Ground south of the player is clearer than the western tree canopy")
+  let frog = VisualBattle.inspect(images[12],bossHUD:true)
+  let frogExit = frog.hazards.compactMap { VisualSteering.hazardExit(frog,$0) }.first
+  precondition(frogExit == 2, "Frog jump must exit east onto ground, not south into the cliff")
   var input = MovementKeyState()
   let diagonal = input.update(to: [2,13])
   precondition(diagonal.down == [2,13] && diagonal.up.isEmpty)
@@ -64,6 +67,6 @@ import AppKit
   precondition(center.contains(1), "An empty northern border should turn toward the interior")
   let pursue = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200])
   precondition(pursue == [2,1], "A clear central loot path keeps its diagonal goal")
-  print("28 real-frame checks and 4 local movement-key checks and 3 steering checks passed")
+  print("29 real-frame checks and 4 local movement-key checks and 3 steering checks passed")
  }
 }

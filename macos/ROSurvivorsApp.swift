@@ -262,19 +262,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             secondary = nil
             movementReason = "卡住持续侧移"
         }
-        if let player = perception.player {
-            // Red charge telegraphs override loot and unsticking. Choose the
-            // shortest cardinal exit from the expanded visual rectangle.
-            for hazard in perception.hazards {
-                let left = hazard.x-0.045, right = hazard.x+hazard.width+0.045
-                let top = hazard.y-0.045, bottom = hazard.y+hazard.height+0.065
-                if player.x >= left && player.x <= right && player.y >= top && player.y <= bottom {
-                    let exits: [(CGKeyCode,Double)] = [(0,player.x-left),(2,right-player.x),(13,(player.y-top)*0.67),(1,(bottom-player.y)*0.67)]
-                    key = exits.min { $0.1 < $1.1 }!.0
-                    secondary = nil
-                    movementReason = "离开红色冲锋预警区"
-                    break
-                }
+        // Hazard exits must remain traversable: the shortest exit can be a cliff.
+        for hazard in perception.hazards {
+            if let escape = VisualSteering.hazardExit(perception,hazard) {
+                key = escape
+                secondary = nil
+                movementReason = "沿较明亮出口离开红色预警区"
+                break
             }
         }
         if observations.contains(where: { $0.text.contains("衝鋒") }), Date() > bossDodgeUntil,

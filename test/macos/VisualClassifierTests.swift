@@ -22,6 +22,9 @@ import Foundation
   let header = TextObservation(text: "Lv 3 +3% 傷害 詠唱", confidence:1, x:0.4, y:0.86, width:0.2, height:0.02)
   precondition(MageCardPolicy.choose([header, obs("火焰之壁")]) == "火焰之壁")
   precondition(MageCardPolicy.choose([header]) == nil)
-  print("20 visual classification/card policy checks passed")
+  precondition(MageCardPolicy.choose([obs("27/83"),obs("貪婪藥水 +10% 金幣"),obs("爆擊秘藥 +1% 爆擊"),obs("VIT 料理 +3 VIT")]) == "VIT")
+  let unknown = TextObservation(text:"稀有 新裝備",confidence:1,x:0.7,y:0.6,width:0.1,height:0.02)
+  precondition(MageCardPolicy.choose([header,unknown]) == "稀有 新裝備")
+  print("22 visual classification/card policy checks passed")
  }
 }

@@ -11,7 +11,7 @@ struct TextObservation: Codable {
 }
 
 enum VisualScene: String, Codable {
-    case title, lobby, battle, picker, result, menu, paused, notice, resume, maintenance, unknown
+    case title, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, maintenance, unknown
 
     // Menus legitimately remain pixel-identical until an input succeeds.
     // Their bounded action retries own recovery; only live combat needs animation.
@@ -22,6 +22,7 @@ enum VisualScene: String, Codable {
         // A scheduled banner during play is not an outage. Require the actual
         // maintenance-page state and its visible retry control together.
         if text.contains("維護中") && text.contains("再檢查一次") { return .maintenance }
+        if text.contains("未完成的一局") && text.contains("這局已經結束") && observations.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "OK" }) { return .expiredRun }
         if text.contains("未完成的一局") && text.contains("繼續") { return .resume }
         if text.contains("中文頻道") && text.contains("現在不要") { return .notice }
         if text.contains("選擇大廳") && text.contains("單人大廳") { return .lobby }

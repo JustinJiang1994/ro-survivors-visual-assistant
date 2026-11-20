@@ -97,6 +97,8 @@ import Foundation
   precondition(VisualResume.isContinueButton("繼續"))
   precondition(!VisualResume.isContinueButton("離開了一局。要從那裡繼續嗎？"))
   precondition(!VisualResume.isContinueButton("捨棄"))
-  print("84 visual classification/card policy checks passed")
+  precondition(VisualScene.classify(plaza + [obs("未完成的一局 這局已經結束 戰利品會放進你的帳號"),obs("OK")]) == .expiredRun)
+  precondition(!VisualScene.expiredRun.requiresChangingFrames)
+  print("86 visual classification/card policy checks passed")
  }
 }

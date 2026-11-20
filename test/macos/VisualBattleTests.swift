@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 7)
+  precondition(paths.count == 8)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -26,6 +26,9 @@ import AppKit
   precondition(night.hazards.contains { $0.x > 0.62 && $0.y > 0.5 && $0.width > 0.05 }, "Boss charge telegraph must be detected")
   precondition(night.threats.contains { abs($0.x-0.645)<0.03 && abs($0.y-0.513)<0.03 && $0.pixels > 100 }, "Blue night boss is a threat, not loot")
   precondition(elite.minimapClearance.count == 4 && elite.minimapClearance[1] < elite.minimapClearance[2], "Eastern rock edge is darker than the northern path")
-  print("15 real-frame sprite/minimap/loot/hazard regression checks passed")
+  let road = VisualBattle.inspect(images[7])
+  precondition(!road.threats.contains { $0.x > 0.1 && $0.x < 0.30 && $0.y > 0.4 && $0.y < 0.75 }, "Empty tan road is not orange enemies")
+  precondition(road.threats.contains { abs($0.x-0.394)<0.02 && abs($0.y-0.444)<0.02 }, "Road filtering must retain visible Poring")
+  print("17 real-frame sprite/minimap/loot/hazard regression checks passed")
  }
 }

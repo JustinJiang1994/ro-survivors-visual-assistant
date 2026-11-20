@@ -32,6 +32,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var releaseWork: DispatchWorkItem?
     private var movementStep = 0
     private var lastPosition: String?
+    private var positionTrail: [(Date, Double, Double)] = []
     private var stationaryFrames = 0
     private var lastCapture = Date.distantPast
     private var latestFrame: CGImage?
@@ -164,12 +165,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         let coordinates = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
+        var lowDisplacement = false
         if coordinates.count == 2 {
             let x = coordinates[0], y = coordinates[1]
+            let now = Date()
+            positionTrail.append((now,x,y))
+            positionTrail.removeAll { now.timeIntervalSince($0.0) > 3 }
+            if let first = positionTrail.first, now.timeIntervalSince(first.0) > 2 {
+                lowDisplacement = hypot(x-first.1,y-first.2) < 4
+            }
             if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 13 : 1 }
             if (y < 80 && key == 1) || (y > 320 && key == 13) { key = x < 200 ? 2 : 0 }
         }
-        if stationaryFrames >= 12 && Date() > recoveryUntil {
+        if (stationaryFrames >= 6 || lowDisplacement) && Date() > recoveryUntil {
+            positionTrail.removeAll()
             recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]
             recoveryUntil = Date().addingTimeInterval(2)
         }
@@ -294,6 +303,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         runOrigin = "unknown"
         chosenCards = []
         movementStep = 0
+        positionTrail.removeAll()
         rememberedChest = nil
         lastChestGold = nil
         lastPosition = nil
@@ -360,6 +370,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 rememberedChest = nil
                 lastChestGold = nil
                 lastPosition = nil
+                positionTrail.removeAll()
                 stationaryFrames = 0
                 lastAction = ""
                 if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }

@@ -184,9 +184,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let x = coordinates[0], y = coordinates[1]
             let now = Date()
             positionTrail.append((now,x,y))
-            positionTrail.removeAll { now.timeIntervalSince($0.0) > 3 }
-            if let first = positionTrail.first, now.timeIntervalSince(first.0) > 2 {
-                lowDisplacement = hypot(x-first.1,y-first.2) < 4
+            positionTrail.removeAll { now.timeIntervalSince($0.0) > 1.5 }
+            if let first = positionTrail.first, now.timeIntervalSince(first.0) > 0.9 {
+                lowDisplacement = hypot(x-first.1,y-first.2) < 2
             }
             if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 13 : 1 }
             if (y < 80 && key == 1) || (y > 320 && key == 13) { key = x < 200 ? 2 : 0 }
@@ -194,7 +194,21 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if (stationaryFrames >= 6 || lowDisplacement) && Date() > recoveryUntil {
             positionTrail.removeAll()
             recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]
-            recoveryUntil = Date().addingTimeInterval(2)
+            if perception.minimapClearance.count == 4 {
+                let candidates = mapKeys.indices.filter { mapKeys[$0] != lastMovementKey }
+                func escapeScore(_ index: Int) -> Double {
+                    var score = perception.minimapClearance[index]
+                    if let player = perception.player {
+                        let dx = index == 0 ? -0.045 : (index == 1 ? 0.045 : 0)
+                        let dy = index == 2 ? -0.067 : (index == 3 ? 0.067 : 0)
+                        let distance = perception.threats.map { hypot($0.x-player.x-dx,($0.y+0.02-player.y-dy)*0.67) }.min() ?? 0.2
+                        score += min(0.2,distance)*400
+                    }
+                    return score
+                }
+                if let best = candidates.max(by: { escapeScore($0) < escapeScore($1) }) { recoveryKey = mapKeys[best] }
+            }
+            recoveryUntil = Date().addingTimeInterval(1)
         }
         if Date() < recoveryUntil {
             key = recoveryKey

@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 13)
+  precondition(paths.count == 14)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -48,6 +48,9 @@ import AppKit
   let frog = VisualBattle.inspect(images[12],bossHUD:true)
   let frogExit = frog.hazards.compactMap { VisualSteering.hazardExit(frog,$0) }.first
   precondition(frogExit == 2, "Frog jump must exit east onto ground, not south into the cliff")
+  let grass = VisualBattle.inspect(images[13])
+  precondition(grass.player != nil && grass.threats.isEmpty, "Empty grass beside road remains traversable")
+  precondition(VisualSteering.choose(grass,preferred:[2],world:[207,233]) == [2], "A brighter road must not pull the player away from a clear gem approach")
   let offsets = VisualMap.chestSearchOffsets
   for x in -6...6 { for y in -6...6 {
     var distance = Double.infinity
@@ -77,6 +80,6 @@ import AppKit
   precondition(center.contains(1), "An empty northern border should turn toward the interior")
   let pursue = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200])
   precondition(pursue == [2,1], "A clear central loot path keeps its diagonal goal")
-  print("29 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage passed")
+  print("31 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage passed")
  }
 }

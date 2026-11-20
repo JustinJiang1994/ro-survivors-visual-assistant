@@ -243,7 +243,9 @@ enum VisualSteering {
             value += nearest*12
             if perception.groundClearance.count == 8, let index = directions.firstIndex(where: { $0.2 == keys }) {
                 let brightest = perception.groundClearance.max() ?? 0
-                value -= min(2.5,max(0,brightest-perception.groundClearance[index])/60)
+                // Ordinary grass is about 40 luminance below the dirt road.
+                // Penalize stronger contrast, not every step off the bright road.
+                value -= min(2.5,max(0,brightest-perception.groundClearance[index]-45)/60)
             } else if perception.minimapClearance.count == 4 {
                 let mapKeys: [UInt16] = [0,2,13,1]
                 let clearance = mapKeys.indices.filter { keys.contains(mapKeys[$0]) }

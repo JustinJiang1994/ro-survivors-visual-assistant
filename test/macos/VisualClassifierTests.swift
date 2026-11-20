@@ -115,6 +115,7 @@ import Foundation
   precondition(BrowserNavigation.route(URL(string:"unhandled:example")!,userLink:false) == .cancel)
   precondition(!BrowserNavigation.replaceGameWithPopup(URL(string:"about:blank")!))
   precondition(BrowserNavigation.replaceGameWithPopup(URL(string:"https://ro-survivors.com/")!))
-  print("102 visual classification/card/navigation policy checks passed")
+  precondition(VisualScene.classify([obs("伺服器已滿"),obs("目前有20,000名玩家，你正在"),obs("排隊：一有空位就會自動進入。")]) == .queue)
+  print("103 visual classification/card/navigation policy checks passed")
  }
 }

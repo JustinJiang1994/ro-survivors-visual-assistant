@@ -121,7 +121,10 @@ enum VisualBattle {
                 let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
                 // Health bars stay visible through trees even when sprite colors
                 // are hidden. Exclude the camera-centered player's own bar.
-                let ownBar = abs(target.x-0.5) < 0.04 && abs(target.y-0.56) < 0.025
+                // The camera-centered caster has a second horizontal bar
+                // above their head. It is casting progress, not an enemy.
+                let ownBar = abs(target.x-0.5) < 0.04 &&
+                    (abs(target.y-0.56) < 0.025 || abs(target.y-0.395) < 0.012)
                 if !ownBar && height <= 3 && width >= 3 && width >= height*3 && width <= 20 {
                     result.threats.append(VisualTarget(x:target.x,y:target.y-0.04,pixels:n))
                 }

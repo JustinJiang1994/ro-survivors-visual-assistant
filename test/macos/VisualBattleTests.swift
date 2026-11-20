@@ -2,9 +2,12 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 23)
+  precondition(paths.count == 24)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
+  let casting = VisualBattle.inspect(images[23])
+  precondition(!casting.threats.contains { abs($0.x-0.5)<0.035 && abs($0.y-0.355)<0.012 }, "Own casting bar must not invent a northern threat")
+  precondition(casting.threats.contains { $0.x > 0.38 && $0.x < 0.44 && $0.y > 0.48 && $0.y < 0.54 }, "Removing own cast bar must retain the nearby western monster")
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
   precondition(full.threats.contains { $0.x>0.65 && $0.y<0.5 }, "Visible pink Poring must be detected")
   precondition(!full.threats.contains { $0.y>0.78 }, "HUD must be excluded")
@@ -155,6 +158,6 @@ import AppKit
   let mapGoal = VisualMap.world(map.chests[0])
   let actualPath = map.terrain!.route(from:[mapStart.x,mapStart.y],to:[mapGoal.x,mapGoal.y])
   precondition(actualPath != nil && actualPath!.count > 1, "Visible chest fixture must yield a minimap route")
-  print("50 real-frame checks and 4 local movement-key checks and 8 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
+  print("52 real-frame checks and 4 local movement-key checks and 8 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
  }
 }

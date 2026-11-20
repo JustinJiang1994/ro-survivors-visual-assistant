@@ -47,6 +47,16 @@ import AppKit
   precondition(turn.up == [13] && turn.down == [1], "Diagonal turn releases old axis")
   let stop = input.update(to: [])
   precondition(stop.up == [1,2] && input.pressed.isEmpty, "Stop releases both keys")
-  print("23 real-frame checks and 4 local movement-key checks passed")
+  var corridor = BattlePerception()
+  corridor.player = VisualTarget(x:0.5,y:0.56,pixels:20)
+  corridor.threats = [VisualTarget(x:0.555,y:0.54,pixels:100)]
+  let avoid = VisualSteering.choose(corridor,preferred:[2],world:[200,200])
+  precondition(!avoid.contains(2), "A loot goal must not cross a close threat")
+  corridor.threats = []
+  let center = VisualSteering.choose(corridor,preferred:[13],world:[200,330])
+  precondition(center.contains(1), "An empty northern border should turn toward the interior")
+  let pursue = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200])
+  precondition(pursue == [2,1], "A clear central loot path keeps its diagonal goal")
+  print("23 real-frame checks and 4 local movement-key checks and 3 steering checks passed")
  }
 }

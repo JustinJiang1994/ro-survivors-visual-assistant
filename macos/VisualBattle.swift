@@ -151,3 +151,52 @@ struct MovementKeyState {
         return changes
     }
 }
+
+// Score a short swept path, not just an endpoint or summed repulsion.
+// This keeps a loot goal from directing movement through a nearby monster,
+// and biases open-space escape away from map borders.
+enum VisualSteering {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double]) -> Set<UInt16> {
+        guard let player = perception.player else { return preferred }
+        let directions: [(Double,Double,Set<UInt16>)] = [
+            (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
+            (-0.707,-0.707,[0,13]),(0.707,-0.707,[2,13]),
+            (-0.707,0.707,[0,1]),(0.707,0.707,[2,1])]
+        let gx = (preferred.contains(2) ? 1.0 : 0) - (preferred.contains(0) ? 1.0 : 0)
+        let gy = (preferred.contains(1) ? 1.0 : 0) - (preferred.contains(13) ? 1.0 : 0)
+        let goalLength = max(1,hypot(gx,gy))
+        let threats = perception.threats.filter { hypot($0.x-player.x,($0.y+0.02-player.y)*0.67) < 0.26 }
+        func score(_ direction: (Double,Double,Set<UInt16>)) -> Double {
+            let (dx,dy,keys) = direction
+            var value = (dx*gx+dy*gy)/goalLength * 0.6
+            var nearest = 0.2
+            for threat in threats {
+                let tx = threat.x-player.x, ty = (threat.y+0.02-player.y)*0.67
+                let initial = hypot(tx,ty)
+                let along = max(0,min(0.065,tx*dx+ty*dy))
+                let swept = hypot(tx-dx*along,ty-dy*along)
+                let end = hypot(tx-dx*0.065,ty-dy*0.065)
+                nearest = min(nearest,end)
+                // Penalize moving toward a contact, not an unavoidable initial overlap.
+                if swept < 0.06 && end < initial { value -= (0.06-swept)*100 }
+                value -= 0.012/max(0.025,end)
+            }
+            value += nearest*12
+            if perception.minimapClearance.count == 4 {
+                let mapKeys: [UInt16] = [0,2,13,1]
+                let clearance = mapKeys.indices.filter { keys.contains(mapKeys[$0]) }
+                    .map { perception.minimapClearance[$0] }.min() ?? 180
+                value -= max(0,155-clearance)/45
+            }
+            if world.count == 2 {
+                let cx = 200-world[0], cy = world[1]-200
+                let distance = hypot(cx,cy)
+                if distance > 65 {
+                    value += (dx*cx+dy*cy)/distance * min(1.5,(distance-65)/45)
+                }
+            }
+            return value
+        }
+        return directions.max { score($0) < score($1) }?.2 ?? preferred
+    }
+}

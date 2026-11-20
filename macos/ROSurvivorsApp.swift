@@ -203,6 +203,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "小地图绕开暗色障碍"
             }
         }
+        let preferred = Set([Optional(key), secondary].compactMap { $0 })
+        let steered = VisualSteering.choose(perception, preferred: preferred, world: world)
+        if steered != preferred {
+            let ordered = steered.sorted()
+            key = ordered[0]
+            secondary = ordered.count > 1 ? ordered[1] : nil
+            plannedPrimary = key
+            movementReason = "短路径避险与边缘回转：" + movementReason
+        }
         let coordinates = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
         var lowDisplacement = false

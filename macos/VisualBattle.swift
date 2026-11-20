@@ -20,6 +20,7 @@ struct BattlePerception: Codable {
     var minimapClearance: [Double] = [] // left, right, up, down; rendered brightness
     var player: VisualTarget?
     var threats: [VisualTarget] = []
+    var blueThreats: [VisualTarget] = []
     var drops: [VisualTarget] = []
     var minimapPlayer: VisualTarget?
     var chests: [VisualTarget] = []
@@ -59,6 +60,7 @@ enum VisualBattle {
             if bossHUD && nx > 0.25 && nx < 0.75 && ny < 0.26 { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
+            else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
             else if r > 190 && r > g*15/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
             else if r > 145 && r > g*125/100 && b > g*90/100 && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
@@ -99,6 +101,7 @@ enum VisualBattle {
             if kind == 1 && n >= 8 && abs(target.x-0.5) < 0.12 && abs(target.y-0.56) < 0.16 {
                 if result.player == nil || n > result.player!.pixels { result.player=target }
             } else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.80 { result.threats.append(target) }
+            else if kind == 8 && n >= 70 && n < 1500 { result.threats.append(target); result.blueThreats.append(target) }
             else if kind == 7 && n >= 40 && n < 1500 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 3 && n >= 6 && n < 70 { result.drops.append(target) }
             else if kind == 3 && n >= 70 && n < 1500 { result.threats.append(target) }

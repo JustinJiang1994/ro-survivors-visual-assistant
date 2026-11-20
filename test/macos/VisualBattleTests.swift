@@ -35,6 +35,7 @@ import AppKit
   precondition(trapped.minimapClearance[3] > trapped.minimapClearance[1]+40, "Visible south escape is clearer than the blocked eastern trees")
   let world = VisualMap.world(map.minimapPlayer!)
   precondition(abs(world.x-223)<6 && abs(world.y-213)<6, "Minimap calibration agrees with visible HUD coordinates")
-  print("21 real-frame sprite/minimap/loot/hazard regression checks passed")
+  precondition(night.blueThreats.contains { abs($0.x-0.645)<0.04 && abs($0.y-0.513)<0.04 }, "Charging Eclipse provides a blue visual target")
+  print("22 real-frame sprite/minimap/loot/hazard regression checks passed")
  }
 }

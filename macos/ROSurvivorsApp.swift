@@ -46,6 +46,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var movementReason = "baseline"
     private var recoveryUntil = Date.distantPast
     private var recoveryKey: CGKeyCode = 13
+    private var bossDodgeUntil = Date.distantPast
+    private var bossDodgeKey: CGKeyCode = 13
     private var directionUntil = Date.distantPast
     private var lastMovementKey: CGKeyCode = 2
 
@@ -242,6 +244,27 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     break
                 }
             }
+        }
+        if observations.contains(where: { $0.text.contains("衝鋒") }), Date() > bossDodgeUntil,
+           let player = perception.player,
+           let boss = perception.blueThreats.min(by: { hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y) }) {
+            let dx = boss.x-player.x, dy = (boss.y-player.y)*0.67
+            let options: [CGKeyCode] = abs(dx) > abs(dy) ? [13,1] : [0,2]
+            func dodgeScore(_ direction: CGKeyCode) -> Double {
+                let px = player.x + (direction == 2 ? 0.06 : (direction == 0 ? -0.06 : 0))
+                let py = player.y + (direction == 1 ? 0.09 : (direction == 13 ? -0.09 : 0))
+                var distance = 0.3
+                for threat in perception.threats {
+                    distance = min(distance,hypot(threat.x-px,(threat.y+0.02-py)*0.67))
+                }
+                return distance
+            }
+            bossDodgeKey = options.max { dodgeScore($0) < dodgeScore($1) }!
+            bossDodgeUntil = Date().addingTimeInterval(1.2)
+        }
+        if Date() < bossDodgeUntil {
+            key = bossDodgeKey
+            movementReason = "头目冲锋预告：垂直冲锋方向躲避"
         }
         if key != lastMovementKey { directionUntil = Date().addingTimeInterval(1.2) }
         lastMovementKey = key

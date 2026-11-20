@@ -35,6 +35,12 @@ import Foundation
   func card(_ text: String, _ x: Double) -> TextObservation {
    TextObservation(text:text,confidence:1,x:x,y:0.5,width:0.15,height:0.1)
   }
+  let earlySlots = card("技能 1/4",0.45)
+  precondition(MageCardPolicy.choose([earlySlots,card("火箭術",0.2),card("雷爆術",0.7)]) == "雷爆術", "Early area clearing outranks a new secondary bolt")
+  precondition(MageCardPolicy.choose([earlySlots,card("冰箭術",0.2),card("雷爆術",0.7)]) == "冰箭術", "Ice remains the core skill")
+  precondition(MageCardPolicy.choose([earlySlots,card("火箭術",0.2),card("雷爆術 Lv 2",0.7)]) == "火箭術", "Area upgrades must not masquerade as a new area skill")
+  precondition(MageCardPolicy.choose([card("技能 3/4",0.45),card("火箭術",0.2),card("雷爆術",0.7)]) == "火箭術", "Early clearing preference must not override later slot completion")
+  precondition(MageCardPolicy.choose([hp("10/83"),earlySlots,card("護甲 +2",0.2),card("雷爆術",0.7)]) == "護甲", "Emergency survival still takes priority")
   precondition(MageCardPolicy.choose([card("雷擊術",0.2),card("冰箭術 Lv 2 冰凍機率8%",0.7)]) == "雷擊術")
   precondition(MageCardPolicy.choose([card("雷擊術 Lv 2",0.2),card("冰箭術 Lv 2",0.7)]) == "冰箭術")
   precondition(MageCardPolicy.choose([card("傷害祝福 +18% 傷害",0.2),card("冷卻藥水 +10.5 冷卻縮減",0.7)]) == "冷卻")
@@ -116,6 +122,6 @@ import Foundation
   precondition(!BrowserNavigation.replaceGameWithPopup(URL(string:"about:blank")!))
   precondition(BrowserNavigation.replaceGameWithPopup(URL(string:"https://ro-survivors.com/")!))
   precondition(VisualScene.classify([obs("伺服器已滿"),obs("目前有20,000名玩家，你正在"),obs("排隊：一有空位就會自動進入。")]) == .queue)
-  print("103 visual classification/card/navigation policy checks passed")
+  print("108 visual classification/card/navigation policy checks passed")
  }
 }

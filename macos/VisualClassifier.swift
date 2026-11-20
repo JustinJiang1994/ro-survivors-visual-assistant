@@ -138,13 +138,20 @@ enum MageCardPolicy {
             let center = item.x + item.width/2
             return center < 0.37 ? 0 : (center < 0.63 ? 1 : 2)
         }
-        // Complete the three bolt skills before spending an early choice on
-        // an existing bolt's minor control upgrade. Upgrade cards show Lv N.
-        for arrow in ["冰箭術", "火箭術", "雷擊術"] {
-            guard let title = observations.first(where: { $0.y < 0.74 && $0.text.contains(arrow) }) else { continue }
+        func isNewSkill(_ name: String) -> Bool {
+            guard let title = observations.first(where: { $0.y < 0.74 && $0.text.contains(name) }) else { return false }
             let body = observations.filter { $0.y < 0.74 && column($0) == column(title) }.map(\.text).joined(separator:" ")
-            if body.range(of:#"Lv\s*\d"#,options:[.regularExpression,.caseInsensitive]) == nil { return arrow }
+            return body.range(of:#"Lv\s*\d"#,options:[.regularExpression,.caseInsensitive]) == nil
         }
+        // Keep ice as the core, but establish early area damage before filling
+        // every slot with single-target bolts. The visible slot counter scopes
+        // this preference to the first two skills, not all later upgrades.
+        if isNewSkill("冰箭術") { return "冰箭術" }
+        let compact = observations.map(\.text).joined().filter { !$0.isWhitespace }
+        if compact.contains("技能0/4") || compact.contains("技能1/4") {
+            for area in ["雷爆術", "火焰之壁", "心靈爆破"] where isNewSkill(area) { return area }
+        }
+        for arrow in ["火箭術", "雷擊術"] where isNewSkill(arrow) { return arrow }
         // Establish a bounded survival foundation, then let offense take over.
         if needsArmor && text.contains("護甲") { return "護甲" }
         if needsVitality {

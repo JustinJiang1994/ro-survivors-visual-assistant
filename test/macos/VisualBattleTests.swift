@@ -2,9 +2,12 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 25)
+  precondition(paths.count == 26)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
+  let rotatedArrow = VisualBattle.inspect(images[25])
+  precondition(rotatedArrow.magnets.isEmpty, "East-facing hollow player arrow must not become a magnet")
+  precondition(rotatedArrow.minimapPlayer != nil, "Rotated arrow must retain player localization")
   let storm = VisualBattle.inspect(images[24])
   precondition(storm.threats.contains { $0.x > 0.65 && $0.x < 0.70 && $0.y > 0.63 && $0.y < 0.69 }, "Dusk storm Poring must remain visible to perception")
   precondition(storm.threats.contains { $0.x > 0.57 && $0.x < 0.62 && $0.y > 0.37 && $0.y < 0.49 }, "Nearby storm Poring cluster must not disappear")
@@ -162,6 +165,6 @@ import AppKit
   let mapGoal = VisualMap.world(map.chests[0])
   let actualPath = map.terrain!.route(from:[mapStart.x,mapStart.y],to:[mapGoal.x,mapGoal.y])
   precondition(actualPath != nil && actualPath!.count > 1, "Visible chest fixture must yield a minimap route")
-  print("55 real-frame checks and 4 local movement-key checks and 8 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
+  print("57 real-frame checks and 4 local movement-key checks and 8 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
  }
 }

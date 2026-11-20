@@ -170,8 +170,18 @@ enum VisualBattle {
             }
             else if kind == 4 && n >= 5 && n < 60 { result.chests.append(target) }
             else if kind == 5 && n >= 5 && n < 60 {
-                let center = (sy/n*w + sx/n)*4
-                if bytes[center] < 170 {
+                // Arrow rotation can put dark ground at its centroid. A magnet
+                // has blue poles around the red body; the player arrow does not.
+                let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
+                var bluePoles = 0
+                for yy in max(0,ys.min()!-2)...min(h-1,ys.max()!+2) {
+                    for xx in max(0,xs.min()!-2)...min(w-1,xs.max()!+2) {
+                        let i=(yy*w+xx)*4
+                        let r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+                        if b > 130 && b > g*104/100 && b > r*95/100 && r > g*102/100 { bluePoles += 1 }
+                    }
+                }
+                if bluePoles >= 2 {
                     result.magnets.append(target)
                 } else if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
             }

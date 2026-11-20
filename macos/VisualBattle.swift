@@ -38,13 +38,13 @@ enum VisualBattle {
                 continue
             }
             // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
-            if ny < 0.17 || ny > 0.77 || (nx > 0.80 && ny < 0.34) { continue }
+            if ny < 0.17 || ny > 0.85 || (nx > 0.80 && ny < 0.34) { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if r > 145 && r > g*125/100 && b > g*75/100 && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
             else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 45 { mask[y*w+x] = 2 }
-            else if b > 110 && b > r*12/10 && b > g*115/100 { mask[y*w+x] = 3 }
+            else if b > 110 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
         for start in mask.indices where mask[start] != 0 {
@@ -66,8 +66,8 @@ enum VisualBattle {
             let target=VisualTarget(x: Double(sx)/Double(n*w), y: Double(sy)/Double(n*h), pixels:n)
             if kind == 1 && n >= 8 && abs(target.x-0.5) < 0.12 && abs(target.y-0.56) < 0.16 {
                 if result.player == nil || n > result.player!.pixels { result.player=target }
-            } else if kind == 2 && n >= 10 && n < 1300 { result.threats.append(target) }
-            else if kind == 3 && n >= 2 && n < 70 { result.drops.append(target) }
+            } else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.77 { result.threats.append(target) }
+            else if kind == 3 && n >= 6 && n < 70 { result.drops.append(target) }
             else if kind == 4 && n >= 5 && n < 60 { result.chests.append(target) }
             else if kind == 5 && n >= 5 && n < 60 {
                 if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }

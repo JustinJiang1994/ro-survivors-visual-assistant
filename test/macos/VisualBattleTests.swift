@@ -15,6 +15,8 @@ import AppKit
   precondition(map.chests.contains { abs($0.x-0.908)<0.01 && abs($0.y-0.188)<0.01 }, "Gold chest icon must be found")
   let emptyMap = VisualBattle.inspect(images[3])
   precondition(emptyMap.minimapPlayer != nil && emptyMap.chests.isEmpty, "Arrow border is not a chest")
-  print("7 real-frame sprite/minimap regression checks passed")
+  precondition(emptyMap.drops.contains { abs($0.x-0.36)<0.02 && abs($0.y-0.676)<0.02 }, "Ground gem must be detected")
+  precondition(!emptyMap.drops.contains { abs($0.x-0.47)<0.02 && abs($0.y-0.48)<0.02 }, "Tiny player projectile pixels are not loot")
+  print("9 real-frame sprite/minimap/loot regression checks passed")
  }
 }

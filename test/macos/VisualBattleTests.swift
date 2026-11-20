@@ -2,8 +2,12 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 26)
+  precondition(paths.count == 27)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
+  let warmRabbit = VisualBattle.inspect(images[26])
+  precondition(warmRabbit.threats.contains { abs($0.x-0.509)<0.02 && abs($0.y-0.602)<0.025 }, "Warm Lunatic touching player feet must be detected")
+  precondition(warmRabbit.threats.contains { abs($0.x-0.452)<0.02 && abs($0.y-0.385)<0.025 }, "Warm western Lunatic must remain visible")
+  precondition(!warmRabbit.threats.contains { $0.x>0.27 && $0.x<0.40 && $0.y>0.53 && $0.y<0.63 }, "Clear ochre road must not become a cream enemy")
   let full=VisualBattle.inspect(images[0])
   let rotatedArrow = VisualBattle.inspect(images[25])
   precondition(rotatedArrow.magnets.isEmpty, "East-facing hollow player arrow must not become a magnet")
@@ -165,6 +169,6 @@ import AppKit
   let mapGoal = VisualMap.world(map.chests[0])
   let actualPath = map.terrain!.route(from:[mapStart.x,mapStart.y],to:[mapGoal.x,mapGoal.y])
   precondition(actualPath != nil && actualPath!.count > 1, "Visible chest fixture must yield a minimap route")
-  print("57 real-frame checks and 4 local movement-key checks and 8 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
+  print("Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed")
  }
 }

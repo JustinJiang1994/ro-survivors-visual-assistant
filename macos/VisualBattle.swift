@@ -73,6 +73,9 @@ enum VisualBattle {
             else if r > 145 && r > g*125/100 && (b > g*90/100 || (r > 210 && g > 90 && b > g*80/100)) && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
             else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 24 { mask[y*w+x] = 2 }
+            // Warm daylight turns white Lunatics cream; their blue stays
+            // close to green, unlike the surrounding ochre road.
+            else if r > 175 && g > 140 && b > 125 && r > g && g > b && b > g*83/100 && r < g*135/100 { mask[y*w+x] = 11 }
             else if bossHUD && r > 75 && r > g*15/10 && r > b*14/10 && g > 35 && b > g*65/100 { mask[y*w+x] = 6 }
             // Dusk/storm Poring pixels lose brightness and some blue. Their
             // red/green contrast stays stronger than the surrounding tan road.
@@ -131,7 +134,8 @@ enum VisualBattle {
                 if !ownBar && height <= 3 && width >= 3 && width >= height*3 && width <= 20 {
                     result.threats.append(VisualTarget(x:target.x,y:target.y-0.04,pixels:n))
                 }
-            } else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.80 { result.threats.append(target) }
+            } else if kind == 11 && n >= 10 && n < 600 && target.y < 0.80 { result.threats.append(target) }
+            else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 2 && n >= 1300 && n < 12000 {
                 // Overlapping Poring sprites merge into one component. Its
                 // centroid can sit inside the player's exclusion footprint;

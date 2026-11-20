@@ -74,6 +74,9 @@ enum VisualBattle {
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
             else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 24 { mask[y*w+x] = 2 }
             else if bossHUD && r > 75 && r > g*15/10 && r > b*14/10 && g > 35 && b > g*65/100 { mask[y*w+x] = 6 }
+            // Dusk/storm Poring pixels lose brightness and some blue. Their
+            // red/green contrast stays stronger than the surrounding tan road.
+            else if r > 130 && r > g*16/10 && b > g*75/100 && b < r { mask[y*w+x] = 2 }
             else if r > 70 && r > g*12/10 && b > g*12/10 && r > b*65/100 { mask[y*w+x] = 7 }
             else if r > 40 && b > 70 && g > r*11/10 && b > g*9/10 { mask[y*w+x] = 7 }
             else if b > 90 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }

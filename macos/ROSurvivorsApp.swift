@@ -223,7 +223,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return
         }
         guard let target = observations.first(where: { $0.confidence >= 0.25 && match($0.text) }) else {
-            stopRun("无法定位 \(name)，等待手动处理")
+            if Date().timeIntervalSince(actionAt) > 20 { stopRun("持续无法定位 \(name)") }
             return
         }
         if clickVisual(target) { lastAction = name; actionAt = Date(); status.stringValue = "已点击 \(name)，等待画面确认" }
@@ -285,7 +285,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             stopRun("游戏已暂停")
         case .title:
             if all.contains("開始遊戲") {
-                act("開始遊戲", observations: observations) { $0.contains("開始遊戲") }
+                act(all.contains("角色選擇") ? "角色開始遊戲" : "帳號開始遊戲", observations: observations) { $0.contains("開始遊戲") }
             } else if Date().timeIntervalSince(actionAt) > 20 { stopRun("需要登录或选择角色") }
         case .unknown:
             if Date().timeIntervalSince(actionAt) > 12 { stopRun("请手动进入角色大厅") }

@@ -66,7 +66,7 @@ enum VisualBattle {
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
             else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
-            else if r > 145 && r > g*125/100 && b > g*90/100 && b < r { mask[y*w+x] = 2 }
+            else if r > 145 && r > g*125/100 && (b > g*90/100 || (r > 210 && g > 90 && b > g*80/100)) && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
             else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 24 { mask[y*w+x] = 2 }
             else if bossHUD && r > 75 && r > g*15/10 && r > b*14/10 && g > 35 && b > g*65/100 { mask[y*w+x] = 6 }

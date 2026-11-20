@@ -65,7 +65,7 @@ enum VisualBattle {
             else if r > 145 && r > g*125/100 && b > g*90/100 && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
             else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 24 { mask[y*w+x] = 2 }
-            else if r > 75 && r > g*15/10 && r > b*14/10 { mask[y*w+x] = 6 }
+            else if bossHUD && r > 75 && r > g*15/10 && r > b*14/10 && g > 35 && b > g*65/100 { mask[y*w+x] = 6 }
             else if r > 70 && r > g*12/10 && b > g*12/10 && r > b*65/100 { mask[y*w+x] = 7 }
             else if r > 40 && b > 70 && g > r*11/10 && b > g*9/10 { mask[y*w+x] = 7 }
             else if b > 90 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }
@@ -105,7 +105,7 @@ enum VisualBattle {
             else if kind == 7 && n >= 40 && n < 1500 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 3 && n >= 6 && n < 70 { result.drops.append(target) }
             else if kind == 3 && n >= 70 && n < 1500 { result.threats.append(target) }
-            else if kind == 6 && n >= 60 {
+            else if kind == 6 && n >= 60 && n < 2000 {
                 let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
                 let width = Double(xs.max()!-xs.min()!+1)/Double(w)
                 let height = Double(ys.max()!-ys.min()!+1)/Double(h)

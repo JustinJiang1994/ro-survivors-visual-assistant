@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 9)
+  precondition(paths.count == 10)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -36,6 +36,8 @@ import AppKit
   let world = VisualMap.world(map.minimapPlayer!)
   precondition(abs(world.x-223)<6 && abs(world.y-213)<6, "Minimap calibration agrees with visible HUD coordinates")
   precondition(night.blueThreats.contains { abs($0.x-0.645)<0.04 && abs($0.y-0.513)<0.04 }, "Charging Eclipse provides a blue visual target")
+  let dusk = VisualBattle.inspect(images[9], bossHUD:true)
+  precondition(dusk.hazards.isEmpty, "Warm dusk ground and player effects are not charge telegraphs")
   var input = MovementKeyState()
   let diagonal = input.update(to: [2,13])
   precondition(diagonal.down == [2,13] && diagonal.up.isEmpty)
@@ -45,6 +47,6 @@ import AppKit
   precondition(turn.up == [13] && turn.down == [1], "Diagonal turn releases old axis")
   let stop = input.update(to: [])
   precondition(stop.up == [1,2] && input.pressed.isEmpty, "Stop releases both keys")
-  print("22 real-frame checks and 4 local movement-key checks passed")
+  print("23 real-frame checks and 4 local movement-key checks passed")
  }
 }

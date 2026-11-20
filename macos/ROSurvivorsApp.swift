@@ -21,6 +21,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var pending = false
     private var runActive = false
     private var runActivity: NSObjectProtocol?
+    private var flowEvents: [String] = []
+    private var lastSurfaceRecovery = Date.distantPast
     private var lastBattlePixels: Data?
     private var battlePixelsChangedAt = Date()
     private var victoryLoot = false
@@ -37,6 +39,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var runOrigin = "unknown"
     private var lastAction = ""
     private var actionAttempts = 0
+    private var actionRecoveryUsed = false
     private var actionAt = Date.distantPast
     private var enteredBattle = false
     private var resultSaved = false
@@ -527,6 +530,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     @objc private func toggleRun() {
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
+        flowEvents = ["\(ISO8601DateFormatter().string(from: Date())) start automatic flow"]
+        lastSurfaceRecovery = .distantPast
         victoryLoot = false
         chestsBeforeMVP = nil
         lastMVPRegion = nil
@@ -572,8 +577,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         guard runActive else { return }
         if lastAction == name {
             guard Date().timeIntervalSince(actionAt) > 2 else { return }
-            if actionAttempts >= 3 { stopRun("\(name) 重试后画面未变化"); return }
-        } else { actionAttempts = 0 }
+            if actionAttempts >= 3 {
+                if !actionRecoveryUsed {
+                    releaseMovement()
+                    window?.orderFront(nil)
+                    webView.needsDisplay = true
+                    actionRecoveryUsed = true
+                    actionAttempts = 0
+                    actionAt = Date()
+                    flowEvents.append("\(ISO8601DateFormatter().string(from: Date())) automatic action recovery: \(name)")
+                    status.stringValue = "自动恢复窗口后重新识别 \(name)"
+                } else { stopRun("\(name) 恢复窗口并重试后画面未变化") }
+                return
+            }
+        } else { actionAttempts = 0; actionRecoveryUsed = false }
         guard let target = observations.first(where: { $0.confidence >= 0.25 && (!name.hasPrefix("选卡 ") || $0.y < 0.74) && match($0.text) }) else {
             if Date().timeIntervalSince(actionAt) > 20 { stopRun("持续无法定位 \(name)") }
             return
@@ -590,17 +607,21 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             sendKey(key, down: false)
             sent = true
         } else { sent = clickVisual(target) }
-        if sent { actionAttempts += 1; lastAction = name; actionAt = Date(); status.stringValue = "已发送 \(name)，等待画面确认" }
+        if sent { flowEvents.append("\(ISO8601DateFormatter().string(from: Date())) action: \(name)"); actionAttempts += 1; lastAction = name; actionAt = Date(); status.stringValue = "已发送 \(name)，等待画面确认" }
         else { stopRun("无法发送 \(name)") }
     }
 
     private func returnToCaptain(_ observations: [TextObservation]) {
         let now = Date()
-        if lobbyRecoverySince == nil { lobbyRecoverySince = now }
+        if lobbyRecoverySince == nil {
+            lobbyRecoverySince = now
+            flowEvents.append("\(ISO8601DateFormatter().string(from: now)) automatic captain homing")
+        }
         let elapsed = now.timeIntervalSince(lobbyRecoverySince!)
         if elapsed > 12 {
             guard lobbyReentries < 1 else { stopRun("大厅归位及重新进入后仍未找到队长"); return }
             lobbyReentries += 1
+            flowEvents.append("\(ISO8601DateFormatter().string(from: now)) automatic lobby reentry")
             lobbyRecoverySince = nil
             window?.makeFirstResponder(webView)
             sendKey(7, down: true) // Visible plaza shortcut X: character selection, not logout.
@@ -777,7 +798,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
         let record = RunRecord(stage: "普隆德拉原野", date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
-                               codeVersion: buildVersion, origin: runOrigin)
+                               codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try JSONEncoder().encode(record).write(to: directory.appendingPathComponent(name), options: .atomic)
@@ -790,7 +811,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     private func sendKey(_ key: CGKeyCode, down: Bool) {
         guard let window else { return }
-        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3"]
+        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3", 7: "x"]
         guard let event = NSEvent.keyEvent(with: down ? .keyDown : .keyUp,
             location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: chars[key] ?? "",
@@ -899,9 +920,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     self.previousFrameAt = Date()
                     guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
-                    // A frozen WebKit snapshot is not evidence of a blocked character.
-                    // Release input and wait for a new rendered frame before planning.
-                    if scene == .battle, let pixels = cgImage.dataProvider?.data as Data? {
+                    // Stale menus are just as dangerous as stale combat frames:
+                    // never repeat clicks against a screen that has stopped rendering.
+                    if self.runActive, let pixels = cgImage.dataProvider?.data as Data? {
                         let now = Date()
                         if self.lastBattlePixels != pixels {
                             self.lastBattlePixels = pixels
@@ -910,7 +931,18 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.releaseMovement()
                             self.stationaryFrames = 0
                             self.positionTrail.removeAll()
-                            if self.runActive { self.status.stringValue = "画面暂未更新 · 已释放移动，等待恢复" }
+                            if now.timeIntervalSince(self.lastSurfaceRecovery) > 10 {
+                                // Normal stacking only: no pinning and no activation
+                                // or global input. Refresh our own obscured WebKit view.
+                                self.window?.orderFront(nil)
+                                self.webView.needsDisplay = true
+                                self.lastSurfaceRecovery = now
+                                self.flowEvents.append("\(ISO8601DateFormatter().string(from: now)) automatic stale-frame window recovery: \(scene.rawValue)")
+                            }
+                            self.status.stringValue = "画面停更 · 自动恢复普通窗口显示，等待新帧"
+                            if now.timeIntervalSince(self.battlePixelsChangedAt) > 25 {
+                                self.stopRun("自动恢复窗口后画面仍未更新")
+                            }
                             return
                         }
                     } else {
@@ -985,6 +1017,7 @@ private struct RunRecord: Encodable {
     let chosenCards: [String]
     let codeVersion: String
     let origin: String
+    let flowEvents: [String]
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

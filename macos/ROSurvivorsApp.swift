@@ -35,6 +35,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var frameGap = 0.0
     private var frameLatency = 0.0
     private var movementStep = 0
+    private var patrolCorner = 0
     private var lastPosition: String?
     private var positionTrail: [(Date, Double, Double)] = []
     private var stationaryFrames = 0
@@ -84,16 +85,27 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
         lastPosition = position
         if stationaryFrames >= 40 { stopRun("多次换向后仍未确认移动") ; return }
-        // Initial patrol baseline; enemy avoidance requires a separate visual detector.
+        // Stay near early kills when no loot or threat supplies a destination.
+        // The former nine-second legs carried ranged drops off screen.
         let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
-        var key = keys[(movementStep / 20) % keys.count]
+        let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+            .split(separator: ",").compactMap { Double($0) }
+        let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
+        var key: CGKeyCode = 2
+        if world.count == 2 {
+            if hypot(corners[patrolCorner].0-world[0],corners[patrolCorner].1-world[1]) < 4 {
+                patrolCorner = (patrolCorner+1)%corners.count
+            }
+            let dx = corners[patrolCorner].0-world[0], dy = world[1]-corners[patrolCorner].1
+            key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+        }
         var plannedPrimary = key
         var secondary: CGKeyCode?
         func diagonal(_ dx: Double, _ dy: Double, _ primary: CGKeyCode) -> CGKeyCode? {
             guard min(abs(dx),abs(dy)) > max(abs(dx),abs(dy))*0.35 else { return nil }
             return (primary == 0 || primary == 2) ? (dy > 0 ? 1 : 13) : (dx > 0 ? 2 : 0)
         }
-        movementReason = "巡航"
+        movementReason = "出生点附近循环收集"
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
             var vx = 0.0, vy = 0.0
@@ -157,8 +169,6 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 lastChestCost = cost
             }
         }
-        let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
-            .split(separator: ",").compactMap { Double($0) }
         if world.count == 2 {
             if Date().timeIntervalSince(chestSeenAt) > 90 { rememberedChest = nil }
             if rememberedChest == nil, let seen = perception.chests.min(by: {
@@ -460,6 +470,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         runOrigin = "unknown"
         chosenCards = []
         movementStep = 0
+        patrolCorner = 0
         positionTrail.removeAll()
         rememberedChest = nil
         lastChestCost = nil

@@ -36,6 +36,13 @@ enum VisualBoss {
     }
 }
 
+enum VisualVictory {
+    static func isLootPhase(_ observations: [TextObservation]) -> Bool {
+        let text = observations.map(\.text).joined(separator: " ")
+        return text.contains("勝利") && text.contains("拾取戰利品")
+    }
+}
+
 enum MageCardPolicy {
     static func choose(_ observations: [TextObservation], needsArmor: Bool = false, needsVitality: Bool = false) -> String? {
         let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")

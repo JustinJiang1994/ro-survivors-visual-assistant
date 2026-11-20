@@ -57,6 +57,9 @@ import Foundation
   let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/mvp-spawn.json")
   let finalBoss = try! JSONDecoder().decode(Frame.self, from: Data(contentsOf: fixture))
   precondition(VisualScene.classify(finalBoss.observations) == .battle && VisualBoss.isPresent(finalBoss.observations), "Real MVP frame must reach boss-aware perception")
-  print("44 visual classification/card policy checks passed")
+  precondition(VisualVictory.isLootPhase([obs("勝利！你有15 秒拾取戰利品")]))
+  precondition(!VisualVictory.isLootPhase([obs("MVP 波利之王 出現了")]))
+  precondition(!VisualVictory.isLootPhase([obs("你存活下來了！獲得的戰利品 返回角色")]))
+  print("47 visual classification/card policy checks passed")
  }
 }

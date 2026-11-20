@@ -23,6 +23,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var runActivity: NSObjectProtocol?
     private var lastBattlePixels: Data?
     private var battlePixelsChangedAt = Date()
+    private var victoryLoot = false
+    private var chestsBeforeMVP: [VisualTarget]?
+    private var lastMVPRegion: (Double,Double)?
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var completedRuns = 0
     private var chosenCards: [String] = []
@@ -174,6 +177,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         let money = VisualWallet.read(observations)
+        func newBossChest(_ chest: VisualTarget) -> Bool {
+            guard victoryLoot, let baseline = chestsBeforeMVP else { return false }
+            return !baseline.contains { hypot($0.x-chest.x,($0.y-chest.y)*0.67) < 0.004 }
+        }
+        let hasNewBossChest = money.count == 2 && money[0] >= money[1] && perception.chests.contains(where: newBossChest)
+        if hasNewBossChest, let old = rememberedChest, !newBossChest(old) { rememberedChest = nil }
         if money.count == 2 {
             let cost = money[1]
             chestCostFrames = candidateChestCost == cost ? chestCostFrames+1 : 1
@@ -189,7 +198,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if Date().timeIntervalSince(chestSeenAt) > 90 { rememberedChest = nil }
             if rememberedChest == nil, let seen = perception.chests.min(by: {
                 let a = VisualMap.world($0), b = VisualMap.world($1)
-                return hypot(a.x-world[0],a.y-world[1]) < hypot(b.x-world[0],b.y-world[1])
+                if newBossChest($0) != newBossChest($1) { return newBossChest($0) }
+                // A newly appeared marker is stronger evidence than a guessed
+                // sprite death coordinate. Otherwise search the last MVP region.
+                let anchor = victoryLoot ? (lastMVPRegion ?? (world[0],world[1])) : (world[0],world[1])
+                return hypot(a.x-anchor.0,a.y-anchor.1) < hypot(b.x-anchor.0,b.y-anchor.1)
             }) {
                 rememberedChest = seen
                 chestSeenAt = Date()
@@ -199,7 +212,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             // Retain the destination in memory, but suspend its pull during contact.
             // Resume collection after the nearby threat has cleared.
-            if !urgent, money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
+            if !urgent, (!victoryLoot || perception.drops.isEmpty || hasNewBossChest), money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
                 let target = VisualMap.world(chest)
                 var dx = target.x-world[0], dy = world[1]-target.y
                 if hypot(dx,dy) < 9 && chestNearSince == nil { chestNearSince = Date() }
@@ -224,7 +237,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         // A nearby magnet recovers experience already left behind. Do not let
         // a farther affordable chest hide that opportunity indefinitely.
-        if !urgent, world.count == 2, let magnet = perception.magnets.min(by: {
+        if !urgent, !hasNewBossChest, (!victoryLoot || perception.drops.isEmpty), world.count == 2, let magnet = perception.magnets.min(by: {
             let a = VisualMap.world($0), b = VisualMap.world($1)
             return hypot(a.x-world[0],a.y-world[1]) < hypot(b.x-world[0],b.y-world[1])
         }) {
@@ -268,6 +281,27 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if let open = options.max(by: { perception.minimapClearance[$0] < perception.minimapClearance[$1] }) {
                 key = mapKeys[open]
                 movementReason = "小地图绕开暗色障碍"
+            }
+        }
+        if victoryLoot {
+            // Victory has no living enemies: do not flee lingering spell colors,
+            // patrol, or preserve a stale chest-search heading during the short loot timer.
+            if hasNewBossChest && movementReason.contains("小地图宝箱") {
+                movementReason = "战后拾取：优先头目战后新增宝箱"
+            } else if let player = perception.player, let drop = perception.drops.min(by: {
+                hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
+            }) {
+                let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
+                key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+                secondary = diagonal(dx,dy,key)
+                plannedPrimary = key
+                movementReason = "战后拾取：优先可见掉落"
+            } else if movementReason.contains("小地图宝箱") || movementReason.contains("小地图磁铁") {
+                movementReason = "战后拾取：" + movementReason
+            } else {
+                releaseMovement()
+                movementReason = "战后拾取：未见可达目标，等待新画面"
+                return
             }
         }
         let preferred = Set([Optional(key), secondary].compactMap { $0 })
@@ -490,6 +524,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     @objc private func toggleRun() {
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
+        victoryLoot = false
+        chestsBeforeMVP = nil
+        lastMVPRegion = nil
         runActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
             reason: "RO visual battle validation")
         lastBattlePixels = nil
@@ -569,6 +606,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 resultSaved = false
                 chosenCards = []
                 survivalFoundation = []; pendingFoundation = []
+                victoryLoot = false
+                chestsBeforeMVP = nil
+                lastMVPRegion = nil
                 rememberedChest = nil
                 lastChestCost = nil
                 candidateChestCost = nil
@@ -594,6 +634,33 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 }
             } else { stopRun("副本未确认可挑战或画面不明确") }
         case .battle:
+            if !victoryLoot && !VisualVictory.isLootPhase(observations),
+               observations.contains(where: { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }) {
+                if chestsBeforeMVP == nil { chestsBeforeMVP = perception.chests }
+                if let position = VisualPosition.read(observations) {
+                    let values = position.trimmingCharacters(in: CharacterSet(charactersIn:"()"))
+                        .split(separator:",").compactMap { Double($0) }
+                    if values.count == 2 { lastMVPRegion = (values[0],values[1]) }
+                }
+            }
+            if !victoryLoot && VisualVictory.isLootPhase(observations) {
+                victoryLoot = true
+                rememberedChest = nil
+                chestNearSince = nil
+                chestSearchIndex = 0
+                chestSearchStepAt = Date()
+                directionUntil = .distantPast
+                recoveryUntil = .distantPast
+                bossDodgeUntil = .distantPast
+                lastPosition = nil
+                stationaryFrames = 0
+                positionTrail.removeAll()
+            }
+            if victoryLoot {
+                perception.threats = []
+                perception.blueThreats = []
+                perception.hazards = []
+            }
             survivalFoundation.formUnion(pendingFoundation)
             pendingFoundation = []
             actionAt = Date()

@@ -89,6 +89,7 @@ import Foundation
   let occlusion = VisualOcclusion.announcementRects(banner)
   precondition(occlusion.count == 1 && occlusion[0].contains(CGPoint(x:0.5,y:0.38)))
   precondition(VisualOcclusion.announcementRects([obs("冰箭術")]).isEmpty)
-  print("76 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("遾征 普隆德拉原野 頭目 可挑戰 出發")]) == .menu, "Stage detail survives corrupted expedition heading")
+  print("77 visual classification/card policy checks passed")
  }
 }

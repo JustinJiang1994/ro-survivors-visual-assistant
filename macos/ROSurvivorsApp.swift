@@ -14,6 +14,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private let stepButton = NSButton(title: "测试取消", target: nil, action: nil)
     private let runButton = NSButton(title: "刷原野 2 局", target: nil, action: nil)
     private let accessButton = NSButton(title: "权限", target: nil, action: nil)
+    private let muteButton = NSButton(checkboxWithTitle: "静音", target: nil, action: nil)
+    private var isMuted = UserDefaults.standard.bool(forKey: "gameWindowMuted")
     private var timer: Timer?
     private var observing = false
     private var pending = false
@@ -66,6 +68,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     @objc private func togglePin(_ sender: NSButton) {
         window?.level = sender.state == .on ? .floating : .normal
+    }
+
+    @objc private func toggleMute(_ sender: NSButton) {
+        isMuted = sender.state == .on
+        UserDefaults.standard.set(isMuted, forKey: "gameWindowMuted")
+        // Public WebKit API covers HTML media and Web Audio in this view only.
+        // Suspend audio playback, never the game's animation or visual loop.
+        webView.setAllMediaPlaybackSuspended(isMuted, completionHandler: nil)
+        window?.makeFirstResponder(webView)
     }
 
     private func releaseMovement() {
@@ -378,10 +389,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let pinButton = NSButton(checkboxWithTitle: "置顶", target: self, action: #selector(togglePin(_:)))
         pinButton.frame = NSRect(x: 0, y: 0, width: 70, height: 24)
         pinButton.state = .off
+        muteButton.target = self
+        muteButton.action = #selector(toggleMute(_:))
+        muteButton.state = isMuted ? .on : .off
+        muteButton.toolTip = "仅静音这个游戏窗口；再次点击恢复声音"
+        muteButton.frame = NSRect(x: 0, y: 0, width: 70, height: 24)
+        let titleControls = NSView(frame: NSRect(x: 0, y: 0, width: 140, height: 24))
+        pinButton.frame.origin.x = 70
+        titleControls.addSubview(muteButton)
+        titleControls.addSubview(pinButton)
         let accessory = NSTitlebarAccessoryViewController()
-        accessory.view = pinButton
+        accessory.view = titleControls
         accessory.layoutAttribute = .right
         window.addTitlebarAccessoryViewController(accessory)
+        if isMuted { webView.setAllMediaPlaybackSuspended(true, completionHandler: nil) }
 
 
         webView.navigationDelegate = self

@@ -78,6 +78,11 @@ import Foundation
   for scene: VisualScene in [.title, .lobby, .picker, .result, .menu, .paused, .notice, .resume, .unknown] {
     precondition(!scene.requiresChangingFrames, "Static screens must permit bounded action retries: \(scene)")
   }
-  print("68 visual classification/card policy checks passed")
+  let smallHUD = [obs("£0"), obs("00:11"), obs("寶箱 30z"), TextObservation(text:"普隆德拉原野（198,198）",confidence:1,x:0.8,y:0.9,width:0.15,height:0.03)]
+  precondition(VisualScene.classify(smallHUD) == .battle, "Corrupt EXP must not hide live battle")
+  precondition(VisualScene.classify(smallHUD + [obs("選一張卡")]) == .picker)
+  precondition(VisualScene.classify(smallHUD + [obs("你死了 返回角色")]) == .result)
+  precondition(VisualScene.classify([obs("寶箱 30z"), obs("00:11")]) != .battle)
+  print("72 visual classification/card policy checks passed")
  }
 }

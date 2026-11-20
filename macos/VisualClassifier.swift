@@ -28,6 +28,11 @@ enum VisualScene: String, Codable {
         if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") { return .menu }
         if VisualLobby.isPlaza(observations) { return .lobby }
         if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }
+        // Small-window OCR can read EXP as £0. Require independent live HUD
+        // landmarks rather than a single fragile Latin label.
+        if text.contains("寶箱"),
+           text.range(of: #"\b\d{2}:\d{2}\b"#, options: .regularExpression) != nil,
+           VisualPosition.read(observations) != nil { return .battle }
         if text.contains("角色選擇") || text.contains("遊玩次數") || text.contains("普隆德拉在等著你") || text.contains("開始遊戲") || text.contains("建立帳號") { return .title }
         return .unknown
     }

@@ -1,0 +1,39 @@
+{
+  "sourceVersion": "9666bb1ce7fa4ba5565e41afaebedf5b805939f9",
+  "flow": "flow-1795204656818.json",
+  "runs": [
+    "1795204850119",
+    "1795205709660"
+  ],
+  "sameSourceHashesVerified": [
+    {
+      "file": "macos/ROSurvivorsApp.swift",
+      "sha256": "b54721704b7adbf0d77608a1cd170e26a11e95d6d399a9b42c8b0d6e2a72d7f1"
+    },
+    {
+      "file": "macos/VisualBattle.swift",
+      "sha256": "af2e02ff11a366124a36ad5c7cf97b3ca34c07191e17de709ed4a431ebb52f86"
+    },
+    {
+      "file": "macos/VisualClassifier.swift",
+      "sha256": "ef83d37ab3e0902639fd32caea72bf64a49b363779eec86add62d4c8bb552f21"
+    },
+    {
+      "file": "scripts/build-macos.sh",
+      "sha256": "1915d8740b37d2a1cd2378cf8b421a49d3e398805dcd98d00189f5e71038043d"
+    },
+    {
+      "file": "scripts/test-macos.sh",
+      "sha256": "cd650aa67eb91f1fd6433ca00082cc3e394b9a8441e4942d2de2d685b3c8fb54"
+    }
+  ],
+  "secondResultVictoryText": "你存活下來了！",
+  "twoFreshRuns": true,
+  "automatedReturnVerified": true,
+  "limitations": [
+    "Retained account session login verified; fresh credential entry not exercised.",
+    "Final loot movement and gold pickup verified; ordinary chests remain unopened. No separate new MVP chest marker was observed in retained frames.",
+    "Victory result viewport exposes only top three skill damage rows; remaining rows not reconstructed.",
+    "One victory in this pair is acceptance evidence, not a stable win-rate claim."
+  ]
+}

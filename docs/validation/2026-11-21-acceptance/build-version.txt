@@ -1,0 +1,6 @@
+9666bb1ce7fa4ba5565e41afaebedf5b805939f9
+b54721704b7adbf0d77608a1cd170e26a11e95d6d399a9b42c8b0d6e2a72d7f1  /Users/justin/Desktop/RO/ro-survivors-visual-assistant/macos/ROSurvivorsApp.swift
+af2e02ff11a366124a36ad5c7cf97b3ca34c07191e17de709ed4a431ebb52f86  /Users/justin/Desktop/RO/ro-survivors-visual-assistant/macos/VisualBattle.swift
+ef83d37ab3e0902639fd32caea72bf64a49b363779eec86add62d4c8bb552f21  /Users/justin/Desktop/RO/ro-survivors-visual-assistant/macos/VisualClassifier.swift
+1915d8740b37d2a1cd2378cf8b421a49d3e398805dcd98d00189f5e71038043d  /Users/justin/Desktop/RO/ro-survivors-visual-assistant/scripts/build-macos.sh
+cd650aa67eb91f1fd6433ca00082cc3e394b9a8441e4942d2de2d685b3c8fb54  /Users/justin/Desktop/RO/ro-survivors-visual-assistant/scripts/test-macos.sh

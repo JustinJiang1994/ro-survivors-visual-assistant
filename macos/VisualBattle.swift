@@ -165,6 +165,10 @@ enum VisualBattle {
             }
         }
         if let player=result.player {
+            // Purple boots and casting glow move with the character and are
+            // not collectible ground gems. Loot inside this footprint is
+            // already within contact range and needs no navigation target.
+            result.drops.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
             result.threats.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
             // Compare ground immediately ahead. Minimap rays span many world
             // units and cannot resolve a tree trunk beside the character.

@@ -28,9 +28,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var enteredBattle = false
     private var resultSaved = false
     private var pickerSince: Date?
-    private var heldSecondaryKey: CGKeyCode?
-    private var heldKey: CGKeyCode?
+    private var movementKeys = MovementKeyState()
     private var releaseWork: DispatchWorkItem?
+    private var movementLease = 0
+    private var previousFrameAt = Date()
+    private var frameGap = 0.0
+    private var frameLatency = 0.0
     private var movementStep = 0
     private var lastPosition: String?
     private var positionTrail: [(Date, Double, Double)] = []
@@ -58,14 +61,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     private func releaseMovement() {
+        movementLease += 1
         releaseWork?.cancel()
         releaseWork = nil
-        if let key = heldKey {
-            sendKey(key, down: false)
-        }
-        if let secondary = heldSecondaryKey { sendKey(secondary, down: false) }
-        heldSecondaryKey = nil
-        heldKey = nil
+        let changes = movementKeys.update(to: [])
+        for key in changes.up { sendKey(key, down: false) }
     }
 
     private func moveFromFrame(_ observations: [TextObservation]) {
@@ -79,7 +79,6 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
         lastPosition = position
         if stationaryFrames >= 40 { stopRun("多次换向后仍未确认移动") ; return }
-        guard heldKey == nil else { return }
         // Initial patrol baseline; enemy avoidance requires a separate visual detector.
         let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
         var key = keys[(movementStep / 20) % keys.count]
@@ -289,14 +288,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         movementStep += 1
         window.makeFirstResponder(webView)
         if key != plannedPrimary { secondary = nil }
-        heldKey = key
-        heldSecondaryKey = secondary
+        let desired = Set([Optional(key),secondary].compactMap { $0 })
+        let changes = movementKeys.update(to: desired)
+        for oldKey in changes.up { sendKey(oldKey, down: false) }
+        for newKey in changes.down { sendKey(newKey, down: true) }
         lastMovementSecondaryKey = secondary
-        sendKey(key, down: true)
-        if let secondary { sendKey(secondary, down: true) }
-        let work = DispatchWorkItem { [weak self] in self?.releaseMovement() }
+        releaseWork?.cancel()
+        movementLease += 1
+        let lease = movementLease
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.movementLease == lease else { return }
+            self.releaseMovement()
+        }
         releaseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
     init() {
@@ -539,7 +544,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion]
+            let decision = ["reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
                 try png.write(to: directory.appendingPathComponent(name + ".png"), options: .atomic)
@@ -650,6 +655,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private func inspectFrame() {
         guard observing, !pending, webView.url?.host == gameURL.host else { return }
         pending = true
+        let frameStartedAt = Date()
         webView.takeSnapshot(with: nil) { [weak self] image, error in
             guard let self else { return }
             guard self.observing, let image,
@@ -668,6 +674,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: observations.contains { $0.text.contains("頭目") }) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
+                    self.frameLatency = Date().timeIntervalSince(frameStartedAt)
+                    self.frameGap = Date().timeIntervalSince(self.previousFrameAt)
+                    self.previousFrameAt = Date()
+                    guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
                     if self.runActive || !self.status.stringValue.hasPrefix("已停止") {
                         self.status.stringValue = "视觉：\(scene.rawValue) · 文字 \(observations.count) 处 · 自动操作\(self.runActive ? "中" : "关闭")"

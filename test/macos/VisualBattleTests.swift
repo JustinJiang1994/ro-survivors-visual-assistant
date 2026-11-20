@@ -36,6 +36,15 @@ import AppKit
   let world = VisualMap.world(map.minimapPlayer!)
   precondition(abs(world.x-223)<6 && abs(world.y-213)<6, "Minimap calibration agrees with visible HUD coordinates")
   precondition(night.blueThreats.contains { abs($0.x-0.645)<0.04 && abs($0.y-0.513)<0.04 }, "Charging Eclipse provides a blue visual target")
-  print("22 real-frame sprite/minimap/loot/hazard regression checks passed")
+  var input = MovementKeyState()
+  let diagonal = input.update(to: [2,13])
+  precondition(diagonal.down == [2,13] && diagonal.up.isEmpty)
+  let renewed = input.update(to: [2,13])
+  precondition(renewed.down.isEmpty && renewed.up.isEmpty, "Fresh frames keep keys held without repeats")
+  let turn = input.update(to: [1,2])
+  precondition(turn.up == [13] && turn.down == [1], "Diagonal turn releases old axis")
+  let stop = input.update(to: [])
+  precondition(stop.up == [1,2] && input.pressed.isEmpty, "Stop releases both keys")
+  print("22 real-frame checks and 4 local movement-key checks passed")
  }
 }

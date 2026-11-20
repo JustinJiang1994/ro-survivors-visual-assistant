@@ -141,3 +141,13 @@ enum VisualBattle {
         return result
     }
 }
+
+// Local input contract: every direction transition releases obsolete keys.
+struct MovementKeyState {
+    private(set) var pressed = Set<UInt16>()
+    mutating func update(to desired: Set<UInt16>) -> (up: Set<UInt16>, down: Set<UInt16>) {
+        let changes = (pressed.subtracting(desired), desired.subtracting(pressed))
+        pressed = desired
+        return changes
+    }
+}

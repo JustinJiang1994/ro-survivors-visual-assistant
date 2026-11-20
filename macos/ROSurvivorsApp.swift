@@ -39,6 +39,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var rememberedChest: VisualTarget?
     private var chestSeenAt = Date.distantPast
     private var lastChestGold: Int?
+    private var lastEvidenceScene: VisualScene?
     private var lastPlayer: VisualTarget?
     private var playerSeenAt = Date.distantPast
     private var movementReason = "baseline"
@@ -547,10 +548,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.perception.threats.removeAll { abs($0.x-player.x) < 0.04 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
                         }
                     }
-                    if self.runActive && Date().timeIntervalSince(self.lastCapture) >= 5 {
+                    if self.runActive && (Date().timeIntervalSince(self.lastCapture) >= 5 || (scene != .battle && scene != self.lastEvidenceScene)) {
                         self.lastCapture = Date()
                         self.captureEvidence(cgImage, scene: scene, observations: observations)
                     }
+                    self.lastEvidenceScene = scene
                     self.advanceRun(scene: scene, observations: observations)
                 }
             }

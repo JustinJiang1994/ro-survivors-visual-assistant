@@ -15,6 +15,7 @@ struct VisualHazard: Codable {
     let height: Double
 }
 struct BattlePerception: Codable {
+    var terrain: VisualTerrain?
     var groundClearance: [Double] = [] // eight local directions, mean luminance
     var hazards: [VisualHazard] = []
     var bossHealthFraction: Double?
@@ -78,6 +79,7 @@ enum VisualBattle {
             else if b > 90 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
+        result.terrain = VisualTerrain.sample(bytes: bytes, width: w, height: h)
         if bossHUD {
             let y = Int(Double(h)*0.233), left = Int(Double(w)*0.262), right = Int(Double(w)*0.738)
             var filled = 0
@@ -320,6 +322,10 @@ enum VisualSteering {
                     .map { perception.minimapClearance[$0] }.min() ?? 180
                 value -= max(0,155-clearance)/45
             }
+            if world.count == 2, let terrain = perception.terrain {
+                let ahead = terrain.cost(world: [world[0]+dx*12,world[1]-dy*12])
+                if ahead >= 99 { value -= 4 }
+            }
             if world.count == 2 {
                 let cx = 200-world[0], cy = world[1]-200
                 let distance = hypot(cx,cy)
@@ -376,5 +382,112 @@ struct VisualRetreat {
             history.append((now,health,world[0],world[1]))
         }
         return target
+    }
+}
+
+// A coarse traversal-cost map from rendered minimap pixels. It is deliberately
+// independent of game internals and is valid only for the calibrated viewport.
+struct VisualTerrain: Codable {
+    let width: Int
+    let height: Int
+    let costs: [Int] // 99 = dark cliff/water; 1...6 = visible terrain cost
+    let minX: Double
+    let maxY: Double
+    let stepX: Double
+    let stepY: Double
+
+    static func sample(bytes: [UInt8], width w: Int, height h: Int) -> VisualTerrain {
+        let n = 64, left = 0.825, top = 0.078, spanX = 0.15, spanY = 0.204
+        var costs: [Int] = []
+        for y in 0..<n { for x in 0..<n {
+            let px = Int((left+(Double(x)+0.5)/Double(n)*spanX)*Double(w))
+            let py = Int((top+(Double(y)+0.5)/Double(n)*spanY)*Double(h))
+            var samples: [Int] = []
+            for yy in max(0,py-1)...min(h-1,py+1) { for xx in max(0,px-1)...min(w-1,px+1) {
+                let i=(yy*w+xx)*4
+                samples.append((Int(bytes[i])+Int(bytes[i+1]))/2)
+            }}
+            samples.sort()
+            let light = samples[samples.count/2]
+            costs.append(light < 70 ? 99 : 1+max(0,(190-light)/25))
+        }}
+        return VisualTerrain(width:n,height:n,costs:costs,
+            minX:2275.4708*left-1846.4293,maxY:493.4274-1561.5654*top,
+            stepX:2275.4708*spanX/Double(n),stepY:1561.5654*spanY/Double(n))
+    }
+    func index(world: [Double]) -> Int? {
+        guard world.count == 2 else { return nil }
+        let x=Int(floor((world[0]-minX)/stepX)), y=Int(floor((maxY-world[1])/stepY))
+        return x>=0 && x<width && y>=0 && y<height ? y*width+x : nil
+    }
+    func point(_ index: Int) -> [Double] {
+        [minX+(Double(index%width)+0.5)*stepX,maxY-(Double(index/width)+0.5)*stepY]
+    }
+    func cost(world: [Double]) -> Int { index(world:world).map { costs[$0] } ?? 99 }
+
+    func route(from start: [Double], to goal: [Double]) -> [[Double]]? {
+        guard let rawStart=index(world:start), let rawGoal=index(world:goal) else { return nil }
+        // The player/chest marker can cover a cell; snap only to a nearby
+        // visible cell, never silently route to a distant disconnected region.
+        func snapped(_ index: Int) -> Int? {
+            if costs[index]<99 { return index }
+            let x=index%width,y=index/width
+            for radius in 1...2 {
+                var options:[Int]=[]
+                for yy in max(0,y-radius)...min(height-1,y+radius) {
+                    for xx in max(0,x-radius)...min(width-1,x+radius) where costs[yy*width+xx]<99 {
+                        options.append(yy*width+xx)
+                    }
+                }
+                if let best=options.min(by:{ costs[$0]<costs[$1] }) { return best }
+            }
+            return nil
+        }
+        guard let source=snapped(rawStart), let destination=snapped(rawGoal) else { return nil }
+        var distance=[Double](repeating:.infinity,count:costs.count)
+        var previous=[Int](repeating:-1,count:costs.count)
+        var heap:[(Double,Int)]=[]
+        func push(_ value:(Double,Int)) {
+            heap.append(value);var i=heap.count-1
+            while i>0 { let parent=(i-1)/2; if heap[parent].0<=heap[i].0 { break };heap.swapAt(i,parent);i=parent }
+        }
+        func pop() -> (Double,Int) {
+            let first=heap[0],last=heap.removeLast()
+            if !heap.isEmpty {
+                heap[0]=last;var i=0
+                while i*2+1<heap.count {
+                    var child=i*2+1
+                    if child+1<heap.count && heap[child+1].0<heap[child].0 { child+=1 }
+                    if heap[i].0<=heap[child].0 { break };heap.swapAt(i,child);i=child
+                }
+            }
+            return first
+        }
+        distance[source]=0;push((0,source))
+        while !heap.isEmpty {
+            let (score,current)=pop()
+            if score>distance[current] { continue }
+            if current==destination { break }
+            let x=current%width,y=current/width
+            for dy in -1...1 { for dx in -1...1 where dx != 0 || dy != 0 {
+                let xx=x+dx,yy=y+dy
+                guard xx>=0 && xx<width && yy>=0 && yy<height else { continue }
+                let next=yy*width+xx
+                guard costs[next]<99 else { continue }
+                if dx != 0 && dy != 0 && (costs[y*width+xx]>=99 || costs[yy*width+x]>=99) { continue }
+                let move=(dx != 0 && dy != 0 ? 1.414 : 1.0)*Double(costs[next])
+                let candidate=score+move
+                if candidate<distance[next] { distance[next]=candidate;previous[next]=current;push((candidate,next)) }
+            }}
+        }
+        guard distance[destination].isFinite else { return nil }
+        var path:[Int]=[],current=destination
+        while current != source { path.append(current);current=previous[current];if current<0 { return nil } }
+        path.append(source)
+        return path.reversed().map(point)
+    }
+    func waypoint(from start:[Double],to goal:[Double]) -> [Double]? {
+        guard let path=route(from:start,to:goal) else { return nil }
+        return path.dropFirst().first { hypot($0[0]-start[0],$0[1]-start[1])>=8 } ?? path.last
     }
 }

@@ -134,6 +134,21 @@ import AppKit
   precondition(retreat.observe(health:nil,world:[180,143],at:start.addingTimeInterval(4.5)) == [185,151], "One OCR dropout must not resume chest pursuit")
   precondition(retreat.observe(health:nil,world:[184,150],at:start.addingTimeInterval(5)) == nil, "Reaching safe point ends retreat")
   precondition(retreat.observe(health:0.3,world:[170,130],at:start.addingTimeInterval(12)) == nil, "Stale higher-health history must not choose an old destination")
-  print("50 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks passed")
+  var wallCosts = [Int](repeating:1,count:25)
+  for y in 0..<4 { wallCosts[y*5+2]=99 }
+  let wall = VisualTerrain(width:5,height:5,costs:wallCosts,minX:0,maxY:5,stepX:1,stepY:1)
+  let detour = wall.route(from:[0.5,4.5],to:[4.5,4.5])!
+  precondition(detour.contains { $0[1] == 0.5 }, "Route must use the wall opening instead of the direct blocked segment")
+  precondition(detour.allSatisfy { wall.cost(world:$0)<99 }, "Every routed cell must be traversable")
+  wallCosts[22]=99
+  let sealed = VisualTerrain(width:5,height:5,costs:wallCosts,minX:0,maxY:5,stepX:1,stepY:1)
+  precondition(sealed.route(from:[0.5,4.5],to:[4.5,4.5]) == nil, "Unreachable goals must not produce a straight-line fallback path")
+  let corner = VisualTerrain(width:2,height:2,costs:[1,99,99,1],minX:0,maxY:2,stepX:1,stepY:1)
+  precondition(corner.route(from:[0.5,1.5],to:[1.5,0.5]) == nil, "Diagonal movement cannot cut a blocked corner")
+  let mapStart = VisualMap.world(map.minimapPlayer!)
+  let mapGoal = VisualMap.world(map.chests[0])
+  let actualPath = map.terrain!.route(from:[mapStart.x,mapStart.y],to:[mapGoal.x,mapGoal.y])
+  precondition(actualPath != nil && actualPath!.count > 1, "Visible chest fixture must yield a minimap route")
+  print("50 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
  }
 }

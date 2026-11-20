@@ -118,6 +118,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // The former nine-second legs carried ranged drops off screen.
         let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
+        if let marker = perception.minimapPlayer, world.count == 2 {
+            let measured = VisualMap.world(marker)
+            if hypot(measured.x-world[0],measured.y-world[1]) > 16 { perception.terrain = nil }
+        } else { perception.terrain = nil }
         let retreatTarget = damageRetreat.observe(health: VisualHealth.fraction(observations), world: world, at: Date())
         let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
         var key: CGKeyCode = 2
@@ -128,6 +132,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let dx = corners[patrolCorner].0-world[0], dy = world[1]-corners[patrolCorner].1
             key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
         }
+        var routeGoal: [Double]?
         var plannedPrimary = key
         var secondary: CGKeyCode?
         func diagonal(_ dx: Double, _ dy: Double, _ primary: CGKeyCode) -> CGKeyCode? {
@@ -225,6 +230,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // Resume collection after the nearby threat has cleared.
             if !urgent, (!victoryLoot || perception.drops.isEmpty || hasNewBossChest), money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
                 let target = VisualMap.world(chest)
+                if hypot(target.x-world[0],target.y-world[1]) > 12 { routeGoal = [target.x,target.y] }
                 var dx = target.x-world[0], dy = world[1]-target.y
                 if hypot(dx,dy) < 9 && chestNearSince == nil { chestNearSince = Date() }
                 let searching = chestNearSince.map { Date().timeIntervalSince($0) > 4 } ?? false
@@ -260,6 +266,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             } ?? Double.infinity
             let affordable = money.count == 2 && money[0] >= money[1]
             if !affordable || distance < chestDistance*1.2 {
+                routeGoal = distance > 12 ? [target.x,target.y] : nil
                 var dx = target.x-world[0], dy = world[1]-target.y
                 if distance < 8, let marker = perception.minimapPlayer {
                     dx = (magnet.x-marker.x)*2275.4708
@@ -321,6 +328,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             plannedPrimary = key
             secondary = diagonal(dx,dy,key)
             movementReason = "短时失血：沿已走路线撤退"
+        }
+        if !urgent && !victoryLoot, world.count == 2 {
+            if movementReason == "出生点附近循环收集" { routeGoal = [corners[patrolCorner].0,corners[patrolCorner].1] }
+            else if routeGoal == nil && hypot(world[0]-200,world[1]-200)>45 && !movementReason.contains("拾取") {
+                routeGoal = [200,200]
+            }
+            if let routeGoal, let terrain=perception.terrain,
+               let waypoint=terrain.waypoint(from:world,to:routeGoal) {
+                let dx=waypoint[0]-world[0],dy=world[1]-waypoint[1]
+                key=abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+                plannedPrimary=key;secondary=diagonal(dx,dy,key)
+                movementReason="小地图地形绕行："+movementReason
+            }
         }
         let preferred = Set([Optional(key), secondary].compactMap { $0 })
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world)

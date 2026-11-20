@@ -593,8 +593,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if actionAttempts >= 3 {
                 if !actionRecoveryUsed {
                     releaseMovement()
-                    window?.makeKeyAndOrderFront(nil)
-                    NSApp.activate(ignoringOtherApps: true)
+                    window?.orderFrontRegardless()
                     webView.needsDisplay = true
                     actionRecoveryUsed = true
                     actionAttempts = 0
@@ -946,14 +945,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.stationaryFrames = 0
                             self.positionTrail.removeAll()
                             if now.timeIntervalSince(self.lastSurfaceRecovery) > 10 {
-                                // Restore our own view once; never raise its window level
-                                // or send global input. Activation is required by WebKit
-                                // on this host to resume rendering an obscured surface.
-                                self.window?.makeKeyAndOrderFront(nil)
-                                NSApp.activate(ignoringOtherApps: true)
+                                // AppKit orderFront normally stays behind another app.
+                                // This public API restores normal-level visibility even
+                                // while inactive, without pinning or changing key focus.
+                                self.window?.orderFrontRegardless()
                                 self.webView.needsDisplay = true
                                 self.lastSurfaceRecovery = now
-                                self.traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic stale-frame window recovery: \(scene.rawValue)")
+                                self.traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic stale-frame window recovery: \(scene.rawValue); active=\(NSApp.isActive); visible=\(self.window?.occlusionState.contains(.visible) ?? false)")
                             }
                             self.status.stringValue = "画面停更 · 自动恢复普通窗口显示，等待新帧"
                             if now.timeIntervalSince(self.battlePixelsChangedAt) > 25 {

@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 6)
+  precondition(paths.count == 7)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -22,6 +22,9 @@ import AppKit
   precondition(abs(magnetMap.minimapPlayer!.y-0.210)<0.01)
   let elite = VisualBattle.inspect(images[5])
   precondition(elite.threats.contains { $0.x > 0.92 && $0.y > 0.74 && $0.pixels > 100 }, "Orange elite Poring must be detected")
-  print("12 real-frame sprite/minimap/loot regression checks passed")
+  let night = VisualBattle.inspect(images[6])
+  precondition(night.hazards.contains { $0.x > 0.62 && $0.y > 0.5 && $0.width > 0.05 }, "Boss charge telegraph must be detected")
+  precondition(night.threats.contains { abs($0.x-0.645)<0.03 && abs($0.y-0.513)<0.03 && $0.pixels > 100 }, "Blue night boss is a threat, not loot")
+  print("14 real-frame sprite/minimap/loot/hazard regression checks passed")
  }
 }

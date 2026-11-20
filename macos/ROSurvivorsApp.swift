@@ -142,13 +142,6 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "沿无贴近威胁路线拾取经验"
             }
         }
-        if !urgent, let marker = perception.minimapPlayer,
-           let magnet = perception.magnets.first {
-            let dx = magnet.x-marker.x, dy = (magnet.y-marker.y)*0.67
-            key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
-                plannedPrimary = key; secondary = diagonal(dx,dy,key)
-            movementReason = "小地图磁铁拾取"
-        }
         let money = VisualWallet.read(observations)
         if money.count == 2 {
             let cost = money[1]
@@ -186,9 +179,33 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "小地图宝箱：持续前往(\(Int(target.x)),\(Int(target.y)))"
             }
         }
+        // A nearby magnet recovers experience already left behind. Do not let
+        // a farther affordable chest hide that opportunity indefinitely.
+        if world.count == 2, let magnet = perception.magnets.min(by: {
+            let a = VisualMap.world($0), b = VisualMap.world($1)
+            return hypot(a.x-world[0],a.y-world[1]) < hypot(b.x-world[0],b.y-world[1])
+        }) {
+            let target = VisualMap.world(magnet)
+            let distance = hypot(target.x-world[0],target.y-world[1])
+            let chestDistance = rememberedChest.map { chest -> Double in
+                let point = VisualMap.world(chest)
+                return hypot(point.x-world[0],point.y-world[1])
+            } ?? Double.infinity
+            let affordable = money.count == 2 && money[0] >= money[1]
+            if !affordable || distance < chestDistance*1.2 {
+                var dx = target.x-world[0], dy = world[1]-target.y
+                if distance < 8, let marker = perception.minimapPlayer {
+                    dx = (magnet.x-marker.x)*2275.4708
+                    dy = (magnet.y-marker.y)*1561.5654
+                }
+                key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+                plannedPrimary = key; secondary = diagonal(dx,dy,key)
+                movementReason = "小地图磁铁：回收落下的经验"
+            }
+        }
         // Avoid frame-to-frame left/right oscillation while the committed
         // direction still has clearance. Immediate danger can always turn.
-        if !urgent, !movementReason.hasPrefix("小地图宝箱"), Date() < directionUntil, let player = perception.player {
+        if !urgent, !movementReason.hasPrefix("小地图宝箱"), !movementReason.hasPrefix("小地图磁铁"), Date() < directionUntil, let player = perception.player {
             let dx = lastMovementKey == 2 ? 0.045 : (lastMovementKey == 0 ? -0.045 : 0)
             let dy = lastMovementKey == 1 ? 0.067 : (lastMovementKey == 13 ? -0.067 : 0)
             let safe = !perception.threats.contains {

@@ -48,6 +48,16 @@ import AppKit
   let frog = VisualBattle.inspect(images[12],bossHUD:true)
   let frogExit = frog.hazards.compactMap { VisualSteering.hazardExit(frog,$0) }.first
   precondition(frogExit == 2, "Frog jump must exit east onto ground, not south into the cliff")
+  let offsets = VisualMap.chestSearchOffsets
+  for x in -6...6 { for y in -6...6 {
+    var distance = Double.infinity
+    for i in 1..<offsets.count {
+      let a=offsets[i-1], b=offsets[i], dx=b.0-a.0, dy=b.1-a.1
+      let t=max(0,min(1,((Double(x)-a.0)*dx+(Double(y)-a.1)*dy)/(dx*dx+dy*dy)))
+      distance=min(distance,hypot(Double(x)-a.0-t*dx,Double(y)-a.1-t*dy))
+    }
+    precondition(distance<=2, "Chest search must cover local calibration error, not only its perimeter")
+  }}
   var input = MovementKeyState()
   let diagonal = input.update(to: [2,13])
   precondition(diagonal.down == [2,13] && diagonal.up.isEmpty)
@@ -67,6 +77,6 @@ import AppKit
   precondition(center.contains(1), "An empty northern border should turn toward the interior")
   let pursue = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200])
   precondition(pursue == [2,1], "A clear central loot path keeps its diagonal goal")
-  print("29 real-frame checks and 4 local movement-key checks and 3 steering checks passed")
+  print("29 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage passed")
  }
 }

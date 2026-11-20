@@ -28,6 +28,9 @@ struct BattlePerception: Codable {
     var magnets: [VisualTarget] = []
 }
 enum VisualMap {
+    // A two-world-unit square spiral covers the observed minimap calibration
+    // error; local safety still decides whether each step is traversable.
+    static let chestSearchOffsets: [(Double,Double)] = [(0,0),(2,0),(2,2),(-2,2),(-2,-2),(4,-2),(4,4),(-4,4),(-4,-4),(6,-4),(6,6),(-6,6),(-6,-6),(8,-6),(8,8),(-8,8),(-8,-8)]
     // Calibrated only from visible HUD coordinates and minimap arrow pixels
     // in the fixed 920x617 content viewport; retained samples have ~3.3-unit RMS.
     static func world(_ target: VisualTarget) -> (x: Double, y: Double) {

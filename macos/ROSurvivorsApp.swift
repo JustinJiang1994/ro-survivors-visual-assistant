@@ -43,6 +43,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var perception = BattlePerception()
     private var rememberedChest: VisualTarget?
     private var chestSeenAt = Date.distantPast
+    private var chestNearSince: Date?
+    private var chestSearchIndex = 0
+    private var chestSearchStepAt = Date.distantPast
     private var lastChestCost: Int?
     private var candidateChestCost: Int?
     private var chestCostFrames = 0
@@ -164,19 +167,33 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }) {
                 rememberedChest = seen
                 chestSeenAt = Date()
+                chestNearSince = nil
+                chestSearchIndex = 0
+                chestSearchStepAt = Date()
             }
             // Keep the chest as a destination under pressure; the swept-path planner
             // rejects unsafe steps instead of forgetting the destination every frame.
             if money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
                 let target = VisualMap.world(chest)
                 var dx = target.x-world[0], dy = world[1]-target.y
-                if hypot(dx,dy) < 8, let marker = perception.minimapPlayer {
+                if hypot(dx,dy) < 9 && chestNearSince == nil { chestNearSince = Date() }
+                let searching = chestNearSince.map { Date().timeIntervalSince($0) > 4 } ?? false
+                if searching {
+                    var offset = VisualMap.chestSearchOffsets[chestSearchIndex]
+                    let reached = hypot(target.x+offset.0-world[0],target.y+offset.1-world[1]) < 1.5
+                    if reached || Date().timeIntervalSince(chestSearchStepAt) > 3 {
+                        chestSearchIndex = (chestSearchIndex+1) % VisualMap.chestSearchOffsets.count
+                        chestSearchStepAt = Date()
+                        offset = VisualMap.chestSearchOffsets[chestSearchIndex]
+                    }
+                    dx = target.x+offset.0-world[0]; dy = world[1]-target.y-offset.1
+                } else if hypot(dx,dy) < 8, let marker = perception.minimapPlayer {
                     dx = (chest.x-marker.x)*2275.4708
                     dy = (chest.y-marker.y)*1561.5654
                 }
                 key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
                 plannedPrimary = key; secondary = diagonal(dx,dy,key)
-                movementReason = "小地图宝箱：持续前往(\(Int(target.x)),\(Int(target.y)))"
+                movementReason = searching ? "小地图宝箱：近点搜索第\(chestSearchIndex)步" : "小地图宝箱：持续前往(\(Int(target.x)),\(Int(target.y)))"
             }
         }
         // A nearby magnet recovers experience already left behind. Do not let

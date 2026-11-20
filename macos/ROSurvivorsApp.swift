@@ -365,6 +365,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         let sent: Bool
         if name.hasPrefix("选卡 ") {
+            if let latestFrame { captureEvidence(latestFrame, scene: .picker, observations: observations) }
             // The picker visibly documents 1–3. Use its OCR column to select
             // locally without relying on inactive-window mouse acceptance.
             let center = target.x + target.width / 2
@@ -422,11 +423,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .picker:
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
+            guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
             if let choice = MageCardPolicy.choose(observations) {
                 let previous = lastAction
                 act("选卡 \(choice)", observations: observations) { $0.contains(choice) }
                 if previous != lastAction { chosenCards.append(choice) }
-            } else if let pickerSince, Date().timeIntervalSince(pickerSince) > 8 {
+            } else if Date().timeIntervalSince(pickerSince) > 8 {
                 stopRun("选卡不在已验证名单内")
             }
         case .result:

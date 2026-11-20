@@ -20,6 +20,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var observing = false
     private var pending = false
     private var runActive = false
+    private var runActivity: NSObjectProtocol?
+    private var lastBattlePixels: Data?
+    private var battlePixelsChangedAt = Date()
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var completedRuns = 0
     private var chosenCards: [String] = []
@@ -487,6 +490,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     @objc private func toggleRun() {
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
+        runActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+            reason: "RO visual battle validation")
+        lastBattlePixels = nil
+        battlePixelsChangedAt = Date()
         completedRuns = 0
         runOrigin = "unknown"
         chosenCards = []
@@ -512,6 +519,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     private func stopRun(_ reason: String) {
         runActive = false
+        if let activity = runActivity { ProcessInfo.processInfo.endActivity(activity); runActivity = nil }
         releaseMovement()
         runButton.title = "刷原野 2 局"
         status.stringValue = "已停止：\(reason)"
@@ -773,6 +781,24 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     self.previousFrameAt = Date()
                     guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
+                    // A frozen WebKit snapshot is not evidence of a blocked character.
+                    // Release input and wait for a new rendered frame before planning.
+                    if scene == .battle, let pixels = cgImage.dataProvider?.data as Data? {
+                        let now = Date()
+                        if self.lastBattlePixels != pixels {
+                            self.lastBattlePixels = pixels
+                            self.battlePixelsChangedAt = now
+                        } else if now.timeIntervalSince(self.battlePixelsChangedAt) >= 1.5 {
+                            self.releaseMovement()
+                            self.stationaryFrames = 0
+                            self.positionTrail.removeAll()
+                            if self.runActive { self.status.stringValue = "画面暂未更新 · 已释放移动，等待恢复" }
+                            return
+                        }
+                    } else {
+                        self.lastBattlePixels = nil
+                        self.battlePixelsChangedAt = Date()
+                    }
                     if self.runActive || !self.status.stringValue.hasPrefix("已停止") {
                         self.status.stringValue = "视觉：\(scene.rawValue) · 文字 \(observations.count) 处 · 自动操作\(self.runActive ? "中" : "关闭")"
                     }

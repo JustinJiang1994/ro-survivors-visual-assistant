@@ -943,9 +943,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     self.previousFrameAt = Date()
                     guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
-                    // Stale menus are just as dangerous as stale combat frames:
-                    // never repeat clicks against a screen that has stopped rendering.
-                    if self.runActive, let pixels = cgImage.dataProvider?.data as Data? {
+                    // Static menus use act()'s bounded retry/recovery instead. A
+                    // pixel watchdog there blocks its own two-second retry timer.
+                    if self.runActive, scene.requiresChangingFrames, let pixels = cgImage.dataProvider?.data as Data? {
                         let now = Date()
                         if self.lastBattlePixels != pixels {
                             self.lastBattlePixels = pixels

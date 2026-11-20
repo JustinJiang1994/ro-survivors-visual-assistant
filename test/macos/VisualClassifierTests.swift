@@ -74,6 +74,10 @@ import Foundation
   precondition(!VisualLobby.isPlaza(plaza+[obs("返回普隆德拉")]), "Do not walk behind character panels")
   precondition(VisualScene.classify([obs("角色選擇 巧巧冒險家")]) == .title)
   precondition(VisualScene.classify(plaza+[obs("遠征 出發")]) == .menu, "Menu takes priority over plaza behind it")
-  print("58 visual classification/card policy checks passed")
+  precondition(VisualScene.battle.requiresChangingFrames)
+  for scene: VisualScene in [.title, .lobby, .picker, .result, .menu, .paused, .notice, .resume, .unknown] {
+    precondition(!scene.requiresChangingFrames, "Static screens must permit bounded action retries: \(scene)")
+  }
+  print("68 visual classification/card policy checks passed")
  }
 }

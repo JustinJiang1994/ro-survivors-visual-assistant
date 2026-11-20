@@ -13,6 +13,10 @@ struct TextObservation: Codable {
 enum VisualScene: String, Codable {
     case title, lobby, battle, picker, result, menu, paused, notice, resume, unknown
 
+    // Menus legitimately remain pixel-identical until an input succeeds.
+    // Their bounded action retries own recovery; only live combat needs animation.
+    var requiresChangingFrames: Bool { self == .battle }
+
     static func classify(_ observations: [TextObservation]) -> VisualScene {
         let text = observations.map(\.text).joined(separator: " ").lowercased()
         if text.contains("未完成的一局") && text.contains("繼續") { return .resume }

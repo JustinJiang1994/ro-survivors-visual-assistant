@@ -711,9 +711,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 act("與隊長交談", observations: observations) { $0.contains("與隊長交談") }
             } else { returnToCaptain(observations) }
         case .menu:
-            if all.contains("前往野外") {
+            if all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
                 runOrigin = "fresh"
-                act("前往野外", observations: observations) { $0.contains("前往野外") }
+                act("前往野外", observations: observations) { $0.contains("前往野外") || $0.contains("前征野外") }
             } else if all.contains("普隆德拉原野") && all.contains("出發") {
                 if VisualStage.pronteraSelected(observations) {
                     act("出發", observations: observations) { $0 == "出發" }

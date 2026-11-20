@@ -83,6 +83,7 @@ import Foundation
   precondition(VisualScene.classify(smallHUD + [obs("選一張卡")]) == .picker)
   precondition(VisualScene.classify(smallHUD + [obs("你死了 返回角色")]) == .result)
   precondition(VisualScene.classify([obs("寶箱 30z"), obs("00:11")]) != .battle)
-  print("72 visual classification/card policy checks passed")
+  precondition(VisualScene.classify(plaza + [obs("雞度 敵人數量 敵人傷害 戰利品×1 前征野外")]) == .menu, "Difficulty dialog must mask plaza even with corrupt title/button OCR")
+  print("73 visual classification/card policy checks passed")
  }
 }

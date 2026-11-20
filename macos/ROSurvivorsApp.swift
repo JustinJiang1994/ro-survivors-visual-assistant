@@ -28,6 +28,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var enteredBattle = false
     private var resultSaved = false
     private var pickerSince: Date?
+    private var heldSecondaryKey: CGKeyCode?
     private var heldKey: CGKeyCode?
     private var releaseWork: DispatchWorkItem?
     private var movementStep = 0
@@ -49,6 +50,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var bossDodgeUntil = Date.distantPast
     private var bossDodgeKey: CGKeyCode = 13
     private var directionUntil = Date.distantPast
+    private var lastMovementSecondaryKey: CGKeyCode?
     private var lastMovementKey: CGKeyCode = 2
 
     @objc private func togglePin(_ sender: NSButton) {
@@ -61,6 +63,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if let key = heldKey {
             sendKey(key, down: false)
         }
+        if let secondary = heldSecondaryKey { sendKey(secondary, down: false) }
+        heldSecondaryKey = nil
         heldKey = nil
     }
 
@@ -79,6 +83,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Initial patrol baseline; enemy avoidance requires a separate visual detector.
         let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
         var key = keys[(movementStep / 20) % keys.count]
+        var plannedPrimary = key
+        var secondary: CGKeyCode?
+        func diagonal(_ dx: Double, _ dy: Double, _ primary: CGKeyCode) -> CGKeyCode? {
+            guard min(abs(dx),abs(dy)) > max(abs(dx),abs(dy))*0.35 else { return nil }
+            return (primary == 0 || primary == 2) ? (dy > 0 ? 1 : 13) : (dx > 0 ? 2 : 0)
+        }
         movementReason = "巡航"
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
@@ -98,12 +108,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     vy = radialY * 0.35 + radialX
                 }
                 key = abs(vx) > abs(vy) ? (vx > 0 ? 2 : 0) : (vy > 0 ? 1 : 13)
+                plannedPrimary = key; secondary = diagonal(vx,vy,key)
                 movementReason = "避险 \(nearby.count) 候选"
             } else if let drop = perception.drops.min(by: {
                 hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y)
             }) {
                 let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
                 key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                plannedPrimary = key; secondary = diagonal(dx,dy,key)
                 movementReason = "拾取候选"
             }
         }
@@ -125,6 +137,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if let drop = safeDrops.min(by: { hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y) }) {
                 let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
                 key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                plannedPrimary = key; secondary = diagonal(dx,dy,key)
                 movementReason = "沿无贴近威胁路线拾取经验"
             }
         }
@@ -132,6 +145,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
            let magnet = perception.magnets.first {
             let dx = magnet.x-marker.x, dy = (magnet.y-marker.y)*0.67
             key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                plannedPrimary = key; secondary = diagonal(dx,dy,key)
             movementReason = "小地图磁铁拾取"
         }
         let money = observations.filter { $0.y > 0.85 && $0.x > 0.45 && $0.x < 0.65 }
@@ -162,6 +176,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     dy = (chest.y-marker.y)*1561.5654
                 }
                 key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                plannedPrimary = key; secondary = diagonal(dx,dy,key)
                 movementReason = "小地图宝箱：持续前往(\(Int(target.x)),\(Int(target.y)))"
             }
         }
@@ -229,6 +244,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         if Date() < recoveryUntil {
             key = recoveryKey
+            secondary = nil
             movementReason = "卡住持续侧移"
         }
         if let player = perception.player {
@@ -240,6 +256,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 if player.x >= left && player.x <= right && player.y >= top && player.y <= bottom {
                     let exits: [(CGKeyCode,Double)] = [(0,player.x-left),(2,right-player.x),(13,(player.y-top)*0.67),(1,(bottom-player.y)*0.67)]
                     key = exits.min { $0.1 < $1.1 }!.0
+                    secondary = nil
                     movementReason = "离开红色冲锋预警区"
                     break
                 }
@@ -264,14 +281,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         if Date() < bossDodgeUntil {
             key = bossDodgeKey
+            secondary = nil
             movementReason = "头目冲锋预告：垂直冲锋方向躲避"
         }
         if key != lastMovementKey { directionUntil = Date().addingTimeInterval(1.2) }
         lastMovementKey = key
         movementStep += 1
         window.makeFirstResponder(webView)
+        if key != plannedPrimary { secondary = nil }
         heldKey = key
+        heldSecondaryKey = secondary
+        lastMovementSecondaryKey = secondary
         sendKey(key, down: true)
+        if let secondary { sendKey(secondary, down: true) }
         let work = DispatchWorkItem { [weak self] in self?.releaseMovement() }
         releaseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
@@ -517,7 +539,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["reason": movementReason, "key": String(lastMovementKey), "version": buildVersion]
+            let decision = ["reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
                 try png.write(to: directory.appendingPathComponent(name + ".png"), options: .atomic)

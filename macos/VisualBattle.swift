@@ -285,8 +285,13 @@ enum VisualSteering {
             if world.count == 2 {
                 let cx = 200-world[0], cy = world[1]-200
                 let distance = hypot(cx,cy)
-                if distance > 65 {
-                    value += (dx*cx+dy*cy)/distance * min(1.5,(distance-65)/45)
+                if distance > 45 {
+                    // Earlier weak pull lost to terrain brightness and orbiting,
+                    // carrying fresh characters into the outer tree corridors.
+                    // Contact escape still outranks returning toward the center.
+                    let contact = threats.contains { hypot($0.x-player.x,($0.y+0.02-player.y)*0.67) < 0.10 }
+                    let strength = min(2.4,(distance-45)/18) * (contact ? 0.25 : 1)
+                    value += (dx*cx+dy*cy)/distance * strength
                 }
             }
             return value

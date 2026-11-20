@@ -101,10 +101,15 @@ import AppKit
   precondition(center.contains(1), "An empty northern border should turn toward the interior")
   let pursue = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200])
   precondition(pursue == [2,1], "A clear central loot path keeps its diagonal goal")
+  let returnFromTrees = VisualSteering.choose(corridor,preferred:[0],world:[128,228])
+  precondition(returnFromTrees.contains(2), "Outer west corridor must turn inward before hard map boundary")
+  corridor.threats = [VisualTarget(x:0.555,y:0.54,pixels:100)]
+  let escapeAtEdge = VisualSteering.choose(corridor,preferred:[0],world:[128,228])
+  precondition(!escapeAtEdge.contains(2), "Center pull must not drive through a contact enemy")
   let start = Date(timeIntervalSince1970:0)
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("45 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("45 real-frame checks and 4 local movement-key checks and 5 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

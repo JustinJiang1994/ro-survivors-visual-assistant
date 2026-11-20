@@ -64,6 +64,16 @@ import Foundation
   precondition(!MageCardPolicy.optionMatches("(Frost Diver) 單體 詠唱 1.8 s",keyword:"詠唱"))
   precondition(!MageCardPolicy.optionMatches("不造成傷害：純控場",keyword:"傷害"))
   precondition(MageCardPolicy.optionMatches("詠唱秘藥 +6 詠唱速度",keyword:"詠唱"))
-  print("51 visual classification/card policy checks passed")
+  let plaza = [obs("切換角色"),obs("寵物管理員"),obs("事蹟記錄者")]
+  let captain = TextObservation(text:"遠征隊長",confidence:1,x:0.85,y:0.7,width:0.08,height:0.03)
+  precondition(VisualScene.classify(plaza) == .lobby, "Off-center plaza does not require captain interaction prompt")
+  precondition(VisualLobby.heading(plaza+[captain]) == [2,13], "Walk toward captain at the upper right")
+  let west = TextObservation(text:"遠征隊長",confidence:1,x:0.1,y:0.45,width:0.08,height:0.03)
+  precondition(VisualLobby.heading(plaza+[west]) == [0,1])
+  precondition(VisualLobby.heading(plaza) == nil, "Missing captain must never invent a heading")
+  precondition(!VisualLobby.isPlaza(plaza+[obs("返回普隆德拉")]), "Do not walk behind character panels")
+  precondition(VisualScene.classify([obs("角色選擇 巧巧冒險家")]) == .title)
+  precondition(VisualScene.classify(plaza+[obs("遠征 出發")]) == .menu, "Menu takes priority over plaza behind it")
+  print("58 visual classification/card policy checks passed")
  }
 }

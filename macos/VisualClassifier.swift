@@ -22,10 +22,32 @@ enum VisualScene: String, Codable {
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
         if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }
         if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") { return .menu }
-        if text.contains("噴泉廣場") || text.contains("與隊長交談") || text.contains("選擇大廳") { return .lobby }
+        if VisualLobby.isPlaza(observations) { return .lobby }
         if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }
-        if text.contains("普隆德拉在等著你") || text.contains("開始遊戲") || text.contains("建立帳號") { return .title }
+        if text.contains("角色選擇") || text.contains("遊玩次數") || text.contains("普隆德拉在等著你") || text.contains("開始遊戲") || text.contains("建立帳號") { return .title }
         return .unknown
+    }
+}
+
+enum VisualLobby {
+    static func isPlaza(_ observations: [TextObservation]) -> Bool {
+        let text = observations.map(\.text).joined(separator: "").filter { !$0.isWhitespace }
+        if text.contains("返回普隆德拉") { return false } // character panel is not a walkable plaza
+        if text.contains("噴泉廣場") || text.contains("與隊長交談") || text.contains("選擇大廳") { return true }
+        let labels = ["遠征隊長", "寵物管理員", "事蹟記錄者", "礦石商人", "武器商人", "塔之守護者"]
+        return text.contains("切換角色") && labels.filter { text.contains($0) }.count >= 2
+    }
+    static func heading(_ observations: [TextObservation]) -> Set<UInt16>? {
+        guard isPlaza(observations),
+              let captain = observations.first(where: { $0.confidence >= 0.4 && $0.text == "遠征隊長" }) else { return nil }
+        // Caption sits above the NPC sprite. Both coordinates come from the
+        // rendered plaza; the player stays at viewport center as the camera follows.
+        let dx = captain.x + captain.width/2 - 0.5
+        let dy = 1 - captain.y - captain.height/2 + 0.13 - 0.55
+        var keys = Set<UInt16>()
+        if abs(dx) > 0.035 { keys.insert(dx > 0 ? 2 : 0) }
+        if abs(dy) > 0.045 { keys.insert(dy > 0 ? 1 : 13) }
+        return keys
     }
 }
 

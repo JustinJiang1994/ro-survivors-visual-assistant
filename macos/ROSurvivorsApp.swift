@@ -27,6 +27,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var chestsBeforeMVP: [VisualTarget]?
     private var lastMVPRegion: (Double,Double)?
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
+    private var lobbyRecoverySince: Date?
+    private var lobbyReentries = 0
+    private var menuUnclearSince: Date?
     private var completedRuns = 0
     private var chosenCards: [String] = []
     private var survivalFoundation = Set<String>()
@@ -532,6 +535,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lastBattlePixels = nil
         battlePixelsChangedAt = Date()
         completedRuns = 0
+        lobbyRecoverySince = nil
+        lobbyReentries = 0
+        menuUnclearSince = nil
         runOrigin = "unknown"
         chosenCards = []
         survivalFoundation = []; pendingFoundation = []
@@ -588,10 +594,45 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         else { stopRun("无法发送 \(name)") }
     }
 
+    private func returnToCaptain(_ observations: [TextObservation]) {
+        let now = Date()
+        if lobbyRecoverySince == nil { lobbyRecoverySince = now }
+        let elapsed = now.timeIntervalSince(lobbyRecoverySince!)
+        if elapsed > 12 {
+            guard lobbyReentries < 1 else { stopRun("大厅归位及重新进入后仍未找到队长"); return }
+            lobbyReentries += 1
+            lobbyRecoverySince = nil
+            window?.makeFirstResponder(webView)
+            sendKey(7, down: true) // Visible plaza shortcut X: character selection, not logout.
+            sendKey(7, down: false)
+            lastAction = "大厅重新进入"
+            actionAt = now
+            status.stringValue = "大厅归位超时 · 返回角色选择重新进入"
+            return
+        }
+        guard let keys = VisualLobby.heading(observations), !keys.isEmpty else {
+            status.stringValue = "大厅归位：等待队长位置或交谈提示"
+            return
+        }
+        window?.makeFirstResponder(webView)
+        let changes = movementKeys.update(to: keys)
+        for key in changes.down { sendKey(key, down: true) }
+        movementLease += 1
+        let lease = movementLease
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.movementLease == lease else { return }
+            self.releaseMovement()
+        }
+        releaseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
+        status.stringValue = "大厅归位：按视觉位置靠近远征队长"
+    }
+
     private func advanceRun(scene: VisualScene, observations: [TextObservation]) {
         guard runActive else { return }
         let all = observations.map(\.text).joined(separator: " ")
         if scene != .battle { releaseMovement() }
+        if scene != .menu { menuUnclearSince = nil }
         switch scene {
         case .resume:
             runOrigin = "resumed"
@@ -621,7 +662,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             if all.contains("選擇大廳") && all.contains("單人大廳") {
                 act("單人大廳", observations: observations) { $0.contains("單人大廳") }
-            } else { act("與隊長交談", observations: observations) { $0.contains("與隊長交談") } }
+            } else if all.contains("與隊長交談") {
+                lobbyRecoverySince = nil
+                act("與隊長交談", observations: observations) { $0.contains("與隊長交談") }
+            } else { returnToCaptain(observations) }
         case .menu:
             if all.contains("前往野外") {
                 runOrigin = "fresh"
@@ -632,7 +676,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 } else {
                     act("选择普隆德拉原野", observations: observations) { $0.contains("普隆德拉原野") }
                 }
-            } else { stopRun("副本未确认可挑战或画面不明确") }
+            } else {
+                // A modal transition may expose only half the next menu to OCR.
+                // Wait for a stable complete frame instead of aborting on one sample.
+                if menuUnclearSince == nil { menuUnclearSince = Date() }
+                if Date().timeIntervalSince(menuUnclearSince!) > 12 { stopRun("选关画面持续不明确，未出发") }
+                else { status.stringValue = "等待选关画面完整显示" }
+            }
         case .battle:
             if !victoryLoot && !VisualVictory.isLootPhase(observations),
                observations.contains(where: { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }) {

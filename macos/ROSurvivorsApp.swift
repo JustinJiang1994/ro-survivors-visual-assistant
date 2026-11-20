@@ -682,7 +682,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             stopRun("服务器维护中；本次中断不计入完整局，恢复后可重新启动")
         case .resume:
             runOrigin = "resumed"
-            act("继续未完成的一局", observations: observations) { $0 == "繼續" }
+            act("继续未完成的一局", observations: observations) { VisualResume.isContinueButton($0) }
         case .notice:
             act("現在不要", observations: observations) { $0.contains("現在不要") }
         case .lobby:

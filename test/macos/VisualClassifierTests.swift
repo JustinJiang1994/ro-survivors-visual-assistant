@@ -93,6 +93,10 @@ import Foundation
   precondition(VisualScene.classify([obs("普隆德拉在等著你 維護中 再檢查一次")]) == .maintenance)
   precondition(VisualScene.classify([obs("EXP 寶箱 01:23 GMT+8 進行維護 Maintenance will take about 50 minutes.")]) == .battle)
   precondition(!VisualScene.maintenance.requiresChangingFrames)
-  print("80 visual classification/card policy checks passed")
+  precondition(VisualResume.isContinueButton("繼紙"))
+  precondition(VisualResume.isContinueButton("繼續"))
+  precondition(!VisualResume.isContinueButton("離開了一局。要從那裡繼續嗎？"))
+  precondition(!VisualResume.isContinueButton("捨棄"))
+  print("84 visual classification/card policy checks passed")
  }
 }

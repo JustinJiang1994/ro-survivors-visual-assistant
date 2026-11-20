@@ -41,6 +41,14 @@ enum VisualScene: String, Codable {
     }
 }
 
+enum VisualResume {
+    static func isContinueButton(_ text: String) -> Bool {
+        // Observed title-sized OCR substitution on the actual resume modal.
+        // Keep exact button labels; never match the explanatory question.
+        ["繼續", "繼紙"].contains(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
 enum VisualLobby {
     static func isPlaza(_ observations: [TextObservation]) -> Bool {
         let text = observations.map(\.text).joined(separator: "").filter { !$0.isWhitespace }

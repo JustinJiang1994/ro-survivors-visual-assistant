@@ -29,6 +29,13 @@ enum VisualScene: String, Codable {
     }
 }
 
+enum VisualBoss {
+    static func isPresent(_ observations: [TextObservation]) -> Bool {
+        // The final boss replaces the ordinary 頭目 label with MVP.
+        observations.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }
+    }
+}
+
 enum MageCardPolicy {
     static func choose(_ observations: [TextObservation], needsArmor: Bool = false, needsVitality: Bool = false) -> String? {
         let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")

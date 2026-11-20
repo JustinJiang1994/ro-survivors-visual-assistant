@@ -50,6 +50,13 @@ import Foundation
   precondition(MageCardPolicy.choose([hp("90/100"),card("護甲 +2",0.2),card("傷害 +18%",0.7)],needsArmor:true) == "護甲", "Establish armor once before offense")
   precondition(MageCardPolicy.choose([hp("90/100"),card("VIT +3",0.2),card("冷卻 +12",0.7)],needsVitality:true) == "VIT", "Establish a health/recovery foundation once")
   precondition(MageCardPolicy.choose([hp("90/100"),card("護甲 +2",0.2),card("冷卻 +12",0.7)],needsArmor:false,needsVitality:false) == "冷卻", "Do not keep stacking defense after the foundation")
-  print("40 visual classification/card policy checks passed")
+  precondition(VisualBoss.isPresent([obs("頭目 蛙王")]))
+  precondition(VisualBoss.isPresent([obs("MVP"),obs("波利之王")]), "Final boss must enable hazard perception")
+  precondition(!VisualBoss.isPresent([obs("EXP 寶箱 一大群怪物包圍了你！")]))
+  struct Frame: Decodable { let observations: [TextObservation] }
+  let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/mvp-spawn.json")
+  let finalBoss = try! JSONDecoder().decode(Frame.self, from: Data(contentsOf: fixture))
+  precondition(VisualScene.classify(finalBoss.observations) == .battle && VisualBoss.isPresent(finalBoss.observations), "Real MVP frame must reach boss-aware perception")
+  print("44 visual classification/card policy checks passed")
  }
 }

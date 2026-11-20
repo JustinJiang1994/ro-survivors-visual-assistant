@@ -19,6 +19,9 @@ import Foundation
   precondition(MageCardPolicy.choose([obs("82 / 82"), obs("尋寶 護甲")]) == "護甲")
   precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
   precondition(VisualScene.classify([obs("噴泉廣場 未完成的一局 捨棄 繼續")]) == .resume)
-  print("18 visual classification/card policy checks passed")
+  let header = TextObservation(text: "Lv 3 +3% 傷害 詠唱", confidence:1, x:0.4, y:0.86, width:0.2, height:0.02)
+  precondition(MageCardPolicy.choose([header, obs("火焰之壁")]) == "火焰之壁")
+  precondition(MageCardPolicy.choose([header]) == nil)
+  print("20 visual classification/card policy checks passed")
  }
 }

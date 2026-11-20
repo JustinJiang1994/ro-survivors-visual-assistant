@@ -31,7 +31,7 @@ enum VisualScene: String, Codable {
 
 enum MageCardPolicy {
     static func choose(_ observations: [TextObservation]) -> String? {
-        let text = observations.map(\.text).joined(separator: " ")
+        let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")
         let health = observations.compactMap { item -> Double? in
             let pattern = #"(\d+)\s*/\s*(\d+)"#
             guard let range = item.text.range(of: pattern, options: .regularExpression) else { return nil }
@@ -41,7 +41,7 @@ enum MageCardPolicy {
         if let health, health < 0.4 {
             for item in ["護甲", "生命", "回復"] where text.contains(item) { return item }
         }
-        for item in ["冰箭術", "火箭術", "雷擊術", "護甲", "生命", "回復", "INT", "DEX", "詠唱", "傷害", "速度", "火焰之壁", "心靈爆破", "火狩", "拾取", "尋寶"] where text.contains(item) { return item }
+        for item in ["冰箭術", "火箭術", "雷擊術", "護甲", "生命", "回復", "INT", "DEX", "火焰之壁", "雷爆術", "冰凍術", "心靈爆破", "火狩", "詠唱", "傷害", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
         return nil
     }
 }

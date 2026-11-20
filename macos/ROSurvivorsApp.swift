@@ -269,7 +269,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             guard Date().timeIntervalSince(actionAt) > 2 else { return }
             if actionAttempts >= 3 { stopRun("\(name) 重试后画面未变化"); return }
         } else { actionAttempts = 0 }
-        guard let target = observations.first(where: { $0.confidence >= 0.25 && match($0.text) }) else {
+        guard let target = observations.first(where: { $0.confidence >= 0.25 && (!name.hasPrefix("选卡 ") || $0.y < 0.74) && match($0.text) }) else {
             if Date().timeIntervalSince(actionAt) > 20 { stopRun("持续无法定位 \(name)") }
             return
         }

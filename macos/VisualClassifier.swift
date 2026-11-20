@@ -44,6 +44,22 @@ enum VisualScene: String, Codable {
     }
 }
 
+enum BrowserNavigation {
+    enum Route { case embedded, external, cancel }
+    static func route(_ url: URL, userLink: Bool) -> Route {
+        switch url.scheme?.lowercased() {
+        case "http", "https", "blob", "data": return .embedded
+        case "about":
+            return ["blank", "srcdoc"].contains(url.path.lowercased()) ? .embedded : .cancel
+        case "mailto", "tel": return userLink ? .external : .cancel
+        default: return .cancel
+        }
+    }
+    static func replaceGameWithPopup(_ url: URL) -> Bool {
+        ["https", "http"].contains(url.scheme?.lowercased() ?? "")
+    }
+}
+
 enum VisualResume {
     static func isContinueButton(_ text: String) -> Bool {
         // Observed title-sized OCR substitution on the actual resume modal.

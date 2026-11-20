@@ -1025,18 +1025,24 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
-        // Keep authentication and game navigation in the same persistent WebKit session.
-        if url.scheme == "https" || url.scheme == "http" {
+        // Browser-internal URLs must never reach Launch Services: about:blank
+        // has no OS handler and otherwise produces a repeating Finder dialog.
+        switch BrowserNavigation.route(url, userLink: navigationAction.navigationType == .linkActivated) {
+        case .embedded:
             decisionHandler(.allow)
-        } else {
+        case .external:
             NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+        case .cancel:
             decisionHandler(.cancel)
         }
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = navigationAction.request.url { webView.load(URLRequest(url: url)) }
+        if let url = navigationAction.request.url, BrowserNavigation.replaceGameWithPopup(url) {
+            webView.load(URLRequest(url: url))
+        }
         return nil
     }
 }

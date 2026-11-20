@@ -107,6 +107,14 @@ import Foundation
   precondition(VisualScene.classify([obs("接受 開始遊戲")]) == .title, "Generic acceptance text must not authorize dismissing an unknown dialog")
   precondition(VisualScene.classify([obs("伺服器已滿 目前有20,000名玩家 你正在排隊 一有空位就會自動進入")]) == .queue)
   precondition(!VisualScene.queue.requiresChangingFrames)
-  print("94 visual classification/card policy checks passed")
+  precondition(BrowserNavigation.route(URL(string:"about:blank")!,userLink:false) == .embedded)
+  precondition(BrowserNavigation.route(URL(string:"about:srcdoc")!,userLink:false) == .embedded)
+  precondition(BrowserNavigation.route(URL(string:"blob:https://ro-survivors.com/example")!,userLink:false) == .embedded)
+  precondition(BrowserNavigation.route(URL(string:"mailto:hello@example.com")!,userLink:false) == .cancel)
+  precondition(BrowserNavigation.route(URL(string:"mailto:hello@example.com")!,userLink:true) == .external)
+  precondition(BrowserNavigation.route(URL(string:"unhandled:example")!,userLink:false) == .cancel)
+  precondition(!BrowserNavigation.replaceGameWithPopup(URL(string:"about:blank")!))
+  precondition(BrowserNavigation.replaceGameWithPopup(URL(string:"https://ro-survivors.com/")!))
+  print("102 visual classification/card/navigation policy checks passed")
  }
 }

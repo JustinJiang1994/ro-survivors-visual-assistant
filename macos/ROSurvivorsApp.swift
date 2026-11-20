@@ -45,6 +45,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var movementReason = "baseline"
     private var recoveryUntil = Date.distantPast
     private var recoveryKey: CGKeyCode = 13
+    private var directionUntil = Date.distantPast
     private var lastMovementKey: CGKeyCode = 2
 
     private func releaseMovement() {
@@ -151,6 +152,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
             movementReason = "小地图宝箱：金币足够，靠近拾取"
         }
+        // Avoid frame-to-frame left/right oscillation while the committed
+        // direction still has clearance. Immediate danger can always turn.
+        if !urgent, Date() < directionUntil, let player = perception.player {
+            let dx = lastMovementKey == 2 ? 0.045 : (lastMovementKey == 0 ? -0.045 : 0)
+            let dy = lastMovementKey == 1 ? 0.067 : (lastMovementKey == 13 ? -0.067 : 0)
+            let safe = !perception.threats.contains {
+                hypot($0.x-player.x-dx, ($0.y+0.02-player.y-dy)*0.67) < 0.075
+            }
+            if safe { key = lastMovementKey }
+        }
         let coordinates = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
         if coordinates.count == 2 {
@@ -166,6 +177,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             key = recoveryKey
             movementReason = "卡住持续侧移"
         }
+        if key != lastMovementKey { directionUntil = Date().addingTimeInterval(1.2) }
         lastMovementKey = key
         movementStep += 1
         window.makeFirstResponder(webView)

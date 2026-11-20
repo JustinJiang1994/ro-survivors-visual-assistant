@@ -82,8 +82,17 @@ struct VisualHealthState {
 enum VisualHealth {
     static func fraction(_ observations: [TextObservation]) -> Double? {
         for item in observations where item.x < 0.4 && item.y > 0.85 {
-            guard let range = item.text.range(of:#"\d+\s*/\s*\d+"#,options:.regularExpression) else { continue }
-            let values = item.text[range].split(separator:"/").compactMap { Double($0.trimmingCharacters(in:.whitespaces)) }
+            var text = item.text
+            // Real HUD frames read 21/84 and 84/84 as "21 84" and "84 84".
+            // Only repair a complete two-number reading in the fixed HP label;
+            // XP, levels, coordinates and merged digits remain ineligible.
+            if item.x >= 0.18 && item.x <= 0.25 && item.y >= 0.89 && item.y <= 0.93 &&
+                item.width < 0.12 && item.height < 0.04 &&
+                text.range(of:#"^\s*[0-9]+\s+[0-9]+\s*$"#,options:.regularExpression) != nil {
+                text = text.split(whereSeparator: { $0.isWhitespace }).joined(separator:"/")
+            }
+            guard let range = text.range(of:#"\d+\s*/\s*\d+"#,options:.regularExpression) else { continue }
+            let values = text[range].split(separator:"/").compactMap { Double($0.trimmingCharacters(in:.whitespaces)) }
             if values.count == 2 && values[1] > 0 && values[0] <= values[1] { return values[0]/values[1] }
         }
         return nil

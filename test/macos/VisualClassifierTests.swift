@@ -140,6 +140,13 @@ import Foundation
   precondition(!healthState.critical)
   healthState = VisualHealthState()
   precondition(!healthState.critical, "A new run must not inherit previous low health")
-  print("117 visual classification/card/navigation policy checks passed")
+  precondition(VisualHealth.fraction([hp("21 84")]) == 0.25)
+  precondition(VisualHealth.fraction([hp("84 84")]) == 1)
+  precondition(VisualHealth.fraction([hp("0184")]) == nil)
+  precondition(VisualHealth.fraction([hp("85 84")]) == nil)
+  precondition(VisualHealth.fraction([TextObservation(text:"21 84",confidence:1,x:0.2,y:0.87,width:0.04,height:0.02)]) == nil)
+  healthState.observe(VisualHealth.fraction([hp("21 84")]))
+  precondition(healthState.critical, "The observed missing-slash reading must initiate low-health caution")
+  print("123 visual classification/card/navigation policy checks passed")
  }
 }

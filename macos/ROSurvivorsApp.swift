@@ -722,7 +722,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .expiredRun:
             act("确认遗留局已结束", observations: observations) { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "OK" }
         case .resume:
-            runOrigin = "resumed"
+            runOrigin = VisualResume.originAfterPrompt(current: runOrigin, resultSaved: resultSaved)
             act("继续未完成的一局", observations: observations) { VisualResume.isContinueButton($0) }
         case .notice:
             act("現在不要", observations: observations) { $0.contains("現在不要") }

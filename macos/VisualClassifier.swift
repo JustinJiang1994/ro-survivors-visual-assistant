@@ -62,6 +62,12 @@ enum BrowserNavigation {
 }
 
 enum VisualResume {
+    static func originAfterPrompt(current: String, resultSaved: Bool) -> String {
+        // A stale resume prompt after saving a fresh result cannot rewrite
+        // that run's identity before the lobby counts its completion.
+        if current == "fresh" || resultSaved { return current }
+        return "resumed"
+    }
     static func isContinueButton(_ text: String) -> Bool {
         // Observed title-sized OCR substitution on the actual resume modal.
         // Keep exact button labels; never match the explanatory question.

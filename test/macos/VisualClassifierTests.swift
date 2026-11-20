@@ -147,6 +147,9 @@ import Foundation
   precondition(VisualHealth.fraction([TextObservation(text:"21 84",confidence:1,x:0.2,y:0.87,width:0.04,height:0.02)]) == nil)
   healthState.observe(VisualHealth.fraction([hp("21 84")]))
   precondition(healthState.critical, "The observed missing-slash reading must initiate low-health caution")
-  print("123 visual classification/card/navigation policy checks passed")
+  precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:true) == "fresh", "Post-result stale resume prompt must not lose a completed fresh run")
+  precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:false) == "fresh", "Reconnecting this flow's own fresh run preserves its origin")
+  precondition(VisualResume.originAfterPrompt(current:"unknown",resultSaved:false) == "resumed", "A genuinely pre-existing run is still not counted as fresh")
+  print("126 visual classification/card/navigation policy checks passed")
  }
 }

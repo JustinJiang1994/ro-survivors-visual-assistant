@@ -47,6 +47,9 @@ import Foundation
   precondition(!VisualStage.pronteraSelected([obs("普隆德拉原野 已通關 普隆德拉地下水道 可挑戰 Golden Thief Bug 出發")]), "A cleared stage in the list is not the active stage")
   precondition(VisualStage.pronteraSelected([obs("普隆德拉原野 已通關 普隆德拉南方 MVP Mastering 出發")]))
   precondition(VisualStage.pronteraSelected([obs("Eclipse Toad Mastering 出發")]))
-  print("37 visual classification/card policy checks passed")
+  precondition(MageCardPolicy.choose([hp("90/100"),card("護甲 +2",0.2),card("傷害 +18%",0.7)],needsArmor:true) == "護甲", "Establish armor once before offense")
+  precondition(MageCardPolicy.choose([hp("90/100"),card("VIT +3",0.2),card("冷卻 +12",0.7)],needsVitality:true) == "VIT", "Establish a health/recovery foundation once")
+  precondition(MageCardPolicy.choose([hp("90/100"),card("護甲 +2",0.2),card("冷卻 +12",0.7)],needsArmor:false,needsVitality:false) == "冷卻", "Do not keep stacking defense after the foundation")
+  print("40 visual classification/card policy checks passed")
  }
 }

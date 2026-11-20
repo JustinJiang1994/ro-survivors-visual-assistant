@@ -21,6 +21,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var completedRuns = 0
     private var chosenCards: [String] = []
+    private var survivalFoundation = Set<String>()
+    private var pendingFoundation = Set<String>()
     private var runOrigin = "unknown"
     private var lastAction = ""
     private var actionAttempts = 0
@@ -181,9 +183,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 chestSearchIndex = 0
                 chestSearchStepAt = Date()
             }
-            // Keep the chest as a destination under pressure; the swept-path planner
-            // rejects unsafe steps instead of forgetting the destination every frame.
-            if money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
+            // Retain the destination in memory, but suspend its pull during contact.
+            // Resume collection after the nearby threat has cleared.
+            if !urgent, money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
                 let target = VisualMap.world(chest)
                 var dx = target.x-world[0], dy = world[1]-target.y
                 if hypot(dx,dy) < 9 && chestNearSince == nil { chestNearSince = Date() }
@@ -208,7 +210,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         // A nearby magnet recovers experience already left behind. Do not let
         // a farther affordable chest hide that opportunity indefinitely.
-        if world.count == 2, let magnet = perception.magnets.min(by: {
+        if !urgent, world.count == 2, let magnet = perception.magnets.min(by: {
             let a = VisualMap.world($0), b = VisualMap.world($1)
             return hypot(a.x-world[0],a.y-world[1]) < hypot(b.x-world[0],b.y-world[1])
         }) {
@@ -467,6 +469,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         completedRuns = 0
         runOrigin = "unknown"
         chosenCards = []
+        survivalFoundation = []; pendingFoundation = []
         movementStep = 0
         patrolCorner = 0
         positionTrail.removeAll()
@@ -536,6 +539,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 enteredBattle = false
                 resultSaved = false
                 chosenCards = []
+                survivalFoundation = []; pendingFoundation = []
                 rememberedChest = nil
                 lastChestCost = nil
                 candidateChestCost = nil
@@ -561,6 +565,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 }
             } else { stopRun("副本未确认可挑战或画面不明确") }
         case .battle:
+            survivalFoundation.formUnion(pendingFoundation)
+            pendingFoundation = []
             actionAt = Date()
             moveFromFrame(observations)
             enteredBattle = true
@@ -570,10 +576,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
-            if let choice = MageCardPolicy.choose(observations) {
+            if let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality")) {
                 let previous = lastAction
                 act("选卡 \(choice)", observations: observations) { $0.contains(choice) }
-                if previous != lastAction { chosenCards.append(choice) }
+                if previous != lastAction {
+                    chosenCards.append(choice)
+                    if choice == "護甲" { pendingFoundation.insert("armor") }
+                    if ["生命", "VIT", "回復"].contains(choice) { pendingFoundation.insert("vitality") }
+                }
             } else if Date().timeIntervalSince(pickerSince) > 8 {
                 stopRun("选卡不在已验证名单内")
             }

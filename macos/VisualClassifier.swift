@@ -30,7 +30,7 @@ enum VisualScene: String, Codable {
 }
 
 enum MageCardPolicy {
-    static func choose(_ observations: [TextObservation]) -> String? {
+    static func choose(_ observations: [TextObservation], needsArmor: Bool = false, needsVitality: Bool = false) -> String? {
         let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")
         let health = observations.filter { $0.x < 0.4 && $0.y > 0.85 }.compactMap { item -> Double? in
             let pattern = #"(\d+)\s*/\s*(\d+)"#
@@ -51,6 +51,11 @@ enum MageCardPolicy {
             guard let title = observations.first(where: { $0.y < 0.74 && $0.text.contains(arrow) }) else { continue }
             let body = observations.filter { $0.y < 0.74 && column($0) == column(title) }.map(\.text).joined(separator:" ")
             if body.range(of:#"Lv\s*\d"#,options:[.regularExpression,.caseInsensitive]) == nil { return arrow }
+        }
+        // Establish a bounded survival foundation, then let offense take over.
+        if needsArmor && text.contains("護甲") { return "護甲" }
+        if needsVitality {
+            for item in ["生命", "VIT", "回復"] where text.contains(item) { return item }
         }
         for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
         // Unknown equipment still has three visible card columns. Prefer a

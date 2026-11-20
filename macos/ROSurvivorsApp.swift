@@ -59,6 +59,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var stationaryFrames = 0
     private var damageRetreat = VisualRetreat()
     private var healthState = VisualHealthState()
+    private var lootRecovery = VisualLootRecovery()
     private var lastCapture = Date.distantPast
     private var latestFrame: CGImage?
     private var perception = BattlePerception()
@@ -145,6 +146,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         movementReason = "出生点附近循环收集"
         let criticalHealth = retreatTarget != nil || healthState.critical
+        let lootRecovered = lootRecovery.allowsPursuit(retreating: retreatTarget != nil,
+            critical: healthState.critical, at: Date())
+        let pursueMapLoot = victoryLoot || lootRecovered
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
             var vx = 0.0, vy = 0.0
@@ -218,7 +222,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             // Retain the destination in memory, but suspend its pull during contact.
             // Resume collection after the nearby threat has cleared.
-            if !urgent, (!victoryLoot || perception.drops.isEmpty || hasNewBossChest), money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
+            if !urgent, pursueMapLoot, (!victoryLoot || perception.drops.isEmpty || hasNewBossChest), money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
                 let target = VisualMap.world(chest)
                 if hypot(target.x-world[0],target.y-world[1]) > 12 { routeGoal = [target.x,target.y] }
                 var dx = target.x-world[0], dy = world[1]-target.y
@@ -244,7 +248,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         // A nearby magnet recovers experience already left behind. Do not let
         // a farther affordable chest hide that opportunity indefinitely.
-        if !urgent, !hasNewBossChest, (!victoryLoot || perception.drops.isEmpty), world.count == 2, let magnet = perception.magnets.min(by: {
+        if !urgent, pursueMapLoot, !hasNewBossChest, (!victoryLoot || perception.drops.isEmpty), world.count == 2, let magnet = perception.magnets.min(by: {
             let a = VisualMap.world($0), b = VisualMap.world($1)
             return hypot(a.x-world[0],a.y-world[1]) < hypot(b.x-world[0],b.y-world[1])
         }) {
@@ -579,6 +583,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         stationaryFrames = 0
         damageRetreat = VisualRetreat()
         healthState = VisualHealthState()
+        lootRecovery = VisualLootRecovery()
         enteredBattle = false
         resultSaved = false
         lastAction = ""
@@ -733,6 +738,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 stationaryFrames = 0
                 damageRetreat = VisualRetreat()
                 healthState = VisualHealthState()
+                lootRecovery = VisualLootRecovery()
                 lastAction = ""
                 if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }
             }

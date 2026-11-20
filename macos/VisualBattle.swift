@@ -387,6 +387,16 @@ enum VisualMotion {
     }
 }
 
+// Keep strategic loot pursuit from immediately undoing a damage retreat.
+// Victory loot remains handled separately by the caller.
+struct VisualLootRecovery {
+    private var blockedUntil = Date.distantPast
+    mutating func allowsPursuit(retreating: Bool, critical: Bool, at now: Date) -> Bool {
+        if retreating { blockedUntil = now.addingTimeInterval(12) }
+        return !critical && !retreating && now >= blockedUntil
+    }
+}
+
 // HUD damage is independent evidence when canopies hide nearby enemies.
 // Retreat only toward recently traversed, higher-health positions, never a
 // hard-coded map coordinate. A short lease bridges one missing OCR frame.

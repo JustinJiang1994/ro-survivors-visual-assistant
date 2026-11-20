@@ -99,6 +99,10 @@ import Foundation
   precondition(!VisualResume.isContinueButton("捨棄"))
   precondition(VisualScene.classify(plaza + [obs("未完成的一局 這局已經結束 戰利品會放進你的帳號"),obs("OK")]) == .expiredRun)
   precondition(!VisualScene.expiredRun.requiresChangingFrames)
-  print("86 visual classification/card policy checks passed")
+  precondition(VisualHealth.fraction([hp("20 / 82")]) == 20.0/82.0)
+  precondition(VisualHealth.fraction([hp("82 / 82")]) == 1)
+  precondition(VisualHealth.fraction([hp("0 / 0")]) == nil)
+  precondition(VisualHealth.fraction([obs("技能 1/4")]) == nil)
+  print("90 visual classification/card policy checks passed")
  }
 }

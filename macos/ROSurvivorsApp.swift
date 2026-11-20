@@ -133,6 +133,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return (primary == 0 || primary == 2) ? (dy > 0 ? 1 : 13) : (dx > 0 ? 2 : 0)
         }
         movementReason = "出生点附近循环收集"
+        let criticalHealth = VisualHealth.fraction(observations).map { $0 < 0.4 } ?? false
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
             var vx = 0.0, vy = 0.0
@@ -145,14 +146,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let nearest = nearby.map { hypot($0.x-player.x,($0.y-player.y)*0.67) }.min() ?? 0
                 // Orbit at a safe distance, flee only when close. Pure repulsion
                 // drove the previous run into the western rocks at x≈48.
-                if nearest > 0.10 {
+                if nearest > 0.10 && !criticalHealth {
                     let radialX = vx, radialY = vy
                     vx = radialX * 0.35 - radialY
                     vy = radialY * 0.35 + radialX
                 }
                 key = abs(vx) > abs(vy) ? (vx > 0 ? 2 : 0) : (vy > 0 ? 1 : 13)
                 plannedPrimary = key; secondary = diagonal(vx,vy,key)
-                movementReason = "避险 \(nearby.count) 候选"
+                movementReason = criticalHealth ? "低血量拉开距离：\(nearby.count) 候选" : "避险 \(nearby.count) 候选"
             } else if let drop = perception.drops.min(by: {
                 hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y)
             }) {
@@ -164,7 +165,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         // Minimap targets are visual landmarks; urgent contact overrides loot.
         let urgent = perception.player.map { player in
-            perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.10 }
+            perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < (criticalHealth ? 0.23 : 0.10) }
         } ?? true
         if !urgent, let player = perception.player {
             let safeDrops = perception.drops.filter { drop in

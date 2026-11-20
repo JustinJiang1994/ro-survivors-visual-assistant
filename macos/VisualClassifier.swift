@@ -50,6 +50,17 @@ enum VisualResume {
     }
 }
 
+enum VisualHealth {
+    static func fraction(_ observations: [TextObservation]) -> Double? {
+        for item in observations where item.x < 0.4 && item.y > 0.85 {
+            guard let range = item.text.range(of:#"\d+\s*/\s*\d+"#,options:.regularExpression) else { continue }
+            let values = item.text[range].split(separator:"/").compactMap { Double($0.trimmingCharacters(in:.whitespaces)) }
+            if values.count == 2 && values[1] > 0 && values[0] <= values[1] { return values[0]/values[1] }
+        }
+        return nil
+    }
+}
+
 enum VisualLobby {
     static func isPlaza(_ observations: [TextObservation]) -> Bool {
         let text = observations.map(\.text).joined(separator: "").filter { !$0.isWhitespace }

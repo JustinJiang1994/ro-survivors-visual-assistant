@@ -681,6 +681,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         switch scene {
         case .maintenance:
             stopRun("服务器维护中；本次中断不计入完整局，恢复后可重新启动")
+        case .queue:
+            // The server admits this existing session automatically. Never
+            // cancel, refresh or spam login while its queue is progressing.
+            actionAt = Date()
+            status.stringValue = "服务器已满 · 保持当前排队，入场后自动继续"
         case .away:
             act("确认闲置返回首页", observations: observations) { $0 == "接受" }
         case .expiredRun:

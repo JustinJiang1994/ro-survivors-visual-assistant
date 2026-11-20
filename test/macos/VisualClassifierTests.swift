@@ -105,6 +105,8 @@ import Foundation
   precondition(VisualHealth.fraction([obs("技能 1/4")]) == nil)
   precondition(VisualScene.classify([obs("暫離 你已5分鐘沒有動作，已離開遊戲 接受 開始遊戲")]) == .away)
   precondition(VisualScene.classify([obs("接受 開始遊戲")]) == .title, "Generic acceptance text must not authorize dismissing an unknown dialog")
-  print("92 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("伺服器已滿 目前有20,000名玩家 你正在排隊 一有空位就會自動進入")]) == .queue)
+  precondition(!VisualScene.queue.requiresChangingFrames)
+  print("94 visual classification/card policy checks passed")
  }
 }

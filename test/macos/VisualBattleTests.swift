@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 5)
+  precondition(paths.count == 6)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -20,6 +20,8 @@ import AppKit
   let magnetMap = VisualBattle.inspect(images[4])
   precondition(magnetMap.magnets.contains { abs($0.y-0.195)<0.01 })
   precondition(abs(magnetMap.minimapPlayer!.y-0.210)<0.01)
-  print("11 real-frame sprite/minimap/loot regression checks passed")
+  let elite = VisualBattle.inspect(images[5])
+  precondition(elite.threats.contains { $0.x > 0.92 && $0.y > 0.74 && $0.pixels > 100 }, "Orange elite Poring must be detected")
+  print("12 real-frame sprite/minimap/loot regression checks passed")
  }
 }

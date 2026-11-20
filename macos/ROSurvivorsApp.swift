@@ -102,6 +102,23 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let urgent = perception.player.map { player in
             perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.10 }
         } ?? true
+        if !urgent, let player = perception.player {
+            let safeDrops = perception.drops.filter { drop in
+                let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
+                let length2 = dx*dx + dy*dy
+                guard length2 > 0.00001 else { return false }
+                return !perception.threats.contains { threat in
+                    let tx = threat.x-player.x, ty = (threat.y+0.02-player.y)*0.67
+                    let t = max(0, min(1, (tx*dx+ty*dy)/length2))
+                    return hypot(tx-t*dx, ty-t*dy) < 0.055
+                }
+            }
+            if let drop = safeDrops.min(by: { hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y) }) {
+                let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
+                key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                movementReason = "沿无贴近威胁路线拾取经验"
+            }
+        }
         if !urgent, let marker = perception.minimapPlayer,
            let magnet = perception.magnets.first {
             let dx = magnet.x-marker.x, dy = (magnet.y-marker.y)*0.67

@@ -678,6 +678,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if scene != .menu { menuUnclearSince = nil }
         if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
         switch scene {
+        case .maintenance:
+            stopRun("服务器维护中；本次中断不计入完整局，恢复后可重新启动")
         case .resume:
             runOrigin = "resumed"
             act("继续未完成的一局", observations: observations) { $0 == "繼續" }

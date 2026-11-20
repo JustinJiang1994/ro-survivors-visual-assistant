@@ -90,6 +90,9 @@ import Foundation
   precondition(occlusion.count == 1 && occlusion[0].contains(CGPoint(x:0.5,y:0.38)))
   precondition(VisualOcclusion.announcementRects([obs("冰箭術")]).isEmpty)
   precondition(VisualScene.classify([obs("遾征 普隆德拉原野 頭目 可挑戰 出發")]) == .menu, "Stage detail survives corrupted expedition heading")
-  print("77 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("普隆德拉在等著你 維護中 再檢查一次")]) == .maintenance)
+  precondition(VisualScene.classify([obs("EXP 寶箱 01:23 GMT+8 進行維護 Maintenance will take about 50 minutes.")]) == .battle)
+  precondition(!VisualScene.maintenance.requiresChangingFrames)
+  print("80 visual classification/card policy checks passed")
  }
 }

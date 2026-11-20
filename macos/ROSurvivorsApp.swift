@@ -58,6 +58,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var positionTrail: [(Date, Double, Double)] = []
     private var stationaryFrames = 0
     private var damageRetreat = VisualRetreat()
+    private var healthState = VisualHealthState()
     private var lastCapture = Date.distantPast
     private var latestFrame: CGImage?
     private var perception = BattlePerception()
@@ -123,7 +124,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let measured = VisualMap.world(marker)
             if hypot(measured.x-world[0],measured.y-world[1]) > 16 { perception.terrain = nil }
         } else { perception.terrain = nil }
-        let retreatTarget = damageRetreat.observe(health: VisualHealth.fraction(observations), world: world, at: Date())
+        let health = VisualHealth.fraction(observations)
+        healthState.observe(health)
+        let retreatTarget = damageRetreat.observe(health: health, world: world, at: Date())
         let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
         var key: CGKeyCode = 2
         if world.count == 2 {
@@ -141,7 +144,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return (primary == 0 || primary == 2) ? (dy > 0 ? 1 : 13) : (dx > 0 ? 2 : 0)
         }
         movementReason = "出生点附近循环收集"
-        let criticalHealth = retreatTarget != nil || (VisualHealth.fraction(observations).map { $0 < 0.4 } ?? false)
+        let criticalHealth = retreatTarget != nil || healthState.critical
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
             var vx = 0.0, vy = 0.0
@@ -589,6 +592,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lastPosition = nil
         stationaryFrames = 0
         damageRetreat = VisualRetreat()
+        healthState = VisualHealthState()
         enteredBattle = false
         resultSaved = false
         lastAction = ""
@@ -742,6 +746,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 failedHeadings.removeAll()
                 stationaryFrames = 0
                 damageRetreat = VisualRetreat()
+                healthState = VisualHealthState()
                 lastAction = ""
                 if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }
             }

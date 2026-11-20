@@ -69,6 +69,16 @@ enum VisualResume {
     }
 }
 
+struct VisualHealthState {
+    private(set) var critical = false
+    mutating func observe(_ fraction: Double?) {
+        // Missing OCR is not evidence of healing. Only a reliable reading can
+        // clear the low-health state; a fresh run resets this value explicitly.
+        guard let fraction, fraction >= 0, fraction <= 1 else { return }
+        critical = fraction < 0.4
+    }
+}
+
 enum VisualHealth {
     static func fraction(_ observations: [TextObservation]) -> Double? {
         for item in observations where item.x < 0.4 && item.y > 0.85 {

@@ -131,6 +131,15 @@ import Foundation
   precondition(VisualOcclusion.damageNumberRects([damage("19T",1)]).isEmpty)
   precondition(VisualOcclusion.damageNumberRects([damage("Lv19"),damage("冰箭術"),damage("al"),damage("T1")]).isEmpty)
   precondition(VisualOcclusion.damageNumberRects([damage("123",1,0.91)]).isEmpty)
-  print("113 visual classification/card/navigation policy checks passed")
+  var healthState = VisualHealthState()
+  healthState.observe(VisualHealth.fraction([hp("16/84")]))
+  precondition(healthState.critical)
+  healthState.observe(VisualHealth.fraction([hp("0184")]))
+  precondition(healthState.critical, "Missing slash must not imply healing or resume loot priority")
+  healthState.observe(0.8)
+  precondition(!healthState.critical)
+  healthState = VisualHealthState()
+  precondition(!healthState.critical, "A new run must not inherit previous low health")
+  print("117 visual classification/card/navigation policy checks passed")
  }
 }

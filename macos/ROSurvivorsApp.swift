@@ -37,6 +37,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastPlayer: VisualTarget?
     private var playerSeenAt = Date.distantPast
     private var movementReason = "baseline"
+    private var recoveryUntil = Date.distantPast
+    private var recoveryKey: CGKeyCode = 13
+    private var lastMovementKey: CGKeyCode = 2
 
     private func releaseMovement() {
         releaseWork?.cancel()
@@ -61,7 +64,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         guard heldKey == nil else { return }
         // Initial patrol baseline; enemy avoidance requires a separate visual detector.
         let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
-        var key = keys[(movementStep / 8) % keys.count]
+        var key = keys[(movementStep / 20) % keys.count]
         movementReason = "巡航"
         if let player = perception.player {
             let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
@@ -72,6 +75,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 vx += dx / pow(distance,3); vy += dy / pow(distance,3)
             }
             if !nearby.isEmpty {
+                let nearest = nearby.map { hypot($0.x-player.x,($0.y-player.y)*0.67) }.min() ?? 0
+                // Orbit at a safe distance, flee only when close. Pure repulsion
+                // drove the previous run into the western rocks at x≈48.
+                if nearest > 0.10 {
+                    let radialX = vx, radialY = vy
+                    vx = radialX * 0.35 - radialY
+                    vy = radialY * 0.35 + radialX
+                }
                 key = abs(vx) > abs(vy) ? (vx > 0 ? 2 : 0) : (vy > 0 ? 1 : 13)
                 movementReason = "避险 \(nearby.count) 候选"
             } else if let drop = perception.drops.min(by: {
@@ -82,10 +93,22 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "拾取候选"
             }
         }
-        if stationaryFrames >= 3 {
-            key = keys[(stationaryFrames + movementStep) % keys.count]
-            movementReason = "卡住换向"
+        let coordinates = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+            .split(separator: ",").compactMap { Double($0) }
+        if coordinates.count == 2 {
+            let x = coordinates[0], y = coordinates[1]
+            if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 1 : 13 }
+            if (y < 80 && key == 13) || (y > 320 && key == 1) { key = x < 200 ? 2 : 0 }
         }
+        if stationaryFrames >= 3 && Date() > recoveryUntil {
+            recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]
+            recoveryUntil = Date().addingTimeInterval(2)
+        }
+        if Date() < recoveryUntil {
+            key = recoveryKey
+            movementReason = "卡住持续侧移"
+        }
+        lastMovementKey = key
         movementStep += 1
         window.makeFirstResponder(webView)
         heldKey = key
@@ -105,6 +128,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                               styleMask: [.titled, .closable, .miniaturizable],
                               backing: .buffered, defer: false)
         window.title = "RO Survivors 视觉助手"
+        // Keep rendered frames available while another app is active. This does
+        // not redirect system input or repeatedly steal keyboard focus.
+        window.level = .floating
         window.center()
         window.minSize = NSSize(width: 920, height: 650)
         window.maxSize = window.minSize
@@ -301,6 +327,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
+            let decision = ["reason": movementReason, "key": String(lastMovementKey), "version": buildVersion]
+            try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
                 try png.write(to: directory.appendingPathComponent(name + ".png"), options: .atomic)
             }

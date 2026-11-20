@@ -40,7 +40,7 @@ enum MageCardPolicy {
         if let health, health < 0.4 {
             for item in ["護甲", "生命", "回復"] where text.contains(item) { return item }
         }
-        for item in ["火焰之壁", "心靈爆破", "冰箭術", "雷擊術", "火箭術", "火狩", "護甲", "生命", "回復", "詠唱", "DEX", "INT", "傷害", "速度"] where text.contains(item) { return item }
+        for item in ["冰箭術", "火箭術", "雷擊術", "護甲", "生命", "回復", "INT", "DEX", "詠唱", "傷害", "速度", "火焰之壁", "心靈爆破", "火狩", "拾取", "尋寶"] where text.contains(item) { return item }
         return nil
     }
 }

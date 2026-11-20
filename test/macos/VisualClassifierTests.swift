@@ -15,6 +15,9 @@ import Foundation
   precondition(VisualScene.classify([obs("遠征 出發 選擇大廳 單人大廳")]) == .lobby)
   precondition(VisualScene.classify([obs("寶箱 選擇一件裝備")]) == .picker)
   precondition(VisualScene.classify([obs("通關成功 返回角色")]) == .result)
-  print("14 visual classification/card policy checks passed")
+  precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火焰之壁 火箭術")]) == "火箭術")
+  precondition(MageCardPolicy.choose([obs("82 / 82"), obs("尋寶 護甲")]) == "護甲")
+  precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
+  print("17 visual classification/card policy checks passed")
  }
 }

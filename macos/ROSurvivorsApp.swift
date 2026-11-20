@@ -31,6 +31,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastMVPRegion: (Double,Double)?
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var lobbyRecoverySince: Date?
+    private var lobbyRecoverySteps = 0
     private var lobbyReentries = 0
     private var menuUnclearSince: Date?
     private var completedRuns = 0
@@ -544,6 +545,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         battlePixelsChangedAt = Date()
         completedRuns = 0
         lobbyRecoverySince = nil
+        lobbyRecoverySteps = 0
         lobbyReentries = 0
         menuUnclearSince = nil
         runOrigin = "unknown"
@@ -630,8 +632,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             lobbyRecoverySince = now
             traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic captain homing")
         }
-        let elapsed = now.timeIntervalSince(lobbyRecoverySince!)
-        if elapsed > 12 {
+        lobbyRecoverySteps += 1
+        // Only fresh observed homing steps count. Frozen frames and modal
+        // loading time must not exhaust the navigation budget.
+        if lobbyRecoverySteps > 40 {
             guard lobbyReentries < 1 else { stopRun("大厅归位及重新进入后仍未找到队长"); return }
             lobbyReentries += 1
             traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic lobby reentry")
@@ -667,6 +671,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let all = observations.map(\.text).joined(separator: " ")
         if scene != .battle { releaseMovement() }
         if scene != .menu { menuUnclearSince = nil }
+        if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
         switch scene {
         case .resume:
             runOrigin = "resumed"
@@ -695,9 +700,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }
             }
             if all.contains("選擇大廳") && all.contains("單人大廳") {
+                lobbyRecoverySince = nil
+                lobbyRecoverySteps = 0
                 act("單人大廳", observations: observations) { $0.contains("單人大廳") }
             } else if all.contains("與隊長交談") {
                 lobbyRecoverySince = nil
+                lobbyRecoverySteps = 0
                 act("與隊長交談", observations: observations) { $0.contains("與隊長交談") }
             } else { returnToCaptain(observations) }
         case .menu:

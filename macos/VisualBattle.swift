@@ -38,7 +38,7 @@ enum VisualMap {
     }
 }
 enum VisualBattle {
-    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false) -> BattlePerception {
+    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
         var bytes = [UInt8](repeating: 0, count: w*h*4)
         let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -64,7 +64,8 @@ enum VisualBattle {
                 || (nx > 0.34 && nx < 0.66 && ny > 0.78) { continue }
             if bossHUD && nx > 0.25 && nx < 0.75 && ny < 0.26 { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
-            if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
+            if lootPhase && r > 210 && g > 135 && g < 225 && b < 140 && r > g*11/10 && g > b*14/10 { mask[y*w+x] = 9 }
+            else if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
             else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
             else if r > 145 && r > g*125/100 && (b > g*90/100 || (r > 210 && g > 90 && b > g*80/100)) && b < r { mask[y*w+x] = 2 }
@@ -116,6 +117,11 @@ enum VisualBattle {
             else if kind == 8 && n >= 70 && n < 1500 { result.threats.append(target); result.blueThreats.append(target) }
             else if kind == 7 && n >= 40 && n < 1500 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 3 && n >= 6 && n < 70 { result.drops.append(target) }
+            else if kind == 9 && n >= 3 && n <= 45 {
+                let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
+                let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
+                if width <= 10 && height <= 10 && width >= 2 && height >= 2 { result.drops.append(target) }
+            }
             else if kind == 3 && n >= 70 && n < 1500 { result.threats.append(target) }
             else if kind == 6 && n >= 60 && n < 2000 {
                 let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }

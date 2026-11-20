@@ -73,7 +73,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var playerSeenAt = Date.distantPast
     private var movementReason = "baseline"
     private var recoveryUntil = Date.distantPast
-    private var recoveryKey: CGKeyCode = 13
+    private var recoveryDirection = Set<UInt16>()
+    private var stalledDirection = Set<UInt16>()
     private var bossDodgeUntil = Date.distantPast
     private var bossDodgeKey: CGKeyCode = 13
     private var directionUntil = Date.distantPast
@@ -114,7 +115,6 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if stationaryFrames >= 40 { stopRun("多次换向后仍未确认移动") ; return }
         // Stay near early kills when no loot or threat supplies a destination.
         // The former nine-second legs carried ranged drops off screen.
-        let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
         let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
         let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
@@ -336,32 +336,23 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         if (stationaryFrames >= 6 || lowDisplacement) && Date() > recoveryUntil {
             positionTrail.removeAll()
-            recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]
-            if perception.groundClearance.count == 8 || perception.minimapClearance.count == 4 {
-                let candidates = mapKeys.indices.filter { mapKeys[$0] != lastMovementKey }
-                func escapeScore(_ index: Int) -> Double {
-                    var score = perception.groundClearance.count == 8 ? perception.groundClearance[index] : perception.minimapClearance[index]
-                    if let player = perception.player {
-                        let dx = index == 0 ? -0.045 : (index == 1 ? 0.045 : 0)
-                        let dy = index == 2 ? -0.067 : (index == 3 ? 0.067 : 0)
-                        var distance = 0.2
-                        for threat in perception.threats {
-                            let tx: Double = threat.x - player.x - dx
-                            let ty: Double = (threat.y + 0.02 - player.y - dy) * 0.67
-                            distance = min(distance, hypot(tx,ty))
-                        }
-                        score += min(0.2,distance)*400
-                    }
-                    return score
-                }
-                if let best = candidates.max(by: { escapeScore($0) < escapeScore($1) }) { recoveryKey = mapKeys[best] }
-            }
+            stalledDirection = movementKeys.pressed
+            recoveryDirection = VisualSteering.choose(perception,
+                preferred: preferred, world: world, excludingDirection: stalledDirection)
             recoveryUntil = Date().addingTimeInterval(1)
         }
         if Date() < recoveryUntil {
-            key = recoveryKey
-            secondary = nil
-            movementReason = "卡住持续侧移"
+            // Re-evaluate every new frame: a recovery heading is not a lease
+            // to keep walking into newly arrived enemies for a full second.
+            recoveryDirection = VisualSteering.choose(perception,
+                preferred: recoveryDirection, world: world, excludingDirection: stalledDirection)
+            let ordered = recoveryDirection.sorted()
+            if let primary = ordered.first {
+                key = primary
+                secondary = ordered.count > 1 ? ordered[1] : nil
+                plannedPrimary = key
+            }
+            movementReason = "卡住恢复：逐帧八方向避险"
         }
         // Hazard exits must remain traversable: the shortest exit can be a cliff.
         for hazard in perception.hazards {

@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 21)
+  precondition(paths.count == 22)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -77,6 +77,9 @@ import AppKit
   precondition(merged.threats.contains { $0.x > 0.45 && $0.x < 0.55 && $0.y > 0.585 && $0.y < 0.64 }, "Merged swarm below player must not disappear at component size limit")
   let swarmEscape = VisualSteering.choose(merged,preferred:[2,1],world:[155,202])
   precondition(!swarmEscape.contains(1) && !swarmEscape.contains(2), "Escape must not enter the visible southeastern contact swarm")
+  let treeStall = VisualBattle.inspect(images[21])
+  let treeRecovery = VisualSteering.choose(treeStall,preferred:[0],world:[145,157],excludingDirection:[0])
+  precondition(treeRecovery.contains(0) && treeRecovery.count == 2, "Blocked westward route should recover diagonally into the open western side")
   let offsets = VisualMap.chestSearchOffsets
   for x in -6...6 { for y in -6...6 {
     var distance = Double.infinity
@@ -111,10 +114,16 @@ import AppKit
   corridor.threats = [VisualTarget(x:0.555,y:0.54,pixels:100)]
   let escapeAtEdge = VisualSteering.choose(corridor,preferred:[0],world:[128,228])
   precondition(!escapeAtEdge.contains(2), "Center pull must not drive through a contact enemy")
+  corridor.threats = []
+  let recovery = VisualSteering.choose(corridor,preferred:[2],world:[200,200],excludingDirection:[2])
+  precondition(recovery != [2] && recovery.count == 2, "Blocked cardinal heading must allow a diagonal recovery")
+  corridor.threats = [VisualTarget(x:0.54,y:0.58,pixels:100)]
+  let freshRecovery = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200],excludingDirection:[0])
+  precondition(!freshRecovery.contains(2), "Recovery must abandon its old heading when a new contact arrives")
   let start = Date(timeIntervalSince1970:0)
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("48 real-frame checks and 4 local movement-key checks and 5 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("49 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

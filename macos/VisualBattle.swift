@@ -264,7 +264,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double]) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], excludingDirection: Set<UInt16> = []) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -315,7 +315,7 @@ enum VisualSteering {
             }
             return value
         }
-        return directions.max { score($0) < score($1) }?.2 ?? preferred
+        return directions.filter { $0.2 != excludingDirection }.max { score($0) < score($1) }?.2 ?? preferred
     }
 }
 

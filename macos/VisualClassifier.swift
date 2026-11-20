@@ -123,6 +123,22 @@ enum MageCardPolicy {
     }
 }
 
+enum VisualOcclusion {
+    static func announcementRects(_ observations: [TextObservation]) -> [CGRect] {
+        let lines = observations.filter { item in
+            item.y > 0.2 && item.y < 0.8 &&
+            ["GMT", "維護", "伺服器", "Maintenance", "update.", "take about"].contains(where: item.text.contains)
+        }
+        guard let first = lines.first else { return [] }
+        var bounds = CGRect(x:first.x,y:1-first.y-first.height,width:first.width,height:first.height)
+        for line in lines.dropFirst() {
+            bounds = bounds.union(CGRect(x:line.x,y:1-line.y-line.height,width:line.width,height:line.height))
+        }
+        // Include the visible toast's padding and rounded background, not just ink.
+        return [bounds.insetBy(dx:-0.035,dy:-0.02).intersection(CGRect(x:0,y:0,width:1,height:1))]
+    }
+}
+
 enum VisualOCR {
     static func inspect(_ image: CGImage) -> [TextObservation] {
         let request = VNRecognizeTextRequest()

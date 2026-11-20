@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 18)
+  precondition(paths.count == 19)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -61,6 +61,12 @@ import AppKit
   precondition(!victory.chests.contains { abs($0.x-0.9065)<0.002 && abs($0.y-0.213)<0.002 }, "Gold player-arrow fragment is not a new boss chest")
   precondition(victory.chests.contains { abs($0.x-0.8993)<0.002 && abs($0.y-0.2193)<0.01 }, "Nearby genuine chest remains visible")
   let gold = VisualBattle.inspect(images[17],lootPhase:true)
+  let toast = CGRect(x:0.27,y:0.33,width:0.46,height:0.085)
+  let obscured = VisualBattle.inspect(images[18], excluding:[toast])
+  precondition(obscured.player != nil, "Toast mask must retain visible player health bar")
+  precondition(!obscured.drops.contains { toast.contains(CGPoint(x:$0.x,y:$0.y)) }, "Announcement text is not collectible")
+  precondition(!obscured.threats.contains { toast.contains(CGPoint(x:$0.x,y:$0.y)) }, "Announcement panel is not an enemy")
+  precondition(obscured.threats.contains { $0.x > 0.37 && $0.x < 0.43 && $0.y < 0.3 }, "Actual Poring above toast remains visible")
   precondition(gold.drops.contains { $0.x > 0.69 && $0.x < 0.74 && $0.y > 0.54 && $0.y < 0.60 }, "Visible nearby gold coin must be collectible after victory")
   precondition(!gold.drops.contains { $0.x>0.34 && $0.x<0.66 && $0.y>0.78 }, "Gold loot mode still excludes equipment HUD")
   let offsets = VisualMap.chestSearchOffsets
@@ -96,6 +102,6 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("39 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("43 real-frame checks and 4 local movement-key checks and 3 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

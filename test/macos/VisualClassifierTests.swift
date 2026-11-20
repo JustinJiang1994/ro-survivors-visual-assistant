@@ -86,6 +86,9 @@ import Foundation
   precondition(VisualScene.classify(plaza + [obs("雞度 敵人數量 敵人傷害 戰利品×1 前征野外")]) == .menu, "Difficulty dialog must mask plaza even with corrupt title/button OCR")
   let banner = [TextObservation(text:"GMT+8 下午07:45",confidence:1,x:0.3,y:0.63,width:0.2,height:0.03), TextObservation(text:"0.7.7 update. Maintenance will take about 50 minutes.",confidence:1,x:0.33,y:0.60,width:0.4,height:0.03)]
   precondition(MageCardPolicy.choose(banner) == nil, "Closing picker with only maintenance banner must not select another card")
-  print("74 visual classification/card policy checks passed")
+  let occlusion = VisualOcclusion.announcementRects(banner)
+  precondition(occlusion.count == 1 && occlusion[0].contains(CGPoint(x:0.5,y:0.38)))
+  precondition(VisualOcclusion.announcementRects([obs("冰箭術")]).isEmpty)
+  print("76 visual classification/card policy checks passed")
  }
 }

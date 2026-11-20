@@ -189,12 +189,17 @@ enum VisualBattle {
                 var light = 0.0, count = 0.0
                 for yy in (cy-4)...(cy+4) { for xx in (cx-4)...(cx+4) {
                     guard xx>=0 && xx<w && yy>=0 && yy<h else { continue }
+                    if textRects.contains(where: { $0.contains(CGPoint(x:Double(xx)/Double(w),y:Double(yy)/Double(h))) }) { continue }
                     let i=(yy*w+xx)*4
                     light += Double(bytes[i])*0.3 + Double(bytes[i+1])*0.59 + Double(bytes[i+2])*0.11
                     count += 1
                 }}
-                result.groundClearance.append(light/max(1,count))
+                result.groundClearance.append(count > 0 ? light/count : -1)
             }
+            // An occluded direction is unknown, not a dark obstacle or white road.
+            let visible = result.groundClearance.filter { $0 >= 0 }.sorted()
+            let neutral = visible.isEmpty ? 0 : visible[visible.count/2]
+            result.groundClearance = result.groundClearance.map { $0 < 0 ? neutral : $0 }
         }
         return result
     }

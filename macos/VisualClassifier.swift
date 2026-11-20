@@ -41,7 +41,18 @@ enum MageCardPolicy {
         if let health, health < 0.4 {
             for item in ["護甲", "生命", "VIT", "回復"] where text.contains(item) { return item }
         }
-        for item in ["冰箭術", "火箭術", "雷擊術", "護甲", "生命", "VIT", "回復", "INT", "DEX", "火焰之壁", "雷爆術", "冰凍術", "心靈爆破", "火狩", "詠唱", "傷害", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
+        func column(_ item: TextObservation) -> Int {
+            let center = item.x + item.width/2
+            return center < 0.37 ? 0 : (center < 0.63 ? 1 : 2)
+        }
+        // Complete the three bolt skills before spending an early choice on
+        // an existing bolt's minor control upgrade. Upgrade cards show Lv N.
+        for arrow in ["冰箭術", "火箭術", "雷擊術"] {
+            guard let title = observations.first(where: { $0.y < 0.74 && $0.text.contains(arrow) }) else { continue }
+            let body = observations.filter { $0.y < 0.74 && column($0) == column(title) }.map(\.text).joined(separator:" ")
+            if body.range(of:#"Lv\s*\d"#,options:[.regularExpression,.caseInsensitive]) == nil { return arrow }
+        }
+        for item in ["冰箭術", "火箭術", "雷擊術", "護甲", "生命", "VIT", "回復", "INT", "DEX", "火焰之壁", "雷爆術", "冰凍術", "心靈爆破", "火狩", "詠唱", "冷卻", "傷害", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
         // Unknown equipment still has three visible card columns. Prefer a
         // rarity label, then a concrete card text inside the picker body.
         let candidates = observations.filter { $0.y > 0.18 && $0.y < 0.70 && $0.x > 0.10 && $0.x < 0.90 && $0.text.count > 2 && !$0.text.contains("選擇") && !$0.text.contains("選一張") }

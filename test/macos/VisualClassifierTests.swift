@@ -31,6 +31,12 @@ import Foundation
   precondition(VisualWallet.read([money("120 z 寶箱 30 z",0.49)]) == [120,30])
   precondition(VisualWallet.read([money("寶箱 30z",0.55)]) == [])
   precondition(VisualWallet.read([money("84z",0.49),money("寶箱 57z",0.55)]) == [84,57])
-  print("25 visual classification/card policy checks passed")
+  func card(_ text: String, _ x: Double) -> TextObservation {
+   TextObservation(text:text,confidence:1,x:x,y:0.5,width:0.15,height:0.1)
+  }
+  precondition(MageCardPolicy.choose([card("雷擊術",0.2),card("冰箭術 Lv 2 冰凍機率8%",0.7)]) == "雷擊術")
+  precondition(MageCardPolicy.choose([card("雷擊術 Lv 2",0.2),card("冰箭術 Lv 2",0.7)]) == "冰箭術")
+  precondition(MageCardPolicy.choose([card("傷害祝福 +18% 傷害",0.2),card("冷卻藥水 +10.5 冷卻縮減",0.7)]) == "冷卻")
+  print("28 visual classification/card policy checks passed")
  }
 }

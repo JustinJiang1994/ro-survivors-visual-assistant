@@ -258,9 +258,28 @@ enum VisualSteering {
         func cost(_ index: Int) -> Double {
             var cost = exits[index].1
             if perception.groundClearance.count == 8 {
-                cost += max(0,brightest-perception.groundClearance[index])/1500
+                cost += max(0,brightest-perception.groundClearance[index])/500
             }
-            return cost
+            // The shortest boundary crossing can lead straight through a
+            // pursuing pack. Check the entire exit segment in screen space.
+            let vectors = [(-1.0,0.0),(1.0,0.0),(0.0,-1.0),(0.0,1.0)]
+            let (dx,dy) = vectors[index]
+            let length = exits[index].1
+            var collisionRisk = 0.0
+            for threat in perception.threats {
+                let tx = threat.x-player.x, ty = (threat.y+0.02-player.y)*0.67
+                let initial = hypot(tx,ty)
+                let along = max(0,min(length,tx*dx+ty*dy))
+                let swept = hypot(tx-dx*along,ty-dy*along)
+                let end = hypot(tx-dx*length,ty-dy*length)
+                // Permit escaping an existing overlap; penalize getting closer
+                // along the path, including a contact before the endpoint.
+                let approach = min(1,max(0,initial-swept)/0.04)
+                let routeRisk = max(0,0.075-swept)*5*approach
+                let endpointRisk = max(0,0.055-end)*3*min(1,max(0,initial-end)/0.04)
+                collisionRisk = max(collisionRisk,routeRisk+endpointRisk)
+            }
+            return cost + collisionRisk
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }

@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 22)
+  precondition(paths.count == 23)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -80,6 +80,9 @@ import AppKit
   let treeStall = VisualBattle.inspect(images[21])
   let treeRecovery = VisualSteering.choose(treeStall,preferred:[0],world:[145,157],excludingDirection:[0])
   precondition(treeRecovery.contains(0) && treeRecovery.count == 2, "Blocked westward route should recover diagonally into the open western side")
+  let blockedExit = VisualBattle.inspect(images[22],excluding:[CGRect(x:0.27,y:0.33,width:0.46,height:0.085)],bossHUD:true)
+  let safeExits = blockedExit.hazards.compactMap { VisualSteering.hazardExit(blockedExit,$0) }
+  precondition(!safeExits.isEmpty && !safeExits.contains(13), "Red-circle escape must not run north into the visible pursuing pack")
   let offsets = VisualMap.chestSearchOffsets
   for x in -6...6 { for y in -6...6 {
     var distance = Double.infinity
@@ -124,6 +127,6 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("49 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("50 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

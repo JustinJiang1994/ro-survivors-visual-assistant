@@ -107,6 +107,8 @@ import AppKit
   corridor.threats = [VisualTarget(x:0.555,y:0.54,pixels:100)]
   let avoid = VisualSteering.choose(corridor,preferred:[2],world:[200,200])
   precondition(!avoid.contains(2), "A loot goal must not cross a close threat")
+  corridor.threats = [VisualTarget(x:0.70,y:0.54,pixels:100)]
+  precondition(VisualSteering.choose(corridor,preferred:[2],world:[200,200]) == [2], "Safe approach toward experience must not be defeated by unlimited distance reward")
   corridor.threats = []
   let center = VisualSteering.choose(corridor,preferred:[13],world:[200,330])
   precondition(center.contains(1), "An empty northern border should turn toward the interior")
@@ -149,6 +151,6 @@ import AppKit
   let mapGoal = VisualMap.world(map.chests[0])
   let actualPath = map.terrain!.route(from:[mapStart.x,mapStart.y],to:[mapGoal.x,mapGoal.y])
   precondition(actualPath != nil && actualPath!.count > 1, "Visible chest fixture must yield a minimap route")
-  print("50 real-frame checks and 4 local movement-key checks and 7 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
+  print("50 real-frame checks and 4 local movement-key checks and 8 steering checks plus chest-search coverage and 3 stall checks and 6 damage-retreat checks and 5 terrain-routing checks passed")
  }
 }

@@ -310,7 +310,10 @@ enum VisualSteering {
                 if swept < 0.06 && end < initial { value -= (0.06-swept)*100 }
                 value -= 0.012/max(0.025,end)
             }
-            value += nearest*12
+            // Once outside contact range, more distance is not inherently
+            // better: rewarding it indefinitely starves ranged kills of XP
+            // pickup and overwhelms the intended route with perpetual fleeing.
+            value += min(nearest,0.10)*12
             if perception.groundClearance.count == 8, let index = directions.firstIndex(where: { $0.2 == keys }) {
                 let brightest = perception.groundClearance.max() ?? 0
                 // Ordinary grass is about 40 luminance below the dirt road.

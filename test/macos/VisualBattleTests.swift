@@ -119,9 +119,12 @@ import AppKit
   var corridor = BattlePerception()
   corridor.player = VisualTarget(x:0.5,y:0.56,pixels:20)
   corridor.threats = [VisualTarget(x:0.555,y:0.54,pixels:100)]
+  precondition(VisualSteering.requiresRetreat(corridor,critical:false), "Contact still overrides patrol")
   let avoid = VisualSteering.choose(corridor,preferred:[2],world:[200,200])
   precondition(!avoid.contains(2), "A loot goal must not cross a close threat")
   corridor.threats = [VisualTarget(x:0.70,y:0.54,pixels:100)]
+  precondition(!VisualSteering.requiresRetreat(corridor,critical:false), "Distant enemies must not continuously rotate the patrol route")
+  precondition(VisualSteering.requiresRetreat(corridor,critical:true), "Low health retains wider retreat range")
   precondition(VisualSteering.choose(corridor,preferred:[2],world:[200,200]) == [2], "Safe approach toward experience must not be defeated by unlimited distance reward")
   corridor.threats = []
   let center = VisualSteering.choose(corridor,preferred:[13],world:[200,330])

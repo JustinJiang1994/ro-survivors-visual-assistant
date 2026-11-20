@@ -153,31 +153,17 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let distance = max(0.025, hypot(dx,dy))
                 vx += dx / pow(distance,3); vy += dy / pow(distance,3)
             }
-            if !nearby.isEmpty {
-                let nearest = nearby.map { hypot($0.x-player.x,($0.y-player.y)*0.67) }.min() ?? 0
-                // Orbit at a safe distance, flee only when close. Pure repulsion
-                // drove the previous run into the western rocks at x≈48.
-                if nearest > 0.10 && !criticalHealth {
-                    let radialX = vx, radialY = vy
-                    vx = radialX * 0.35 - radialY
-                    vy = radialY * 0.35 + radialX
-                }
+            // Distant enemies must not continuously rotate the global route.
+            // Keep collecting near spawn; swept-path steering still avoids
+            // enemies along the chosen route, and contact/low HP still retreats.
+            if !nearby.isEmpty && VisualSteering.requiresRetreat(perception, critical: criticalHealth) {
                 key = abs(vx) > abs(vy) ? (vx > 0 ? 2 : 0) : (vy > 0 ? 1 : 13)
                 plannedPrimary = key; secondary = diagonal(vx,vy,key)
                 movementReason = criticalHealth ? "低血量拉开距离：\(nearby.count) 候选" : "避险 \(nearby.count) 候选"
-            } else if let drop = perception.drops.min(by: {
-                hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y)
-            }) {
-                let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
-                key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
-                plannedPrimary = key; secondary = diagonal(dx,dy,key)
-                movementReason = "拾取候选"
             }
         }
         // Minimap targets are visual landmarks; urgent contact overrides loot.
-        let urgent = retreatTarget != nil || (perception.player.map { player in
-            perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < (criticalHealth ? 0.23 : 0.10) }
-        } ?? true)
+        let urgent = retreatTarget != nil || VisualSteering.requiresRetreat(perception, critical: criticalHealth)
         if !urgent, let player = perception.player {
             let safeDrops = perception.drops.filter { drop in
                 let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67

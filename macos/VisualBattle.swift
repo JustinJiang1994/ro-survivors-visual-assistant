@@ -270,6 +270,13 @@ struct MovementKeyState {
 // This keeps a loot goal from directing movement through a nearby monster,
 // and biases open-space escape away from map borders.
 enum VisualSteering {
+    static func requiresRetreat(_ perception: BattlePerception, critical: Bool) -> Bool {
+        guard let player = perception.player else { return true }
+        return perception.threats.contains {
+            hypot($0.x-player.x,($0.y-player.y)*0.67) < (critical ? 0.23 : 0.10)
+        }
+    }
+
     static func hazardExit(_ perception: BattlePerception, _ hazard: VisualHazard) -> UInt16? {
         guard let player = perception.player else { return nil }
         let left=hazard.x-0.045, right=hazard.x+hazard.width+0.045

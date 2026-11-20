@@ -201,7 +201,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     if let player = perception.player {
                         let dx = index == 0 ? -0.045 : (index == 1 ? 0.045 : 0)
                         let dy = index == 2 ? -0.067 : (index == 3 ? 0.067 : 0)
-                        let distance = perception.threats.map { hypot($0.x-player.x-dx,($0.y+0.02-player.y-dy)*0.67) }.min() ?? 0.2
+                        var distance = 0.2
+                        for threat in perception.threats {
+                            let tx: Double = threat.x - player.x - dx
+                            let ty: Double = (threat.y + 0.02 - player.y - dy) * 0.67
+                            distance = min(distance, hypot(tx,ty))
+                        }
                         score += min(0.2,distance)*400
                     }
                     return score

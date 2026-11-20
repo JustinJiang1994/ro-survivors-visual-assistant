@@ -147,11 +147,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 plannedPrimary = key; secondary = diagonal(dx,dy,key)
             movementReason = "小地图磁铁拾取"
         }
-        let money = observations.filter { $0.y > 0.85 && $0.x > 0.45 && $0.x < 0.65 }
-            .sorted { $0.x < $1.x }.compactMap { item -> Int? in
-                guard let range = item.text.range(of: #"\d+\s*z"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
-                return Int(item.text[range].filter { $0.isNumber })
-            }
+        let money = VisualWallet.read(observations)
         if let gold = money.first {
             if let previous = lastChestGold, gold < previous { rememberedChest = nil }
             lastChestGold = gold

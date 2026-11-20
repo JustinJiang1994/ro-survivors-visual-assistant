@@ -25,6 +25,12 @@ import Foundation
   precondition(MageCardPolicy.choose([obs("27/83"),obs("貪婪藥水 +10% 金幣"),obs("爆擊秘藥 +1% 爆擊"),obs("VIT 料理 +3 VIT")]) == "VIT")
   let unknown = TextObservation(text:"稀有 新裝備",confidence:1,x:0.7,y:0.6,width:0.1,height:0.02)
   precondition(MageCardPolicy.choose([header,unknown]) == "稀有 新裝備")
-  print("22 visual classification/card policy checks passed")
+  func money(_ text: String, _ x: Double) -> TextObservation {
+   TextObservation(text:text,confidence:1,x:x,y:0.91,width:0.12,height:0.02)
+  }
+  precondition(VisualWallet.read([money("120 z 寶箱 30 z",0.49)]) == [120,30])
+  precondition(VisualWallet.read([money("寶箱 30z",0.55)]) == [])
+  precondition(VisualWallet.read([money("84z",0.49),money("寶箱 57z",0.55)]) == [84,57])
+  print("25 visual classification/card policy checks passed")
  }
 }

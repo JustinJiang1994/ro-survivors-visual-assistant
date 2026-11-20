@@ -79,3 +79,18 @@ enum VisualOCR {
         return nil
     }
  }
+
+// OCR may combine both currency labels into one line. A lone chest price
+// is not a wallet balance and must not reset the remembered destination.
+enum VisualWallet {
+    static func read(_ observations: [TextObservation]) -> [Int] {
+        let regex = try! NSRegularExpression(pattern: #"\d+\s*z"#, options: .caseInsensitive)
+        let amounts = observations.filter { $0.y > 0.85 && $0.x > 0.45 && $0.x < 0.65 }
+            .sorted { $0.x < $1.x }.flatMap { item -> [Int] in
+                let text = item.text as NSString
+                return regex.matches(in:item.text, range:NSRange(location:0,length:text.length))
+                    .compactMap { Int(text.substring(with:$0.range).filter { $0.isNumber }) }
+            }
+        return amounts.count == 2 ? amounts : []
+    }
+}

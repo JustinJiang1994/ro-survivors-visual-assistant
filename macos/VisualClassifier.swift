@@ -44,6 +44,12 @@ enum VisualVictory {
 }
 
 enum MageCardPolicy {
+    static func optionMatches(_ text: String, keyword: String) -> Bool {
+        guard text.contains(keyword) else { return false }
+        if keyword == "詠唱", text.range(of: #"詠唱\s*[0-9]+(?:\.[0-9]+)?"#, options: .regularExpression) != nil { return false }
+        if keyword == "傷害" && text.contains("不造成傷害") { return false }
+        return true
+    }
     static func choose(_ observations: [TextObservation], needsArmor: Bool = false, needsVitality: Bool = false) -> String? {
         let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")
         let health = observations.filter { $0.x < 0.4 && $0.y > 0.85 }.compactMap { item -> Double? in
@@ -71,7 +77,7 @@ enum MageCardPolicy {
         if needsVitality {
             for item in ["生命", "VIT", "回復"] where text.contains(item) { return item }
         }
-        for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
+        for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where observations.contains(where: { $0.y < 0.74 && optionMatches($0.text, keyword: item) }) { return item }
         // Unknown equipment still has three visible card columns. Prefer a
         // rarity label, then a concrete card text inside the picker body.
         let candidates = observations.filter { $0.y > 0.18 && $0.y < 0.70 && $0.x > 0.10 && $0.x < 0.90 && $0.text.count > 2 && !$0.text.contains("選擇") && !$0.text.contains("選一張") }

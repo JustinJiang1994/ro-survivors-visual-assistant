@@ -674,7 +674,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
             if let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality")) {
                 let previous = lastAction
-                act("选卡 \(choice)", observations: observations) { $0.contains(choice) }
+                act("选卡 \(choice)", observations: observations) { MageCardPolicy.optionMatches($0, keyword: choice) }
                 if previous != lastAction {
                     chosenCards.append(choice)
                     if choice == "護甲" { pendingFoundation.insert("armor") }

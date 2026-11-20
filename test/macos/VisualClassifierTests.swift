@@ -60,6 +60,10 @@ import Foundation
   precondition(VisualVictory.isLootPhase([obs("勝利！你有15 秒拾取戰利品")]))
   precondition(!VisualVictory.isLootPhase([obs("MVP 波利之王 出現了")]))
   precondition(!VisualVictory.isLootPhase([obs("你存活下來了！獲得的戰利品 返回角色")]))
-  print("47 visual classification/card policy checks passed")
+  precondition(MageCardPolicy.choose([card("冰凍術 詠唱 1.8 s 不造成傷害：純控場",0.2),card("火狩 環繞",0.45),card("攻擊 +20% 傷害",0.7)]) == "傷害")
+  precondition(!MageCardPolicy.optionMatches("(Frost Diver) 單體 詠唱 1.8 s",keyword:"詠唱"))
+  precondition(!MageCardPolicy.optionMatches("不造成傷害：純控場",keyword:"傷害"))
+  precondition(MageCardPolicy.optionMatches("詠唱秘藥 +6 詠唱速度",keyword:"詠唱"))
+  print("51 visual classification/card policy checks passed")
  }
 }

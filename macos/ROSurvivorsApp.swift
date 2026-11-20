@@ -95,12 +95,30 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "拾取候选"
             }
         }
+        // Minimap targets are visual landmarks; urgent contact overrides loot.
+        let urgent = perception.player.map { player in
+            perception.threats.contains { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.10 }
+        } ?? true
+        let money = observations.filter { $0.y > 0.85 && $0.x > 0.45 && $0.x < 0.65 }
+            .sorted { $0.x < $1.x }.compactMap { item -> Int? in
+                guard let range = item.text.range(of: #"\d+\s*z"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+                return Int(item.text[range].filter { $0.isNumber })
+            }
+        if !urgent, money.count >= 2, money[0] >= money[1],
+           let marker = perception.minimapPlayer,
+           let chest = perception.chests.min(by: {
+               hypot($0.x-marker.x,$0.y-marker.y) < hypot($1.x-marker.x,$1.y-marker.y)
+           }) {
+            let dx = chest.x-marker.x, dy = (chest.y-marker.y)*0.67
+            key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+            movementReason = "小地图宝箱：金币足够，靠近拾取"
+        }
         let coordinates = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
         if coordinates.count == 2 {
             let x = coordinates[0], y = coordinates[1]
-            if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 1 : 13 }
-            if (y < 80 && key == 13) || (y > 320 && key == 1) { key = x < 200 ? 2 : 0 }
+            if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 13 : 1 }
+            if (y < 80 && key == 1) || (y > 320 && key == 13) { key = x < 200 ? 2 : 0 }
         }
         if stationaryFrames >= 12 && Date() > recoveryUntil {
             recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]

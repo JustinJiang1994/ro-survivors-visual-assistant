@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 2)
+  precondition(paths.count == 3)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -10,6 +10,9 @@ import AppKit
   precondition(!full.threats.contains { $0.y>0.78 }, "HUD must be excluded")
   let danger=VisualBattle.inspect(images[1])
   precondition(danger.threats.contains { $0.x>0.46 && $0.x<0.56 && $0.y>0.59 && $0.y<0.7 }, "Adjacent rabbit/Poring group must be detected")
-  print("4 real-frame sprite regression checks passed")
+  let map = VisualBattle.inspect(images[2])
+  precondition(map.minimapPlayer != nil, "Minimap player arrow must be found")
+  precondition(map.chests.contains { abs($0.x-0.908)<0.01 && abs($0.y-0.188)<0.01 }, "Gold chest icon must be found")
+  print("6 real-frame sprite/minimap regression checks passed")
  }
 }

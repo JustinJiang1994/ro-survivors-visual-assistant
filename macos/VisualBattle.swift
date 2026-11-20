@@ -12,6 +12,8 @@ struct BattlePerception: Codable {
     var player: VisualTarget?
     var threats: [VisualTarget] = []
     var drops: [VisualTarget] = []
+    var minimapPlayer: VisualTarget?
+    var chests: [VisualTarget] = []
 }
 enum VisualBattle {
     static func inspect(_ image: CGImage, excluding textRects: [CGRect] = []) -> BattlePerception {
@@ -28,11 +30,16 @@ enum VisualBattle {
         var mask = [UInt8](repeating: 0, count: w*h)
         for y in 0..<h { for x in 0..<w {
             let nx = Double(x)/Double(w), ny = Double(y)/Double(h)
+            let i = (y*w+x)*4
+            let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
+            if nx > 0.82 && nx < 0.98 && ny > 0.075 && ny < 0.28 {
+                if r > 155 && r > g*112/100 && g > b*16/10 && g > 90 { mask[y*w+x] = 4 }
+                else if r > 170 && r > g*11/10 && b > g*85/100 && b > 50 { mask[y*w+x] = 5 }
+                continue
+            }
             // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
             if ny < 0.17 || ny > 0.77 || (nx > 0.80 && ny < 0.34) { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
-            let i = (y*w+x)*4
-            let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if r > 145 && r > g*125/100 && b > g*75/100 && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
@@ -61,6 +68,10 @@ enum VisualBattle {
                 if result.player == nil || n > result.player!.pixels { result.player=target }
             } else if kind == 2 && n >= 10 && n < 1300 { result.threats.append(target) }
             else if kind == 3 && n >= 2 && n < 70 { result.drops.append(target) }
+            else if kind == 4 && n >= 4 && n < 60 { result.chests.append(target) }
+            else if kind == 5 && n >= 5 && n < 60 {
+                if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
+            }
         }
         if let player=result.player {
             result.threats.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }

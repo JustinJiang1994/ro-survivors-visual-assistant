@@ -838,6 +838,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             act("返回角色", observations: observations) { $0.contains("返回角色") }
         case .paused:
             stopRun("游戏已暂停")
+        case .characterPanel:
+            act("配置页返回普隆德拉", observations: observations) { $0.filter { !$0.isWhitespace } == "返回普隆德拉" }
         case .title:
             if all.contains("開始遊戲") {
                 act(all.contains("角色選擇") ? "角色開始遊戲" : "帳號開始遊戲", observations: observations) { $0.contains("開始遊戲") }

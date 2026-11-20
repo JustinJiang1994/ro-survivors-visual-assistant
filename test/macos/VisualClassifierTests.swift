@@ -2,6 +2,9 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  precondition(VisualScene.classify([obs("返回普隆德拉 裝備分數 職業 天賦點數")]) == .characterPanel)
+  precondition(VisualScene.classify([obs("返回普隆德拉")]) == .unknown)
+  precondition(VisualScene.classify([obs("暫離 沒有動作 已離開遊戲 接受 返回普隆德拉 裝備分數 職業")]) == .away)
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }

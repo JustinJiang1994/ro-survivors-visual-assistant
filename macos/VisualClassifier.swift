@@ -11,7 +11,7 @@ struct TextObservation: Codable {
 }
 
 enum VisualScene: String, Codable {
-    case title, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, away, queue, maintenance, unknown
+    case title, characterPanel, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, away, queue, maintenance, unknown
 
     // Menus legitimately remain pixel-identical until an input succeeds.
     // Their bounded action retries own recovery; only live combat needs animation.
@@ -33,6 +33,7 @@ enum VisualScene: String, Codable {
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
         if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }
         if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
+        if compact.contains("返回普隆德拉") && compact.contains("裝備分數") && (compact.contains("職業") || compact.contains("天賦點數")) { return .characterPanel }
         if VisualLobby.isPlaza(observations) { return .lobby }
         if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }
         // Small-window OCR can read EXP as £0. Require independent live HUD

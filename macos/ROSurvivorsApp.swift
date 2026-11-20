@@ -49,6 +49,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var directionUntil = Date.distantPast
     private var lastMovementKey: CGKeyCode = 2
 
+    @objc private func togglePin(_ sender: NSButton) {
+        window?.level = sender.state == .on ? .floating : .normal
+    }
+
     private func releaseMovement() {
         releaseWork?.cancel()
         releaseWork = nil
@@ -137,25 +141,31 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if let previous = lastChestGold, gold < previous { rememberedChest = nil }
             lastChestGold = gold
         }
-        if let marker = perception.minimapPlayer,
-           let seen = perception.chests.min(by: { hypot($0.x-marker.x,$0.y-marker.y) < hypot($1.x-marker.x,$1.y-marker.y) }) {
-            rememberedChest = seen
-            chestSeenAt = Date()
-        }
-        let chestTargets = perception.chests.isEmpty && Date().timeIntervalSince(chestSeenAt) < 30
-            ? rememberedChest.map { [$0] } ?? [] : perception.chests
-        if !urgent, money.count >= 2, money[0] >= money[1],
-           let marker = perception.minimapPlayer,
-           let chest = chestTargets.min(by: {
-               hypot($0.x-marker.x,$0.y-marker.y) < hypot($1.x-marker.x,$1.y-marker.y)
-           }) {
-            let dx = chest.x-marker.x, dy = (chest.y-marker.y)*0.67
-            key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
-            movementReason = "小地图宝箱：金币足够，靠近拾取"
+        let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+            .split(separator: ",").compactMap { Double($0) }
+        if world.count == 2 {
+            if Date().timeIntervalSince(chestSeenAt) > 90 { rememberedChest = nil }
+            if rememberedChest == nil, let seen = perception.chests.min(by: {
+                let a = VisualMap.world($0), b = VisualMap.world($1)
+                return hypot(a.x-world[0],a.y-world[1]) < hypot(b.x-world[0],b.y-world[1])
+            }) {
+                rememberedChest = seen
+                chestSeenAt = Date()
+            }
+            if !urgent, money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
+                let target = VisualMap.world(chest)
+                var dx = target.x-world[0], dy = world[1]-target.y
+                if hypot(dx,dy) < 8, let marker = perception.minimapPlayer {
+                    dx = (chest.x-marker.x)*2275.4708
+                    dy = (chest.y-marker.y)*1561.5654
+                }
+                key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                movementReason = "小地图宝箱：持续前往(\(Int(target.x)),\(Int(target.y)))"
+            }
         }
         // Avoid frame-to-frame left/right oscillation while the committed
         // direction still has clearance. Immediate danger can always turn.
-        if !urgent, Date() < directionUntil, let player = perception.player {
+        if !urgent, !movementReason.hasPrefix("小地图宝箱"), Date() < directionUntil, let player = perception.player {
             let dx = lastMovementKey == 2 ? 0.045 : (lastMovementKey == 0 ? -0.045 : 0)
             let dy = lastMovementKey == 1 ? 0.067 : (lastMovementKey == 13 ? -0.067 : 0)
             let safe = !perception.threats.contains {
@@ -254,14 +264,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                               styleMask: [.titled, .closable, .miniaturizable],
                               backing: .buffered, defer: false)
         window.title = "RO Survivors 视觉助手"
-        // Keep rendered frames available while another app is active. This does
-        // not redirect system input or repeatedly steal keyboard focus.
-        window.level = .floating
+        // Normal window by default; the user can opt into pinning.
+        window.level = .normal
         window.center()
         window.minSize = NSSize(width: 920, height: 650)
         window.maxSize = window.minSize
         super.init(window: window)
         window.delegate = self
+        let pinButton = NSButton(checkboxWithTitle: "置顶", target: self, action: #selector(togglePin(_:)))
+        pinButton.frame = NSRect(x: 0, y: 0, width: 70, height: 24)
+        pinButton.state = .off
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.view = pinButton
+        accessory.layoutAttribute = .right
+        window.addTitlebarAccessoryViewController(accessory)
 
 
         webView.navigationDelegate = self

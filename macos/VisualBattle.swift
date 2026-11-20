@@ -25,6 +25,13 @@ struct BattlePerception: Codable {
     var chests: [VisualTarget] = []
     var magnets: [VisualTarget] = []
 }
+enum VisualMap {
+    // Calibrated only from visible HUD coordinates and minimap arrow pixels
+    // in the fixed 920x617 content viewport; retained samples have ~3.3-unit RMS.
+    static func world(_ target: VisualTarget) -> (x: Double, y: Double) {
+        (2275.4708*target.x-1846.4293, -1561.5654*target.y+493.4274)
+    }
+}
 enum VisualBattle {
     static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)

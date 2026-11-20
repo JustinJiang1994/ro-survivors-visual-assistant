@@ -33,6 +33,8 @@ import AppKit
   precondition(night.bossHealthFraction! > 0.3 && night.bossHealthFraction! < 0.5, "Visible boss bar is about forty percent")
   let trapped = VisualBattle.inspect(images[8])
   precondition(trapped.minimapClearance[3] > trapped.minimapClearance[1]+40, "Visible south escape is clearer than the blocked eastern trees")
-  print("20 real-frame sprite/minimap/loot/hazard regression checks passed")
+  let world = VisualMap.world(map.minimapPlayer!)
+  precondition(abs(world.x-223)<6 && abs(world.y-213)<6, "Minimap calibration agrees with visible HUD coordinates")
+  print("21 real-frame sprite/minimap/loot/hazard regression checks passed")
  }
 }

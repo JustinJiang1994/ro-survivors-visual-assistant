@@ -188,7 +188,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if safe { key = lastMovementKey }
         }
         let mapKeys: [CGKeyCode] = [0,2,13,1]
-        if !urgent, perception.minimapClearance.count == 4,
+        if !urgent, perception.groundClearance.isEmpty, perception.minimapClearance.count == 4,
            let planned = mapKeys.firstIndex(of: key), perception.minimapClearance[planned] < 125 {
             let options = mapKeys.indices.filter { index in
                 guard perception.minimapClearance[index] > 145, let player = perception.player else { return false }
@@ -227,10 +227,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if (stationaryFrames >= 6 || lowDisplacement) && Date() > recoveryUntil {
             positionTrail.removeAll()
             recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]
-            if perception.minimapClearance.count == 4 {
+            if perception.groundClearance.count == 8 || perception.minimapClearance.count == 4 {
                 let candidates = mapKeys.indices.filter { mapKeys[$0] != lastMovementKey }
                 func escapeScore(_ index: Int) -> Double {
-                    var score = perception.minimapClearance[index]
+                    var score = perception.groundClearance.count == 8 ? perception.groundClearance[index] : perception.minimapClearance[index]
                     if let player = perception.player {
                         let dx = index == 0 ? -0.045 : (index == 1 ? 0.045 : 0)
                         let dy = index == 2 ? -0.067 : (index == 3 ? 0.067 : 0)
@@ -698,12 +698,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.perception.threats.removeAll { abs($0.x-player.x) < 0.04 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
                         }
                     }
-                    if self.runActive && (Date().timeIntervalSince(self.lastCapture) >= 5 || (scene != .battle && scene != self.lastEvidenceScene)) {
+                    let shouldCapture = self.runActive && (Date().timeIntervalSince(self.lastCapture) >= 5 || (scene != .battle && scene != self.lastEvidenceScene))
+                    self.lastEvidenceScene = scene
+                    self.advanceRun(scene: scene, observations: observations)
+                    // Pair the observed frame with the decision it produced,
+                    // rather than the movement decision from the prior frame.
+                    if shouldCapture {
                         self.lastCapture = Date()
                         self.captureEvidence(cgImage, scene: scene, observations: observations)
                     }
-                    self.lastEvidenceScene = scene
-                    self.advanceRun(scene: scene, observations: observations)
                 }
             }
         }

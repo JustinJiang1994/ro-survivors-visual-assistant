@@ -15,6 +15,7 @@ struct VisualHazard: Codable {
     let height: Double
 }
 struct BattlePerception: Codable {
+    var groundClearance: [Double] = [] // eight local directions, mean luminance
     var hazards: [VisualHazard] = []
     var bossHealthFraction: Double?
     var minimapClearance: [Double] = [] // left, right, up, down; rendered brightness
@@ -98,8 +99,15 @@ enum VisualBattle {
             }
             let n=queue.count
             let target=VisualTarget(x: Double(sx)/Double(n*w), y: Double(sy)/Double(n*h), pixels:n)
-            if kind == 1 && n >= 8 && abs(target.x-0.5) < 0.12 && abs(target.y-0.56) < 0.16 {
-                if result.player == nil || n > result.player!.pixels { result.player=target }
+            let playerBar: Bool = {
+                guard kind == 1, n >= 4, abs(target.x-0.5) < 0.035, abs(target.y-0.56) < 0.025 else { return false }
+                let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
+                let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
+                return height <= 3 && width >= 2 && width >= height*2
+            }()
+            if playerBar {
+                // The green fill shrinks leftward, but the full bar remains centered.
+                if result.player == nil || n > result.player!.pixels { result.player=VisualTarget(x:0.5,y:target.y,pixels:n) }
             } else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 8 && n >= 70 && n < 1500 { result.threats.append(target); result.blueThreats.append(target) }
             else if kind == 7 && n >= 40 && n < 1500 && target.y < 0.80 { result.threats.append(target) }
@@ -155,6 +163,20 @@ enum VisualBattle {
         }
         if let player=result.player {
             result.threats.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
+            // Compare ground immediately ahead. Minimap rays span many world
+            // units and cannot resolve a tree trunk beside the character.
+            for (dx,dy) in [(-1.0,0.0),(1.0,0.0),(0.0,-1.0),(0.0,1.0),(-0.707,-0.707),(0.707,-0.707),(-0.707,0.707),(0.707,0.707)] {
+                let cx = Int((player.x+dx*0.065)*Double(w))
+                let cy = Int((player.y-0.02+dy*0.097)*Double(h))
+                var light = 0.0, count = 0.0
+                for yy in (cy-4)...(cy+4) { for xx in (cx-4)...(cx+4) {
+                    guard xx>=0 && xx<w && yy>=0 && yy<h else { continue }
+                    let i=(yy*w+xx)*4
+                    light += Double(bytes[i])*0.3 + Double(bytes[i+1])*0.59 + Double(bytes[i+2])*0.11
+                    count += 1
+                }}
+                result.groundClearance.append(light/max(1,count))
+            }
         }
         return result
     }
@@ -200,7 +222,10 @@ enum VisualSteering {
                 value -= 0.012/max(0.025,end)
             }
             value += nearest*12
-            if perception.minimapClearance.count == 4 {
+            if perception.groundClearance.count == 8, let index = directions.firstIndex(where: { $0.2 == keys }) {
+                let brightest = perception.groundClearance.max() ?? 0
+                value -= min(2.5,max(0,brightest-perception.groundClearance[index])/60)
+            } else if perception.minimapClearance.count == 4 {
                 let mapKeys: [UInt16] = [0,2,13,1]
                 let clearance = mapKeys.indices.filter { keys.contains(mapKeys[$0]) }
                     .map { perception.minimapClearance[$0] }.min() ?? 180

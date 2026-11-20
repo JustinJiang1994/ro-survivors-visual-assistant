@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 11)
+  precondition(paths.count == 12)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -42,6 +42,9 @@ import AppKit
   precondition(sunset.player != nil && abs(sunset.player!.x-0.5)<0.02, "Critical red health bar still locates the player")
   precondition(!sunset.threats.contains { $0.x > 0.52 && $0.x < 0.72 && $0.y > 0.17 && $0.y < 0.38 }, "Warm empty road is not a dense monster cluster")
   precondition(!sunset.threats.contains { abs($0.x-0.5)<0.035 && $0.y>0.4 && $0.y<0.58 }, "Critical-health player is not an enemy")
+  let aura = VisualBattle.inspect(images[11],bossHUD:true)
+  precondition(aura.player != nil && abs(aura.player!.x-0.5)<0.005 && aura.player!.y>0.55, "Green aura and casting bars must not displace the player anchor")
+  precondition(aura.groundClearance.count == 8 && aura.groundClearance[3]>aura.groundClearance[0], "Ground south of the player is clearer than the western tree canopy")
   var input = MovementKeyState()
   let diagonal = input.update(to: [2,13])
   precondition(diagonal.down == [2,13] && diagonal.up.isEmpty)
@@ -61,6 +64,6 @@ import AppKit
   precondition(center.contains(1), "An empty northern border should turn toward the interior")
   let pursue = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200])
   precondition(pursue == [2,1], "A clear central loot path keeps its diagonal goal")
-  print("26 real-frame checks and 4 local movement-key checks and 3 steering checks passed")
+  print("28 real-frame checks and 4 local movement-key checks and 3 steering checks passed")
  }
 }

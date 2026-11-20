@@ -43,7 +43,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var perception = BattlePerception()
     private var rememberedChest: VisualTarget?
     private var chestSeenAt = Date.distantPast
-    private var lastChestGold: Int?
+    private var lastChestCost: Int?
+    private var candidateChestCost: Int?
+    private var chestCostFrames = 0
     private var lastEvidenceScene: VisualScene?
     private var lastPlayer: VisualTarget?
     private var playerSeenAt = Date.distantPast
@@ -148,9 +150,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             movementReason = "小地图磁铁拾取"
         }
         let money = VisualWallet.read(observations)
-        if let gold = money.first {
-            if let previous = lastChestGold, gold < previous { rememberedChest = nil }
-            lastChestGold = gold
+        if money.count == 2 {
+            let cost = money[1]
+            chestCostFrames = candidateChestCost == cost ? chestCostFrames+1 : 1
+            candidateChestCost = cost
+            if chestCostFrames >= 2 {
+                // A confirmed price increase is evidence of opening a chest.
+                // Noisy wallet OCR alone must not keep replacing its destination.
+                if let previous = lastChestCost, cost > previous { rememberedChest = nil }
+                lastChestCost = cost
+            }
         }
         let world = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
@@ -425,7 +434,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         movementStep = 0
         positionTrail.removeAll()
         rememberedChest = nil
-        lastChestGold = nil
+        lastChestCost = nil
+        candidateChestCost = nil
+        chestCostFrames = 0
         lastPosition = nil
         stationaryFrames = 0
         enteredBattle = false
@@ -489,7 +500,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 resultSaved = false
                 chosenCards = []
                 rememberedChest = nil
-                lastChestGold = nil
+                lastChestCost = nil
+                candidateChestCost = nil
+                chestCostFrames = 0
                 lastPosition = nil
                 positionTrail.removeAll()
                 stationaryFrames = 0

@@ -167,7 +167,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 rememberedChest = seen
                 chestSeenAt = Date()
             }
-            if !urgent, money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
+            // Keep the chest as a destination under pressure; the swept-path planner
+            // rejects unsafe steps instead of forgetting the destination every frame.
+            if money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
                 let target = VisualMap.world(chest)
                 var dx = target.x-world[0], dy = world[1]-target.y
                 if hypot(dx,dy) < 8, let marker = perception.minimapPlayer {

@@ -163,6 +163,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             if safe { key = lastMovementKey }
         }
+        let mapKeys: [CGKeyCode] = [0,2,13,1]
+        if !urgent, perception.minimapClearance.count == 4,
+           let planned = mapKeys.firstIndex(of: key), perception.minimapClearance[planned] < 125 {
+            let options = mapKeys.indices.filter { index in
+                guard perception.minimapClearance[index] > 145, let player = perception.player else { return false }
+                let dx = index == 0 ? -0.045 : (index == 1 ? 0.045 : 0)
+                let dy = index == 2 ? -0.067 : (index == 3 ? 0.067 : 0)
+                return !perception.threats.contains { hypot($0.x-player.x-dx,($0.y+0.02-player.y-dy)*0.67) < 0.075 }
+            }
+            if let open = options.max(by: { perception.minimapClearance[$0] < perception.minimapClearance[$1] }) {
+                key = mapKeys[open]
+                movementReason = "小地图绕开暗色障碍"
+            }
+        }
         let coordinates = position.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
             .split(separator: ",").compactMap { Double($0) }
         var lowDisplacement = false

@@ -25,6 +25,7 @@ import AppKit
   let night = VisualBattle.inspect(images[6])
   precondition(night.hazards.contains { $0.x > 0.62 && $0.y > 0.5 && $0.width > 0.05 }, "Boss charge telegraph must be detected")
   precondition(night.threats.contains { abs($0.x-0.645)<0.03 && abs($0.y-0.513)<0.03 && $0.pixels > 100 }, "Blue night boss is a threat, not loot")
-  print("14 real-frame sprite/minimap/loot/hazard regression checks passed")
+  precondition(elite.minimapClearance.count == 4 && elite.minimapClearance[1] < elite.minimapClearance[2], "Eastern rock edge is darker than the northern path")
+  print("15 real-frame sprite/minimap/loot/hazard regression checks passed")
  }
 }

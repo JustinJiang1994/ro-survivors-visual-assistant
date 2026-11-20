@@ -16,6 +16,7 @@ struct VisualHazard: Codable {
 }
 struct BattlePerception: Codable {
     var hazards: [VisualHazard] = []
+    var minimapClearance: [Double] = [] // left, right, up, down; rendered brightness
     var player: VisualTarget?
     var threats: [VisualTarget] = []
     var drops: [VisualTarget] = []
@@ -95,6 +96,20 @@ enum VisualBattle {
                 if bytes[center] < 170 {
                     result.magnets.append(target)
                 } else if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
+            }
+        }
+        if let marker = result.minimapPlayer {
+            let mx = Int(marker.x*Double(w)), my = Int(marker.y*Double(h))
+            for (dx,dy) in [(-1,0),(1,0),(0,-1),(0,1)] {
+                var samples: [Double] = []
+                for step in 4...8 { for side in -1...1 {
+                    let x = mx+dx*step-dy*side, y = my+dy*step+dx*side
+                    if x >= 0 && x < w && y >= 0 && y < h {
+                        let i=(y*w+x)*4
+                        samples.append((Double(bytes[i])+Double(bytes[i+1]))/2)
+                    }
+                }}
+                result.minimapClearance.append(samples.isEmpty ? 0 : samples.reduce(0,+)/Double(samples.count))
             }
         }
         if let player=result.player {

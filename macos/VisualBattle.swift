@@ -61,7 +61,7 @@ enum VisualBattle {
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
-            else if r > 190 && r > g*15/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
+            else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
             else if r > 145 && r > g*125/100 && b > g*90/100 && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
             else if r > 175 && g > 175 && b > 175 && max(r,max(g,b))-min(r,min(g,b)) < 24 { mask[y*w+x] = 2 }
@@ -133,6 +133,24 @@ enum VisualBattle {
                     }
                 }}
                 result.minimapClearance.append(samples.isEmpty ? 0 : samples.reduce(0,+)/Double(samples.count))
+            }
+        }
+        // Low health changes the center health bar from green to red.
+        // Confirm its adjacent dark horizontal backing, so the player does
+        // not disappear from perception precisely when escape is critical.
+        if result.player == nil {
+            for y in Int(Double(h)*0.54)...Int(Double(h)*0.58) {
+                var red = 0, dark = 0
+                for x in Int(Double(w)*0.476)...Int(Double(w)*0.525) {
+                    let i=(y*w+x)*4
+                    let r=Int(bytes[i]), g=Int(bytes[i+1]), b=Int(bytes[i+2])
+                    if r > 150 && g < 130 && r > g*15/10 && b < 100 { red += 1 }
+                    if max(r,max(g,b)) < 95 { dark += 1 }
+                }
+                if red >= 1 && dark >= 10 {
+                    result.player = VisualTarget(x:0.5,y:Double(y)/Double(h),pixels:red+dark)
+                    break
+                }
             }
         }
         if let player=result.player {

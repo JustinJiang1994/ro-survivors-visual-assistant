@@ -122,6 +122,15 @@ import Foundation
   precondition(!BrowserNavigation.replaceGameWithPopup(URL(string:"about:blank")!))
   precondition(BrowserNavigation.replaceGameWithPopup(URL(string:"https://ro-survivors.com/")!))
   precondition(VisualScene.classify([obs("伺服器已滿"),obs("目前有20,000名玩家，你正在"),obs("排隊：一有空位就會自動進入。")]) == .queue)
-  print("108 visual classification/card/navigation policy checks passed")
+  func damage(_ text: String, _ confidence: Float = 0.3, _ y: Double = 0.55) -> TextObservation {
+   TextObservation(text:text,confidence:confidence,x:0.548,y:y,width:0.0945,height:0.0827)
+  }
+  let damageMask = VisualOcclusion.damageNumberRects([damage("19T")])
+  precondition(damageMask.count == 1 && damageMask[0].contains(CGPoint(x:0.59,y:0.4)))
+  precondition(VisualOcclusion.damageNumberRects([damage("115 21",1)]).count == 1)
+  precondition(VisualOcclusion.damageNumberRects([damage("19T",1)]).isEmpty)
+  precondition(VisualOcclusion.damageNumberRects([damage("Lv19"),damage("冰箭術"),damage("al"),damage("T1")]).isEmpty)
+  precondition(VisualOcclusion.damageNumberRects([damage("123",1,0.91)]).isEmpty)
+  print("113 visual classification/card/navigation policy checks passed")
  }
 }

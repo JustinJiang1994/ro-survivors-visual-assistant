@@ -173,6 +173,19 @@ enum MageCardPolicy {
 }
 
 enum VisualOcclusion {
+    static func damageNumberRects(_ observations: [TextObservation]) -> [CGRect] {
+        observations.filter { item in
+            guard item.y > 0.2 && item.y < 0.82 else { return false }
+            let text = item.text.filter { !$0.isWhitespace }
+            if text.range(of: #"^[0-9]+$"#, options: .regularExpression) != nil { return true }
+            // Overlapping damage digits were read as "19T" in a real frame.
+            // Limit ambiguous glyphs to low-confidence, digit-dominated text.
+            let digits = text.filter { $0.isASCII && $0.isNumber }.count
+            return item.confidence < 0.5 && digits >= 2 && digits * 2 > text.count &&
+                text.range(of: #"^[0-9OIlT]+$"#, options: .regularExpression) != nil
+        }.map { CGRect(x:$0.x-0.008,y:1-$0.y-$0.height-0.008,width:$0.width+0.016,height:$0.height+0.016) }
+    }
+
     static func announcementRects(_ observations: [TextObservation]) -> [CGRect] {
         let lines = observations.filter { item in
             item.y > 0.2 && item.y < 0.8 &&

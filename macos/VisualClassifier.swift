@@ -11,10 +11,11 @@ struct TextObservation: Codable {
 }
 
 enum VisualScene: String, Codable {
-    case title, lobby, battle, picker, result, menu, paused, notice, unknown
+    case title, lobby, battle, picker, result, menu, paused, notice, resume, unknown
 
     static func classify(_ observations: [TextObservation]) -> VisualScene {
         let text = observations.map(\.text).joined(separator: " ").lowercased()
+        if text.contains("未完成的一局") && text.contains("繼續") { return .resume }
         if text.contains("中文頻道") && text.contains("現在不要") { return .notice }
         if text.contains("選擇大廳") && text.contains("單人大廳") { return .lobby }
         if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }

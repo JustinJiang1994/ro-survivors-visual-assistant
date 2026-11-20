@@ -14,7 +14,7 @@ struct BattlePerception: Codable {
     var drops: [VisualTarget] = []
 }
 enum VisualBattle {
-    static func inspect(_ image: CGImage) -> BattlePerception {
+    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = []) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
         var bytes = [UInt8](repeating: 0, count: w*h*4)
         let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -30,6 +30,7 @@ enum VisualBattle {
             let nx = Double(x)/Double(w), ny = Double(y)/Double(h)
             // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
             if ny < 0.17 || ny > 0.77 || (nx > 0.80 && ny < 0.34) { continue }
+            if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
             let i = (y*w+x)*4
             let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
             if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }

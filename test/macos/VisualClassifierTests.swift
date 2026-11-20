@@ -18,6 +18,7 @@ import Foundation
   precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火焰之壁 火箭術")]) == "火箭術")
   precondition(MageCardPolicy.choose([obs("82 / 82"), obs("尋寶 護甲")]) == "護甲")
   precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
-  print("17 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("噴泉廣場 未完成的一局 捨棄 繼續")]) == .resume)
+  print("18 visual classification/card policy checks passed")
  }
 }

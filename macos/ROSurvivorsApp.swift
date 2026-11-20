@@ -21,6 +21,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var completedRuns = 0
     private var chosenCards: [String] = []
+    private var runOrigin = "unknown"
     private var lastAction = ""
     private var actionAttempts = 0
     private var actionAt = Date.distantPast
@@ -61,7 +62,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         guard let position else { releaseMovement(); return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
         lastPosition = position
-        if stationaryFrames >= 15 { stopRun("多次换向后仍未确认移动") ; return }
+        if stationaryFrames >= 40 { stopRun("多次换向后仍未确认移动") ; return }
         guard heldKey == nil else { return }
         // Initial patrol baseline; enemy avoidance requires a separate visual detector.
         let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
@@ -101,7 +102,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 1 : 13 }
             if (y < 80 && key == 13) || (y > 320 && key == 1) { key = x < 200 ? 2 : 0 }
         }
-        if stationaryFrames >= 3 && Date() > recoveryUntil {
+        if stationaryFrames >= 12 && Date() > recoveryUntil {
             recoveryKey = keys[((keys.firstIndex(of: lastMovementKey) ?? 0) + 1) % keys.count]
             recoveryUntil = Date().addingTimeInterval(2)
         }
@@ -222,6 +223,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
         completedRuns = 0
+        runOrigin = "unknown"
         chosenCards = []
         movementStep = 0
         lastPosition = nil
@@ -273,11 +275,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let all = observations.map(\.text).joined(separator: " ")
         if scene != .battle { releaseMovement() }
         switch scene {
+        case .resume:
+            runOrigin = "resumed"
+            act("继续未完成的一局", observations: observations) { $0 == "繼續" }
         case .notice:
             act("現在不要", observations: observations) { $0.contains("現在不要") }
         case .lobby:
             if enteredBattle {
-                completedRuns += 1
+                if resultSaved && runOrigin == "fresh" { completedRuns += 1 }
+                runOrigin = "unknown"
                 enteredBattle = false
                 resultSaved = false
                 chosenCards = []
@@ -291,6 +297,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             } else { act("與隊長交談", observations: observations) { $0.contains("與隊長交談") } }
         case .menu:
             if all.contains("前往野外") {
+                runOrigin = "fresh"
                 act("前往野外", observations: observations) { $0.contains("前往野外") }
             } else if all.contains("普隆德拉原野") && all.contains("可挑戰") && all.contains("出發") {
                 act("出發", observations: observations) { $0 == "出發" }
@@ -353,7 +360,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
         let record = RunRecord(stage: "普隆德拉原野", date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
-                               codeVersion: buildVersion)
+                               codeVersion: buildVersion, origin: runOrigin)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try JSONEncoder().encode(record).write(to: directory.appendingPathComponent(name), options: .atomic)
@@ -462,7 +469,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
                 let scene = VisualScene.classify(observations)
-                let perception = scene == .battle ? VisualBattle.inspect(cgImage) : BattlePerception()
+                let textRects = observations.filter {
+                    $0.text.range(of: #"^[0-9]+$"#, options: .regularExpression) != nil && $0.y < 0.82 && $0.y > 0.2
+                }.map { CGRect(x: $0.x-0.008, y: 1-$0.y-$0.height-0.008, width: $0.width+0.016, height: $0.height+0.016) }
+                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing else { return }
@@ -529,6 +539,7 @@ private struct RunRecord: Encodable {
     let resultText: [String]
     let chosenCards: [String]
     let codeVersion: String
+    let origin: String
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

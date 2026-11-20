@@ -532,6 +532,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     @objc private func toggleRun() {
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
+        if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .none }
         flowEvents = []
         flowLogURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples/flow-\(Int(Date().timeIntervalSince1970*1000)).json")
         traceFlow("\(ISO8601DateFormatter().string(from: Date())) start automatic flow; version \(buildVersion.components(separatedBy: "\n").first ?? "unknown")")
@@ -573,6 +574,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private func stopRun(_ reason: String) {
         traceFlow("\(ISO8601DateFormatter().string(from: Date())) stopped: \(reason)")
         runActive = false
+        if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .suspend }
         if let activity = runActivity { ProcessInfo.processInfo.endActivity(activity); runActivity = nil }
         releaseMovement()
         runButton.title = "刷原野 2 局"

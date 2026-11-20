@@ -105,3 +105,11 @@ enum VisualWallet {
         return amounts.count == 2 ? amounts : []
     }
 }
+
+// A stage name in the left list does not prove it is the active detail panel.
+enum VisualStage {
+    static func pronteraSelected(_ observations: [TextObservation]) -> Bool {
+        let text = observations.map(\.text).joined(separator: " ")
+        return text.contains("普隆德拉南方") || (text.contains("Eclipse") && text.contains("Toad") && text.contains("Mastering"))
+    }
+}

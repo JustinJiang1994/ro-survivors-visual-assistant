@@ -44,6 +44,9 @@ import Foundation
   precondition(MageCardPolicy.choose([card("技能 1/4",0.4),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "傷害", "Skill-slot fraction must not masquerade as low HP")
   precondition(VisualScene.classify([obs("EXP 寶箱 勝利！你有15秒拾取戰利品")]) == .battle)
   precondition(VisualScene.classify([obs("你存活下來了！本局傷害 返回角色")]) == .result)
-  print("34 visual classification/card policy checks passed")
+  precondition(!VisualStage.pronteraSelected([obs("普隆德拉原野 已通關 普隆德拉地下水道 可挑戰 Golden Thief Bug 出發")]), "A cleared stage in the list is not the active stage")
+  precondition(VisualStage.pronteraSelected([obs("普隆德拉原野 已通關 普隆德拉南方 MVP Mastering 出發")]))
+  precondition(VisualStage.pronteraSelected([obs("Eclipse Toad Mastering 出發")]))
+  print("37 visual classification/card policy checks passed")
  }
 }

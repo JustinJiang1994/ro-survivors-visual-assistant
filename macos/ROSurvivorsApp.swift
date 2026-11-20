@@ -555,8 +555,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if all.contains("前往野外") {
                 runOrigin = "fresh"
                 act("前往野外", observations: observations) { $0.contains("前往野外") }
-            } else if all.contains("普隆德拉原野") && all.contains("可挑戰") && all.contains("出發") {
-                act("出發", observations: observations) { $0 == "出發" }
+            } else if all.contains("普隆德拉原野") && all.contains("出發") {
+                if VisualStage.pronteraSelected(observations) {
+                    act("出發", observations: observations) { $0 == "出發" }
+                } else {
+                    act("选择普隆德拉原野", observations: observations) { $0.contains("普隆德拉原野") }
+                }
             } else { stopRun("副本未确认可挑战或画面不明确") }
         case .battle:
             actionAt = Date()

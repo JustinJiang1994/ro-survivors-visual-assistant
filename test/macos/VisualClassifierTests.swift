@@ -11,6 +11,10 @@ import Foundation
   precondition(VisualPosition.read([obs("(212,200)")]) == nil)
   let missingBracket = TextObservation(text: "227,200）", confidence: 0.5, x: 0.9, y: 0.94, width: 0.06, height: 0.02)
   precondition(VisualPosition.read([missingBracket]) == "(227,200)")
-  print("10 visual classification/card policy checks passed")
+  precondition(VisualScene.classify([obs("遠征 出發 中文頻道 現在不要")]) == .notice)
+  precondition(VisualScene.classify([obs("遠征 出發 選擇大廳 單人大廳")]) == .lobby)
+  precondition(VisualScene.classify([obs("寶箱 選擇一件裝備")]) == .picker)
+  precondition(VisualScene.classify([obs("通關成功 返回角色")]) == .result)
+  print("14 visual classification/card policy checks passed")
  }
 }

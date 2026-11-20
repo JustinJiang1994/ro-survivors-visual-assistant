@@ -11,13 +11,15 @@ struct TextObservation: Codable {
 }
 
 enum VisualScene: String, Codable {
-    case title, lobby, battle, picker, result, menu, paused, unknown
+    case title, lobby, battle, picker, result, menu, paused, notice, unknown
 
     static func classify(_ observations: [TextObservation]) -> VisualScene {
         let text = observations.map(\.text).joined(separator: " ").lowercased()
+        if text.contains("中文頻道") && text.contains("現在不要") { return .notice }
+        if text.contains("選擇大廳") && text.contains("單人大廳") { return .lobby }
         if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }
-        if text.contains("你死了") || text.contains("返回角色") { return .result }
-        if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("升級！") { return .picker }
+        if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("勝利！") { return .result }
+        if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }
         if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") { return .menu }
         if text.contains("噴泉廣場") || text.contains("與隊長交談") || text.contains("選擇大廳") { return .lobby }
         if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }

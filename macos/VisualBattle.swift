@@ -1,0 +1,68 @@
+import Foundation
+import CoreGraphics
+
+// Screen-space candidates, never game entities. Colors are calibrated against
+// captured Prontera frames; unknown sprites remain a documented limitation.
+struct VisualTarget: Codable {
+    let x: Double
+    let y: Double
+    let pixels: Int
+}
+struct BattlePerception: Codable {
+    var player: VisualTarget?
+    var threats: [VisualTarget] = []
+    var drops: [VisualTarget] = []
+}
+enum VisualBattle {
+    static func inspect(_ image: CGImage) -> BattlePerception {
+        let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
+        var bytes = [UInt8](repeating: 0, count: w*h*4)
+        let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h,
+                bitsPerComponent: 8, bytesPerRow: w*4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard rendered else { return BattlePerception() }
+        var mask = [UInt8](repeating: 0, count: w*h)
+        for y in 0..<h { for x in 0..<w {
+            let nx = Double(x)/Double(w), ny = Double(y)/Double(h)
+            // Bitmap rows are top-down; exclude HUD, minimap and skill tray.
+            if ny < 0.17 || ny > 0.82 || (nx > 0.80 && ny < 0.34) { continue }
+            let i = (y*w+x)*4
+            let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
+            if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
+            else if r > 150 && r > g*12/10 && b > g*105/100 && b < r { mask[y*w+x] = 2 }
+            else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
+            else if b > 110 && b > r*12/10 && b > g*115/100 { mask[y*w+x] = 3 }
+        }}
+        var result = BattlePerception()
+        for start in mask.indices where mask[start] != 0 {
+            let kind = mask[start]
+            var queue = [start], next = 0, sx = 0, sy = 0
+            mask[start] = 0
+            while next < queue.count {
+                let i = queue[next]; next += 1
+                let x = i%w, y = i/w; sx += x; sy += y
+                for (dx,dy) in [(-1,0),(1,0),(0,-1),(0,1)] {
+                    let xx=x+dx, yy=y+dy
+                    if xx >= 0 && xx < w && yy >= 0 && yy < h {
+                        let j=yy*w+xx
+                        if mask[j] == kind { mask[j]=0; queue.append(j) }
+                    }
+                }
+            }
+            let n=queue.count
+            let target=VisualTarget(x: Double(sx)/Double(n*w), y: Double(sy)/Double(n*h), pixels:n)
+            if kind == 1 && n >= 8 && abs(target.x-0.5) < 0.12 && abs(target.y-0.56) < 0.16 {
+                if result.player == nil || n > result.player!.pixels { result.player=target }
+            } else if kind == 2 && n >= 10 && n < 1300 { result.threats.append(target) }
+            else if kind == 3 && n >= 2 && n < 70 { result.drops.append(target) }
+        }
+        if let player=result.player {
+            result.threats.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
+        }
+        return result
+    }
+}

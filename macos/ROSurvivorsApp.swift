@@ -5,19 +5,21 @@ import WebKit
 
 private let gameURL = URL(string: "https://ro-survivors.com/")!
 
-final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
+final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     private let webView: WKWebView
     private let status = NSTextField(labelWithString: "正在载入游戏…")
     private let visionButton = NSButton(title: "视觉观察：关", target: nil, action: nil)
     private let sampleLabel = NSPopUpButton(frame: .zero, pullsDown: false)
     private let saveButton = NSButton(title: "存样本", target: nil, action: nil)
     private let stepButton = NSButton(title: "测试取消", target: nil, action: nil)
-    private let runButton = NSButton(title: "刷原野 1 局", target: nil, action: nil)
+    private let runButton = NSButton(title: "刷原野 2 局", target: nil, action: nil)
     private let accessButton = NSButton(title: "权限", target: nil, action: nil)
     private var timer: Timer?
     private var observing = false
     private var pending = false
     private var runActive = false
+    private var completedRuns = 0
+    private var chosenCards: [String] = []
     private var lastAction = ""
     private var actionAt = Date.distantPast
     private var enteredBattle = false
@@ -28,6 +30,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
     private var movementStep = 0
     private var lastPosition: String?
     private var stationaryFrames = 0
+    private var lastCapture = Date.distantPast
+    private var latestFrame: CGImage?
+    private var perception = BattlePerception()
+    private var movementReason = "baseline"
 
     private func releaseMovement() {
         releaseWork?.cancel()
@@ -48,11 +54,35 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
         guard let position else { releaseMovement(); return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
         lastPosition = position
-        if stationaryFrames >= 6 { stopRun("连续画面未确认移动，请检查输入") ; return }
+        if stationaryFrames >= 15 { stopRun("多次换向后仍未确认移动") ; return }
         guard heldKey == nil else { return }
         // Initial patrol baseline; enemy avoidance requires a separate visual detector.
         let keys: [CGKeyCode] = [2, 1, 0, 13] // D S A W
-        let key = keys[(movementStep / 8) % keys.count]
+        var key = keys[(movementStep / 8) % keys.count]
+        movementReason = "巡航"
+        if let player = perception.player {
+            let nearby = perception.threats.filter { hypot($0.x-player.x, ($0.y-player.y)*0.67) < 0.23 }
+            var vx = 0.0, vy = 0.0
+            for threat in nearby {
+                let dx = player.x-threat.x, dy = (player.y-0.04-threat.y)*0.67
+                let distance = max(0.025, hypot(dx,dy))
+                vx += dx / pow(distance,3); vy += dy / pow(distance,3)
+            }
+            if !nearby.isEmpty {
+                key = abs(vx) > abs(vy) ? (vx > 0 ? 2 : 0) : (vy > 0 ? 1 : 13)
+                movementReason = "避险 \(nearby.count) 候选"
+            } else if let drop = perception.drops.min(by: {
+                hypot($0.x-player.x,$0.y-player.y) < hypot($1.x-player.x,$1.y-player.y)
+            }) {
+                let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
+                key = abs(dx) > abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 1 : 13)
+                movementReason = "拾取候选"
+            }
+        }
+        if stationaryFrames >= 3 {
+            key = keys[(stationaryFrames + movementStep) % keys.count]
+            movementReason = "卡住换向"
+        }
         movementStep += 1
         window.makeFirstResponder(webView)
         heldKey = key
@@ -76,6 +106,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
         window.minSize = NSSize(width: 920, height: 650)
         window.maxSize = window.minSize
         super.init(window: window)
+        window.delegate = self
 
 
         webView.navigationDelegate = self
@@ -141,6 +172,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
         webView.load(URLRequest(url: gameURL))
     }
 
+    func windowWillMiniaturize(_ notification: Notification) { stopRun("窗口已最小化") }
+    func windowWillClose(_ notification: Notification) { stopRun("窗口已关闭") }
+
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
     @objc private func reloadPage() { webView.reload() }
@@ -157,6 +191,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
     @objc private func toggleRun() {
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
+        completedRuns = 0
+        chosenCards = []
         movementStep = 0
         lastPosition = nil
         stationaryFrames = 0
@@ -167,13 +203,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
         pickerSince = nil
         runButton.title = "停止刷关"
         if !observing { toggleObservation() }
-        status.stringValue = "准备刷普隆德拉原野 · 最多 1 局"
+        status.stringValue = "准备刷普隆德拉原野 · 最多 2 局"
     }
 
     private func stopRun(_ reason: String) {
         runActive = false
         releaseMovement()
-        runButton.title = "刷原野 1 局"
+        runButton.title = "刷原野 2 局"
         status.stringValue = "已停止：\(reason)"
     }
 
@@ -196,8 +232,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
         let all = observations.map(\.text).joined(separator: " ")
         if scene != .battle { releaseMovement() }
         switch scene {
+        case .notice:
+            act("現在不要", observations: observations) { $0.contains("現在不要") }
         case .lobby:
-            if enteredBattle { stopRun("本局已返回大厅") ; return }
+            if enteredBattle {
+                completedRuns += 1
+                enteredBattle = false
+                resultSaved = false
+                chosenCards = []
+                lastPosition = nil
+                stationaryFrames = 0
+                lastAction = ""
+                if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }
+            }
             if all.contains("選擇大廳") && all.contains("單人大廳") {
                 act("單人大廳", observations: observations) { $0.contains("單人大廳") }
             } else { act("與隊長交談", observations: observations) { $0.contains("與隊長交談") } }
@@ -208,6 +255,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
                 act("出發", observations: observations) { $0 == "出發" }
             } else { stopRun("副本未确认可挑战或画面不明确") }
         case .battle:
+            actionAt = Date()
             moveFromFrame(observations)
             enteredBattle = true
             lastAction = ""
@@ -216,7 +264,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
             if let choice = MageCardPolicy.choose(observations) {
+                let previous = lastAction
                 act("选卡 \(choice)", observations: observations) { $0.contains(choice) }
+                if previous != lastAction { chosenCards.append(choice) }
             } else if let pickerSince, Date().timeIntervalSince(pickerSince) > 8 {
                 stopRun("选卡不在已验证名单内")
             }
@@ -227,19 +277,40 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
                 guard saveResult(observations) else { return }
                 resultSaved = true
             }
-            if runActive { stopRun("单局结算已保存") }
+            act("返回角色", observations: observations) { $0.contains("返回角色") }
         case .paused:
             stopRun("游戏已暂停")
-        case .title, .unknown:
+        case .title:
+            if all.contains("開始遊戲") {
+                act("開始遊戲", observations: observations) { $0.contains("開始遊戲") }
+            } else if Date().timeIntervalSince(actionAt) > 20 { stopRun("需要登录或选择角色") }
+        case .unknown:
             if Date().timeIntervalSince(actionAt) > 12 { stopRun("请手动进入角色大厅") }
         }
+    }
+
+    private func captureEvidence(_ image: CGImage, scene: VisualScene, observations: [TextObservation]) {
+        let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
+        let name = "frame-\(Int(Date().timeIntervalSince1970 * 1000))-\(scene.rawValue)"
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let metadata = SampleRecord(label: "unreviewed", predicted: scene.rawValue,
+                timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
+            try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
+            try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
+            if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+                try png.write(to: directory.appendingPathComponent(name + ".png"), options: .atomic)
+            }
+        } catch { status.stringValue = "证据保存失败：\(error.localizedDescription)" }
     }
 
     private func saveResult(_ observations: [TextObservation]) -> Bool {
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "run-\(Int(Date().timeIntervalSince1970 * 1000)).json"
+        if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
         let record = RunRecord(stage: "普隆德拉原野", date: ISO8601DateFormatter().string(from: Date()),
-                               resultText: observations.map(\.text))
+                               resultText: observations.map(\.text), chosenCards: chosenCards,
+                               codeVersion: (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown")
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try JSONEncoder().encode(record).write(to: directory.appendingPathComponent(name), options: .atomic)
@@ -341,17 +412,25 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate {
             guard self.observing, let image,
                   let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                 self.pending = false
+                self.releaseMovement()
                 self.status.stringValue = "截图失败：\(error?.localizedDescription ?? "无画面")"
                 return
             }
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
                 let scene = VisualScene.classify(observations)
+                let perception = scene == .battle ? VisualBattle.inspect(cgImage) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing else { return }
                     if self.runActive || !self.status.stringValue.hasPrefix("已停止") {
                         self.status.stringValue = "视觉：\(scene.rawValue) · 文字 \(observations.count) 处 · 自动操作\(self.runActive ? "中" : "关闭")"
+                    }
+                    self.latestFrame = cgImage
+                    self.perception = perception
+                    if self.runActive && Date().timeIntervalSince(self.lastCapture) >= 5 {
+                        self.lastCapture = Date()
+                        self.captureEvidence(cgImage, scene: scene, observations: observations)
                     }
                     self.advanceRun(scene: scene, observations: observations)
                 }
@@ -398,6 +477,8 @@ private struct RunRecord: Encodable {
     let stage: String
     let date: String
     let resultText: [String]
+    let chosenCards: [String]
+    let codeVersion: String
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

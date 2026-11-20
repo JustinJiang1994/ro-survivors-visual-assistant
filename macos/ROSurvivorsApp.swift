@@ -22,6 +22,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var runActive = false
     private var runActivity: NSObjectProtocol?
     private var flowEvents: [String] = []
+    private var flowLogURL: URL?
     private var lastSurfaceRecovery = Date.distantPast
     private var lastBattlePixels: Data?
     private var battlePixelsChangedAt = Date()
@@ -530,7 +531,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     @objc private func toggleRun() {
         if runActive { stopRun("用户暂停") ; return }
         runActive = true
-        flowEvents = ["\(ISO8601DateFormatter().string(from: Date())) start automatic flow"]
+        flowEvents = []
+        flowLogURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples/flow-\(Int(Date().timeIntervalSince1970*1000)).json")
+        traceFlow("\(ISO8601DateFormatter().string(from: Date())) start automatic flow; version \(buildVersion.components(separatedBy: "\n").first ?? "unknown")")
         lastSurfaceRecovery = .distantPast
         victoryLoot = false
         chestsBeforeMVP = nil
@@ -566,11 +569,21 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     private func stopRun(_ reason: String) {
+        traceFlow("\(ISO8601DateFormatter().string(from: Date())) stopped: \(reason)")
         runActive = false
         if let activity = runActivity { ProcessInfo.processInfo.endActivity(activity); runActivity = nil }
         releaseMovement()
         runButton.title = "刷原野 2 局"
         status.stringValue = "已停止：\(reason)"
+    }
+
+    private func traceFlow(_ event: String) {
+        flowEvents.append(event)
+        guard let flowLogURL else { return }
+        do {
+            try FileManager.default.createDirectory(at: flowLogURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(flowEvents).write(to: flowLogURL, options: .atomic)
+        } catch { status.stringValue = "流程日志保存失败：\(error.localizedDescription)" }
     }
 
     private func act(_ name: String, observations: [TextObservation], match: (String) -> Bool) {
@@ -580,12 +593,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if actionAttempts >= 3 {
                 if !actionRecoveryUsed {
                     releaseMovement()
-                    window?.orderFront(nil)
+                    window?.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: true)
                     webView.needsDisplay = true
                     actionRecoveryUsed = true
                     actionAttempts = 0
                     actionAt = Date()
-                    flowEvents.append("\(ISO8601DateFormatter().string(from: Date())) automatic action recovery: \(name)")
+                    traceFlow("\(ISO8601DateFormatter().string(from: Date())) automatic action recovery: \(name)")
                     status.stringValue = "自动恢复窗口后重新识别 \(name)"
                 } else { stopRun("\(name) 恢复窗口并重试后画面未变化") }
                 return
@@ -607,7 +621,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             sendKey(key, down: false)
             sent = true
         } else { sent = clickVisual(target) }
-        if sent { flowEvents.append("\(ISO8601DateFormatter().string(from: Date())) action: \(name)"); actionAttempts += 1; lastAction = name; actionAt = Date(); status.stringValue = "已发送 \(name)，等待画面确认" }
+        if sent { traceFlow("\(ISO8601DateFormatter().string(from: Date())) action: \(name)"); actionAttempts += 1; lastAction = name; actionAt = Date(); status.stringValue = "已发送 \(name)，等待画面确认" }
         else { stopRun("无法发送 \(name)") }
     }
 
@@ -615,13 +629,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let now = Date()
         if lobbyRecoverySince == nil {
             lobbyRecoverySince = now
-            flowEvents.append("\(ISO8601DateFormatter().string(from: now)) automatic captain homing")
+            traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic captain homing")
         }
         let elapsed = now.timeIntervalSince(lobbyRecoverySince!)
         if elapsed > 12 {
             guard lobbyReentries < 1 else { stopRun("大厅归位及重新进入后仍未找到队长"); return }
             lobbyReentries += 1
-            flowEvents.append("\(ISO8601DateFormatter().string(from: now)) automatic lobby reentry")
+            traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic lobby reentry")
             lobbyRecoverySince = nil
             window?.makeFirstResponder(webView)
             sendKey(7, down: true) // Visible plaza shortcut X: character selection, not logout.
@@ -932,12 +946,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.stationaryFrames = 0
                             self.positionTrail.removeAll()
                             if now.timeIntervalSince(self.lastSurfaceRecovery) > 10 {
-                                // Normal stacking only: no pinning and no activation
-                                // or global input. Refresh our own obscured WebKit view.
-                                self.window?.orderFront(nil)
+                                // Restore our own view once; never raise its window level
+                                // or send global input. Activation is required by WebKit
+                                // on this host to resume rendering an obscured surface.
+                                self.window?.makeKeyAndOrderFront(nil)
+                                NSApp.activate(ignoringOtherApps: true)
                                 self.webView.needsDisplay = true
                                 self.lastSurfaceRecovery = now
-                                self.flowEvents.append("\(ISO8601DateFormatter().string(from: now)) automatic stale-frame window recovery: \(scene.rawValue)")
+                                self.traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic stale-frame window recovery: \(scene.rawValue)")
                             }
                             self.status.stringValue = "画面停更 · 自动恢复普通窗口显示，等待新帧"
                             if now.timeIntervalSince(self.battlePixelsChangedAt) > 25 {

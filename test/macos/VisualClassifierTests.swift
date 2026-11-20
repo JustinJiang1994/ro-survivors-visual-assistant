@@ -2,10 +2,11 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }
-  precondition(MageCardPolicy.choose([obs("10 / 100"), obs("火箭術 護甲")]) == "護甲")
-  precondition(MageCardPolicy.choose([obs("80 / 100"), obs("火箭術 護甲")]) == "火箭術")
+  precondition(MageCardPolicy.choose([hp("10 / 100"), obs("火箭術 護甲")]) == "護甲")
+  precondition(MageCardPolicy.choose([hp("80 / 100"), obs("火箭術 護甲")]) == "火箭術")
   let split = TextObservation(text: "（212,200）", confidence: 0.5, x: 0.9, y: 0.94, width: 0.06, height: 0.02)
   precondition(VisualPosition.read([obs("普隆德拉原野"), split]) == "(212,200)")
   precondition(VisualPosition.read([obs("(212,200)")]) == nil)
@@ -15,14 +16,14 @@ import Foundation
   precondition(VisualScene.classify([obs("遠征 出發 選擇大廳 單人大廳")]) == .lobby)
   precondition(VisualScene.classify([obs("寶箱 選擇一件裝備")]) == .picker)
   precondition(VisualScene.classify([obs("通關成功 返回角色")]) == .result)
-  precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火焰之壁 火箭術")]) == "火箭術")
-  precondition(MageCardPolicy.choose([obs("82 / 82"), obs("尋寶 護甲")]) == "護甲")
-  precondition(MageCardPolicy.choose([obs("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
+  precondition(MageCardPolicy.choose([hp("82 / 82"), obs("火焰之壁 火箭術")]) == "火箭術")
+  precondition(MageCardPolicy.choose([hp("82 / 82"), obs("尋寶 護甲")]) == "護甲")
+  precondition(MageCardPolicy.choose([hp("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
   precondition(VisualScene.classify([obs("噴泉廣場 未完成的一局 捨棄 繼續")]) == .resume)
   let header = TextObservation(text: "Lv 3 +3% 傷害 詠唱", confidence:1, x:0.4, y:0.86, width:0.2, height:0.02)
   precondition(MageCardPolicy.choose([header, obs("火焰之壁")]) == "火焰之壁")
   precondition(MageCardPolicy.choose([header]) == nil)
-  precondition(MageCardPolicy.choose([obs("27/83"),obs("貪婪藥水 +10% 金幣"),obs("爆擊秘藥 +1% 爆擊"),obs("VIT 料理 +3 VIT")]) == "VIT")
+  precondition(MageCardPolicy.choose([hp("27/83"),obs("貪婪藥水 +10% 金幣"),obs("爆擊秘藥 +1% 爆擊"),obs("VIT 料理 +3 VIT")]) == "VIT")
   let unknown = TextObservation(text:"稀有 新裝備",confidence:1,x:0.7,y:0.6,width:0.1,height:0.02)
   precondition(MageCardPolicy.choose([header,unknown]) == "稀有 新裝備")
   func money(_ text: String, _ x: Double) -> TextObservation {
@@ -37,6 +38,10 @@ import Foundation
   precondition(MageCardPolicy.choose([card("雷擊術",0.2),card("冰箭術 Lv 2 冰凍機率8%",0.7)]) == "雷擊術")
   precondition(MageCardPolicy.choose([card("雷擊術 Lv 2",0.2),card("冰箭術 Lv 2",0.7)]) == "冰箭術")
   precondition(MageCardPolicy.choose([card("傷害祝福 +18% 傷害",0.2),card("冷卻藥水 +10.5 冷卻縮減",0.7)]) == "冷卻")
-  print("28 visual classification/card policy checks passed")
+  precondition(MageCardPolicy.choose([hp("93/101"),card("VIT 料理 +7 VIT",0.2),card("冷卻藥水 +12 冷卻縮減",0.45),card("記憶之神 +5 DEX +5 詠唱速度",0.7)]) == "詠唱")
+  precondition(MageCardPolicy.choose([hp("90/100"),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "傷害")
+  precondition(MageCardPolicy.choose([hp("20/100"),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "護甲")
+  precondition(MageCardPolicy.choose([card("技能 1/4",0.4),card("護甲 +2",0.2),card("傷害 +18%",0.7)]) == "傷害", "Skill-slot fraction must not masquerade as low HP")
+  print("32 visual classification/card policy checks passed")
  }
 }

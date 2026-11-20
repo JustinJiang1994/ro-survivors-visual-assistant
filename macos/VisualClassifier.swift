@@ -32,7 +32,7 @@ enum VisualScene: String, Codable {
 enum MageCardPolicy {
     static func choose(_ observations: [TextObservation]) -> String? {
         let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")
-        let health = observations.compactMap { item -> Double? in
+        let health = observations.filter { $0.x < 0.4 && $0.y > 0.85 }.compactMap { item -> Double? in
             let pattern = #"(\d+)\s*/\s*(\d+)"#
             guard let range = item.text.range(of: pattern, options: .regularExpression) else { return nil }
             let numbers = item.text[range].split(separator: "/").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
@@ -52,7 +52,7 @@ enum MageCardPolicy {
             let body = observations.filter { $0.y < 0.74 && column($0) == column(title) }.map(\.text).joined(separator:" ")
             if body.range(of:#"Lv\s*\d"#,options:[.regularExpression,.caseInsensitive]) == nil { return arrow }
         }
-        for item in ["冰箭術", "火箭術", "雷擊術", "護甲", "生命", "VIT", "回復", "INT", "DEX", "火焰之壁", "雷爆術", "冰凍術", "心靈爆破", "火狩", "詠唱", "冷卻", "傷害", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
+        for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where text.contains(item) { return item }
         // Unknown equipment still has three visible card columns. Prefer a
         // rarity label, then a concrete card text inside the picker body.
         let candidates = observations.filter { $0.y > 0.18 && $0.y < 0.70 && $0.x > 0.10 && $0.x < 0.90 && $0.text.count > 2 && !$0.text.contains("選擇") && !$0.text.contains("選一張") }

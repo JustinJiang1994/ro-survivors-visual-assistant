@@ -2,7 +2,7 @@ import AppKit
 @main struct Regression {
  static func main() {
   let paths=CommandLine.arguments.dropFirst()
-  precondition(paths.count == 20)
+  precondition(paths.count == 21)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }
   let full=VisualBattle.inspect(images[0])
   precondition(full.player != nil && abs(full.player!.x-0.5)<0.02)
@@ -72,6 +72,11 @@ import AppKit
   precondition(obscured.threats.contains { $0.x > 0.37 && $0.x < 0.43 && $0.y < 0.3 }, "Actual Poring above toast remains visible")
   precondition(gold.drops.contains { $0.x > 0.69 && $0.x < 0.74 && $0.y > 0.54 && $0.y < 0.60 }, "Visible nearby gold coin must be collectible after victory")
   precondition(!gold.drops.contains { $0.x>0.34 && $0.x<0.66 && $0.y>0.78 }, "Gold loot mode still excludes equipment HUD")
+  let merged = VisualBattle.inspect(images[20])
+  precondition(merged.threats.contains { $0.x > 0.535 && $0.x < 0.59 && $0.y > 0.50 && $0.y < 0.60 }, "Merged contact swarm must retain its eastern occupied edge")
+  precondition(merged.threats.contains { $0.x > 0.45 && $0.x < 0.55 && $0.y > 0.585 && $0.y < 0.64 }, "Merged swarm below player must not disappear at component size limit")
+  let swarmEscape = VisualSteering.choose(merged,preferred:[2,1],world:[155,202])
+  precondition(!swarmEscape.contains(1) && !swarmEscape.contains(2), "Escape must not enter the visible southeastern contact swarm")
   let offsets = VisualMap.chestSearchOffsets
   for x in -6...6 { for y in -6...6 {
     var distance = Double.infinity
@@ -110,6 +115,6 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
-  print("45 real-frame checks and 4 local movement-key checks and 5 steering checks plus chest-search coverage and 3 stall checks passed")
+  print("48 real-frame checks and 4 local movement-key checks and 5 steering checks plus chest-search coverage and 3 stall checks passed")
  }
 }

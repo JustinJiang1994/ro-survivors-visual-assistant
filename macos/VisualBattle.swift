@@ -124,6 +124,25 @@ enum VisualBattle {
                     result.threats.append(VisualTarget(x:target.x,y:target.y-0.04,pixels:n))
                 }
             } else if kind == 2 && n >= 10 && n < 1300 && target.y < 0.80 { result.threats.append(target) }
+            else if kind == 2 && n >= 1300 && n < 12000 {
+                // Overlapping Poring sprites merge into one component. Its
+                // centroid can sit inside the player's exclusion footprint;
+                // retain occupied patches around the swarm instead of dropping it.
+                var patches: [Int: (x: Int, y: Int, count: Int)] = [:]
+                for pixel in queue {
+                    let x = pixel % w, y = pixel / w
+                    let cell = (y / 12) * ((w + 11) / 12) + x / 12
+                    let prior = patches[cell] ?? (0, 0, 0)
+                    patches[cell] = (prior.x + x, prior.y + y, prior.count + 1)
+                }
+                for cell in patches.keys.sorted() {
+                    let patch = patches[cell]!
+                    guard patch.count >= 10 else { continue }
+                    let target = VisualTarget(x: Double(patch.x)/Double(patch.count*w),
+                        y: Double(patch.y)/Double(patch.count*h), pixels: patch.count)
+                    if target.y < 0.80 { result.threats.append(target) }
+                }
+            }
             else if kind == 8 && n >= 70 && n < 1500 { result.threats.append(target); result.blueThreats.append(target) }
             else if kind == 7 && n >= 40 && n < 1500 && target.y < 0.80 { result.threats.append(target) }
             else if kind == 3 && n >= 6 && n < 70 { result.drops.append(target) }

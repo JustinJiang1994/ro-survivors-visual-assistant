@@ -126,6 +126,10 @@ import AppKit
   let freshRecovery = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200],excludingDirection:[0])
   precondition(!freshRecovery.contains(2), "Recovery must abandon its old heading when a new contact arrives")
   let start = Date(timeIntervalSince1970:0)
+  corridor.threats = []
+  let previousFailures: [Set<UInt16>] = [[2],[2,1],[2,13]]
+  let alternate = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200],excludingDirection:[2],failedDirections:previousFailures)
+  precondition(!previousFailures.contains(alternate), "Recovery must try a new clear heading instead of alternating previous failures")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")

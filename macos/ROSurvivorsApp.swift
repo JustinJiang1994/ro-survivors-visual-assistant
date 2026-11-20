@@ -76,6 +76,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var recoveryUntil = Date.distantPast
     private var recoveryDirection = Set<UInt16>()
     private var stalledDirection = Set<UInt16>()
+    private var failedHeadings: [(Date, Set<UInt16>)] = []
     private var bossDodgeUntil = Date.distantPast
     private var bossDodgeKey: CGKeyCode = 13
     private var directionUntil = Date.distantPast
@@ -366,15 +367,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if (stationaryFrames >= 6 || lowDisplacement) && Date() > recoveryUntil {
             positionTrail.removeAll()
             stalledDirection = movementKeys.pressed
+            failedHeadings.removeAll { Date().timeIntervalSince($0.0) > 12 }
+            if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: preferred, world: world, excludingDirection: stalledDirection)
+                preferred: preferred, world: world, excludingDirection: stalledDirection,
+                failedDirections: failedHeadings.map { $0.1 })
             recoveryUntil = Date().addingTimeInterval(1)
         }
         if Date() < recoveryUntil {
             // Re-evaluate every new frame: a recovery heading is not a lease
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: recoveryDirection, world: world, excludingDirection: stalledDirection)
+                preferred: recoveryDirection, world: world, excludingDirection: stalledDirection,
+                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 })
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {
                 key = primary
@@ -576,6 +581,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         movementStep = 0
         patrolCorner = 0
         positionTrail.removeAll()
+        failedHeadings.removeAll()
         rememberedChest = nil
         lastChestCost = nil
         candidateChestCost = nil
@@ -733,6 +739,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 chestCostFrames = 0
                 lastPosition = nil
                 positionTrail.removeAll()
+                failedHeadings.removeAll()
                 stationaryFrames = 0
                 damageRetreat = VisualRetreat()
                 lastAction = ""

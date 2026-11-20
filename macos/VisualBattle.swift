@@ -285,7 +285,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], excludingDirection: Set<UInt16> = []) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = []) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -298,6 +298,9 @@ enum VisualSteering {
         func score(_ direction: (Double,Double,Set<UInt16>)) -> Double {
             let (dx,dy,keys) = direction
             var value = (dx*gx+dy*gy)/goalLength * 0.6
+            // Discourage cycling through previously blocked headings, but let
+            // current contact danger outweigh this historical penalty.
+            if failedDirections.contains(keys) { value -= 1.5 }
             var nearest = 0.2
             for threat in threats {
                 let tx = threat.x-player.x, ty = (threat.y+0.02-player.y)*0.67

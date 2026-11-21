@@ -6,6 +6,8 @@ import AppKit
   let newChest = VisualTarget(x:0.92,y:0.22,pixels:12)
   var tracker = VisualBossLootTracker()
   for tick in 0..<3 { _ = tracker.observe(boss:"日蝕",chests:[oldChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  _ = tracker.observe(boss:"头目",chests:[],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(2.1))
+  _ = tracker.observe(boss:"日蝕",chests:[],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(2.2))
   _ = tracker.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(3))
   precondition(tracker.pending.isEmpty,"One dropped HUD frame must not register a boss chest")
   _ = tracker.observe(boss:"日蝕",chests:[oldChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(4))

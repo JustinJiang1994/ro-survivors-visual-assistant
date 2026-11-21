@@ -893,8 +893,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 else { status.stringValue = "等待选关画面完整显示" }
             }
         case .battle:
-            let bossName: String? = VisualBoss.isPresent(observations) ?
-                (["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { all.contains($0) } ?? "头目") : nil
+            let bossLabels = observations.filter { $0.x > 0.25 && $0.x < 0.75 && $0.y > 0.76 && $0.y < 0.86 }
+            let bossName: String? = ["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { name in bossLabels.contains { $0.text.contains(name) } }
+                ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)
             let currentWorld = VisualPosition.read(observations)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
             for event in bossLoot.observe(boss:bossName,chests:perception.chests,world:currentWorld,
                 price:VisualWallet.read(observations).last,now:Date()) { traceFlow(event) }

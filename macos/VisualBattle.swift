@@ -579,10 +579,11 @@ struct VisualBossLootTracker {
             }
         }
         if let boss {
-            if activeBoss != boss {
+            if activeBoss == nil || (boss != "头目" && activeBoss != "头目" && activeBoss != boss) {
                 activeBoss = boss; baseline = chests; bossFrames = 0
                 events.append("boss loot baseline: \(boss); \(chests.count) existing markers")
             }
+            if activeBoss == "头目", boss != "头目" { activeBoss = boss }
             bossFrames += 1; absentFrames = 0; absentSince = nil; candidates = []
             for chest in chests where !baseline.contains(where: { Self.same($0,chest) }) { baseline.append(chest) }
             return events

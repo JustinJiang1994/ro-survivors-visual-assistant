@@ -27,6 +27,11 @@ import AppKit
             let directChest = inspectRaw("victory-ground-chest.png",excludeBanner:false)
             precondition(directChest.groundChests.count == 1 && abs(directChest.groundChests[0].x-0.365)<0.02,
                 "Native snapshots and PNG replay must agree on ground chest position")
+            let nightChests = inspectRaw("victory-night-ground-chests.png",excludeBanner:false)
+            precondition(nightChests.groundChests.count == 2 &&
+                nightChests.groundChests.contains { abs($0.x-0.789)<0.012 } &&
+                nightChests.groundChests.contains { abs($0.x-0.824)<0.012 },
+                "Dim purple night chests must retain both ground targets without detecting scattered coins")
             let spells = inspectRaw("victory-spell-fragments.png")
             precondition(spells.equipmentDrops.isEmpty, "Lingering spell arcs must not hijack post-victory equipment pursuit")
             let isolated = inspectRaw("victory-equipment-glow.png")

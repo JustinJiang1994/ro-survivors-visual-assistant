@@ -71,6 +71,32 @@ struct VisualChestApproach {
     }
 }
 
+// Bridge brief canopy occlusion without reverting to a less accurate map
+// centroid. The stored location is in HUD world coordinates, not screen space.
+struct VisualGroundChestMemory {
+    private var location: (Double,Double)?
+    private var selected: VisualTarget?
+    private var seenAt = Date.distantPast
+    mutating func target(observed: VisualTarget?, player: VisualTarget?, world: [Double],
+                         selected next: VisualTarget?, at now: Date) -> VisualTarget? {
+        let sameDestination: Bool
+        if let selected, let next { sameDestination = VisualBossLootTracker.same(selected,next) }
+        else { sameDestination = selected == nil && next == nil }
+        if !sameDestination { location = nil }
+        selected = next
+        guard let player, world.count == 2 else { location = nil; return observed }
+        if let observed {
+            location = (world[0]+(observed.x-player.x)/(11.0/460.0),
+                        world[1]-(observed.y-player.y)/(9.0/308.0))
+            seenAt = now
+            return observed
+        }
+        guard let location, now.timeIntervalSince(seenAt) <= 2 else { return nil }
+        return VisualTarget(x:player.x+(location.0-world[0])*(11.0/460.0),
+            y:player.y+(world[1]-location.1)*(9.0/308.0),pixels:0)
+    }
+}
+
 // Post-victory close-range chest cue: a compact gold foot glow beneath a
 // substantial reddish-brown box. Separate sampling keeps combat perception unchanged.
 enum VisualGroundChest {

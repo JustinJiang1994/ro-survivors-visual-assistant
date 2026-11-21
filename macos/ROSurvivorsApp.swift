@@ -77,6 +77,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var latestFrame: CGImage?
     private var perception = BattlePerception()
     private var rememberedChest: VisualTarget?
+    private var groundChestMemory = VisualGroundChestMemory()
     private var chestSeenAt = Date.distantPast
     private var chestApproach = VisualChestApproach()
     private var chestSearchIndex = 0
@@ -343,6 +344,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         if victoryLoot {
+            let observedGroundChest = perception.player.flatMap { player in
+                VisualGroundChest.destination(perception.groundChests,player:player,world:world,selected:rememberedChest)
+            }
+            let groundChestTarget = groundChestMemory.target(observed:observedGroundChest,player:perception.player,
+                world:world,selected:rememberedChest,at:Date())
             // Victory has no living enemies: do not flee lingering spell colors,
             // patrol, or preserve a stale chest-search heading during the short loot timer.
             if let player = perception.player, let gear = perception.equipmentDrops.min(by: {
@@ -352,12 +358,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
                 secondary = diagonal(dx,dy,key); plannedPrimary = key
                 movementReason = "战后拾取：优先地面装备光圈"
-            } else if affordableChest, let player = perception.player, let chest = VisualGroundChest.destination(perception.groundChests, player: player,
-                world: world, selected: rememberedChest) {
+            } else if affordableChest, let player = perception.player, let chest = groundChestTarget {
                 let dx = chest.x-player.x, dy = (chest.y-player.y)*0.67
                 key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
                 secondary = diagonal(dx,dy,key); plannedPrimary = key
-                movementReason = "战后拾取：地面宝箱直接接近"
+                movementReason = observedGroundChest == nil ? "战后拾取：沿短时地面箱位置继续接近" : "战后拾取：地面宝箱直接接近"
             } else if movementReason.contains("小地图宝箱") {
                 movementReason = hasNewBossChest ? "战后拾取：优先头目战后新增宝箱" : (affordableChest ? "战后拾取：优先可购买宝箱" : "战后拾取：靠近已知宝箱等待金币")
             } else if let player = perception.player, let drop = perception.drops.min(by: {
@@ -705,6 +710,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         chosenCards = []
         survivalFoundation = []; pendingFoundation = []
         victoryLoot = false
+        groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
         chestsBeforeMVP = nil
         lastMVPRegion = nil
@@ -1002,6 +1008,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             pickerSince = nil
         case .picker:
             if all.contains("寶箱") && all.contains("選擇一件") {
+                groundChestMemory = VisualGroundChestMemory()
                 let world = (VisualPosition.read(observations) ?? lastPosition)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
                 for event in bossLoot.noteChestPicker(world:world) { traceFlow(event) }
             }

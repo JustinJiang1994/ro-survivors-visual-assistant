@@ -34,6 +34,19 @@ import AppKit
   precondition(confirmedRank < inferredRank,"Confirmed MVP drop must replace a remembered box inferred from an incomplete baseline")
   precondition(VisualLootPriority.chestRank(confirmedMVP,pending:[],finalBossPending:[],victory:false,baseline:[]) == 3,
       "Baseline differences cannot become combat boss targets")
+  var groundMemory = VisualGroundChestMemory()
+  let memoryTime = Date(timeIntervalSince1970:900)
+  let canopyBox = VisualTarget(x:0.6217391304,y:0.6233766234,pixels:62)
+  let canopyMarker = mapMarker(239.83,223.89)
+  _ = groundMemory.target(observed:canopyBox,player:pickupPlayer,world:[242,219],selected:canopyMarker,at:memoryTime)
+  let retained = groundMemory.target(observed:nil,player:pickupPlayer,world:[243,218],selected:canopyMarker,at:memoryTime.addingTimeInterval(0.45))!
+  precondition(abs(retained.x-(canopyBox.x-11.0/460))<0.00001 && abs(retained.y-(canopyBox.y-9.0/308))<0.00001,
+      "Occluded chest must stay at its world position as the camera moves")
+  precondition(groundMemory.target(observed:nil,player:pickupPlayer,world:[243,218],selected:canopyMarker,at:memoryTime.addingTimeInterval(2.1)) == nil,
+      "Unconfirmed ground memory must expire rather than persist indefinitely")
+  _ = groundMemory.target(observed:canopyBox,player:pickupPlayer,world:[242,219],selected:canopyMarker,at:memoryTime)
+  precondition(groundMemory.target(observed:nil,player:pickupPlayer,world:[242,219],selected:mapMarker(200,200),at:memoryTime.addingTimeInterval(0.1)) == nil,
+      "Switching boss destination must discard the old ground location")
   let associated = VisualGroundChest.destination([groundOld,groundBoss], player:pickupPlayer,
       world:[210,212],selected:mapMarker(207,213))
   precondition(associated?.x == groundBoss.x, "Selected boss box must beat nearer old box")

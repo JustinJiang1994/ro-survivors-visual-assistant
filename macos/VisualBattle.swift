@@ -173,6 +173,31 @@ enum VisualGroundChest {
 // A chest lid stays partly visible when a magnet covers the lower icon.
 // Match its three fixed UI rows at 920px, independently of map terrain colors.
 enum VisualMapChestLid {
+    // Broad gold segmentation also finds ochre map texture. Confirm the
+    // icon's dark outline and gold/brown body at native UI scale before it
+    // can contaminate a boss's pre-fight chest baseline.
+    static func validate(_ candidates: [VisualTarget], in image: CGImage) -> [VisualTarget] {
+        guard !candidates.isEmpty else { return [] }
+        let w = 920, h = Int(Double(image.height)*920/Double(image.width))
+        var bytes = [UInt8](repeating:0,count:w*h*4)
+        let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h)); return true
+        }
+        guard rendered else { return [] }
+        return candidates.filter { target in
+            let cx = Int(target.x*Double(w)), cy = Int(target.y*Double(h))
+            var outline = 0, body = 0
+            for y in max(0,cy-5)...min(h-1,cy+5) { for x in max(0,cx-6)...min(w-1,cx+6) {
+                let i = (y*w+x)*4, r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
+                if abs(r-93)+abs(g-61)+abs(b-19) < 30 { outline += 1 }
+                if abs(r-210)+abs(g-161)+abs(b-48) < 30 || abs(r-150)+abs(g-109)+abs(b-33) < 30 { body += 1 }
+            }}
+            return outline >= 4 && body >= 4
+        }
+    }
     static func detect(_ image: CGImage) -> [VisualTarget] {
         let w = 920, h = Int(Double(image.height)*920/Double(image.width))
         var bytes = [UInt8](repeating:0,count:w*h*4)
@@ -394,6 +419,7 @@ enum VisualBattle {
                 } else if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
             }
         }
+        result.chests = VisualMapChestLid.validate(result.chests, in: image)
         for lid in VisualMapChestLid.detect(image) {
             if !result.chests.contains(where: { hypot(($0.x-lid.x)*920,($0.y-lid.y)*Double(image.height)*920/Double(image.width)) < 6 }) {
                 result.chests.append(lid)

@@ -14,6 +14,13 @@ import AppKit
   precondition(liveMap.chests.contains { abs($0.x-0.893)<0.004 && abs($0.y-0.184)<0.004 }, "Visible chest must survive WebKit snapshot downsampling")
   precondition(liveMap.chests.count == replayMap.chests.count, "Live and replay minimap detection must agree")
   for (a,b) in zip(liveMap.chests,replayMap.chests) { precondition(a.x == b.x && a.y == b.y && a.pixels == b.pixels) }
+  let ochreURL = samplingURL.deletingLastPathComponent().appendingPathComponent("minimap-ochre-false-chest.png")
+  let ochreImage = NSImage(contentsOf:ochreURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let ochreMap = VisualBattle.inspect(ochreImage)
+  precondition(!ochreMap.chests.contains { abs($0.x-0.9113)<0.003 && abs($0.y-0.1948)<0.003 },
+    "Ochre terrain below real chest icons must not become a boss baseline target")
+  precondition(ochreMap.chests.contains { abs($0.x-0.9047)<0.003 && abs($0.y-0.1791)<0.003 },
+    "Palette validation must retain the adjacent visible chest")
   let gearURL = samplingURL.deletingLastPathComponent().appendingPathComponent("victory-equipment-glow.png")
   let gearImage = NSImage(contentsOf:gearURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let bannerMask = CGRect(x:0.26,y:0.29,width:0.49,height:0.07)

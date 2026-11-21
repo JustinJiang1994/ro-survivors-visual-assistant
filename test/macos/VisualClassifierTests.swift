@@ -66,6 +66,13 @@ import Foundation
   precondition(VisualWallet.read([money("120 z 寶箱 30 z",0.49)]) == [120,30])
   precondition(VisualWallet.read([money("寶箱 30z",0.55)]) == [])
   precondition(VisualWallet.read([money("84z",0.49),money("寶箱 57z",0.55)]) == [84,57])
+  let confusedCurrency = [money("4&870z",0.476),money("寶箱 1542",0.543)]
+  precondition(VisualWallet.read(confusedCurrency) == [])
+  precondition(VisualWallet.read(confusedCurrency,knownChestPrice:154) == [870,154])
+  precondition(VisualWallet.read(confusedCurrency,knownChestPrice:119) == [])
+  precondition(VisualWallet.read([money("寶箱 1542",0.543)],knownChestPrice:154) == [])
+  precondition(VisualWallet.read([money("870z",0.476),money("寶箱 1932",0.543)],knownChestPrice:154) == [])
+
   func card(_ text: String, _ x: Double) -> TextObservation {
    TextObservation(text:text,confidence:1,x:x,y:0.5,width:0.15,height:0.1)
   }

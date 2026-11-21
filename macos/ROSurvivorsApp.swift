@@ -200,7 +200,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "沿无贴近威胁路线拾取经验"
             }
         }
-        let money = VisualWallet.read(observations)
+        let money = VisualWallet.read(observations, knownChestPrice: lastChestCost)
         func newBossChest(_ chest: VisualTarget) -> Bool {
             if bossLoot.pending.contains(where: { VisualBossLootTracker.same($0,chest) }) { return true }
             guard victoryLoot, let baseline = chestsBeforeMVP else { return false }
@@ -929,7 +929,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)
             let currentWorld = VisualPosition.read(observations)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
             for event in bossLoot.observe(boss:bossName,chests:perception.chests,world:currentWorld,
-                price:VisualWallet.read(observations).last,now:Date()) { traceFlow(event) }
+                price:VisualWallet.read(observations, knownChestPrice: lastChestCost).last,now:Date()) { traceFlow(event) }
             if !victoryLoot && !VisualVictory.isLootPhase(observations),
                observations.contains(where: { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }) {
                 if chestsBeforeMVP == nil { chestsBeforeMVP = perception.chests }

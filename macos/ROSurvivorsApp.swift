@@ -1148,7 +1148,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.perception.threats.removeAll { abs($0.x-player.x) < 0.04 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
                         }
                     }
-                    let shouldCapture = self.runActive && (Date().timeIntervalSince(self.lastCapture) >= 5 || (scene != .battle && scene != self.lastEvidenceScene))
+                    // Preserve the short final-boss drop/pickup window at near-frame
+                    // resolution; ordinary combat keeps the five-second cadence.
+                    let finalBoss = observations.contains { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }
+                    let lootEvidence = self.victoryLoot || VisualVictory.isLootPhase(observations)
+                    let captureInterval: Double = lootEvidence ? 0.4 : (finalBoss ? 1 : 5)
+                    let shouldCapture = self.runActive && (Date().timeIntervalSince(self.lastCapture) >= captureInterval || (scene != .battle && scene != self.lastEvidenceScene))
                     self.lastEvidenceScene = scene
                     self.advanceRun(scene: scene, observations: observations)
                     // Pair the observed frame with the decision it produced,

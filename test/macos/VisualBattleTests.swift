@@ -347,6 +347,10 @@ import AppKit
   wallCosts[22]=99
   let sealed = VisualTerrain(width:5,height:5,costs:wallCosts,minX:0,maxY:5,stepX:1,stepY:1)
   precondition(sealed.route(from:[0.5,4.5],to:[4.5,4.5]) == nil, "Unreachable goals must not produce a straight-line fallback path")
+  var masked = BattlePerception()
+  masked.player = VisualTarget(x:0.5,y:0.55,pixels:40)
+  masked.terrain = VisualTerrain(width:5,height:5,costs:[Int](repeating:99,count:25),minX:0,maxY:5,stepX:1,stepY:1)
+  precondition(VisualSteering.choose(masked,preferred:[2,1],world:[2.5,2.5],keepNearCenter:false,excludingDirection:[13],restrictToTerrain:true) == [2,1], "An obscured minimap must preserve the selected recovery, not return to the blocked heading")
   let corner = VisualTerrain(width:2,height:2,costs:[1,99,99,1],minX:0,maxY:2,stepX:1,stepY:1)
   precondition(corner.route(from:[0.5,1.5],to:[1.5,0.5]) == nil, "Diagonal movement cannot cut a blocked corner")
   let mapStart = VisualMap.world(map.minimapPlayer!)

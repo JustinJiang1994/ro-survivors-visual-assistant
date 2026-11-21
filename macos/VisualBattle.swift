@@ -671,7 +671,12 @@ enum VisualSteering {
         let candidates = directions.filter { $0.2 != excludingDirection }
         if restrictToTerrain, let terrain=perception.terrain, world.count == 2 {
             let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12) }
-            if !clear.isEmpty { return clear.max { score($0)<score($1) }!.2 }
+            if clear.contains(where: {$0.2 == preferred}) { return preferred }
+            let unfailed=clear.filter { !failedDirections.contains($0.2) }
+            if !unfailed.isEmpty { return unfailed.max { score($0)<score($1) }!.2 }
+            // An icon can obscure all nearby floor. Do not re-score and undo
+            // the recovery decision when the minimap supplies no safe evidence.
+            return preferred
         }
         return candidates.max { score($0) < score($1) }?.2 ?? preferred
     }

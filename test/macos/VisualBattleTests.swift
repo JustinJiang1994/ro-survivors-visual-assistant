@@ -158,6 +158,15 @@ import AppKit
   let blockedExit = VisualBattle.inspect(images[22],excluding:[CGRect(x:0.27,y:0.33,width:0.46,height:0.085)],bossHUD:true)
   let safeExits = blockedExit.hazards.compactMap { VisualSteering.hazardExit(blockedExit,$0) }
   precondition(!safeExits.isEmpty && !safeExits.contains(13), "Red-circle escape must not run north into the visible pursuing pack")
+  var approach = VisualChestApproach()
+  let approachStart = Date(timeIntervalSince1970: 1000)
+  precondition(!approach.update(distance: 6, pursuing: true, at: approachStart))
+  precondition(approach.update(distance: 6, pursuing: true, at: approachStart.addingTimeInterval(5)))
+  precondition(!approach.update(distance: 6, pursuing: false, at: approachStart.addingTimeInterval(6)))
+  precondition(!approach.update(distance: 6, pursuing: true, at: approachStart.addingTimeInterval(20)), "Retreat time must not trigger immediate stale spiral search")
+  precondition(approach.update(distance: 11, pursuing: true, at: approachStart.addingTimeInterval(25)), "The outer spiral must retain local search")
+  precondition(!approach.update(distance: 20, pursuing: true, at: approachStart.addingTimeInterval(26)))
+  precondition(!approach.update(distance: 6, pursuing: true, at: approachStart.addingTimeInterval(30)), "Returning from far away must reacquire the chest center")
   let offsets = VisualMap.chestSearchOffsets
   for x in -6...6 { for y in -6...6 {
     var distance = Double.infinity

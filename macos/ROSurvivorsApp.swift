@@ -78,7 +78,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var perception = BattlePerception()
     private var rememberedChest: VisualTarget?
     private var chestSeenAt = Date.distantPast
-    private var chestNearSince: Date?
+    private var chestApproach = VisualChestApproach()
     private var chestSearchIndex = 0
     private var chestSearchStepAt = Date.distantPast
     private var lastChestCost: Int?
@@ -231,18 +231,27 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }) {
                 rememberedChest = seen
                 chestSeenAt = Date()
-                chestNearSince = nil
+                chestApproach = VisualChestApproach()
+                chestSearchIndex = 0
+                chestSearchStepAt = Date()
+            }
+            let pursuingChest = !urgent && pursueMapLoot && (!victoryLoot || perception.drops.isEmpty || hasNewBossChest)
+                && money.count >= 2 && money[0] >= money[1]
+            let chestDistance = rememberedChest.map { chest -> Double in
+                let target = VisualMap.world(chest)
+                return hypot(target.x-world[0],target.y-world[1])
+            } ?? Double.infinity
+            let searching = chestApproach.update(distance: chestDistance, pursuing: pursuingChest, at: Date())
+            if !pursuingChest || chestDistance > 12 {
                 chestSearchIndex = 0
                 chestSearchStepAt = Date()
             }
             // Retain the destination in memory, but suspend its pull during contact.
             // Resume collection after the nearby threat has cleared.
-            if !urgent, pursueMapLoot, (!victoryLoot || perception.drops.isEmpty || hasNewBossChest), money.count >= 2, money[0] >= money[1], let chest = rememberedChest {
+            if pursuingChest, let chest = rememberedChest {
                 let target = VisualMap.world(chest)
                 if hypot(target.x-world[0],target.y-world[1]) > 12 { routeGoal = [target.x,target.y] }
                 var dx = target.x-world[0], dy = world[1]-target.y
-                if hypot(dx,dy) < 9 && chestNearSince == nil { chestNearSince = Date() }
-                let searching = chestNearSince.map { Date().timeIntervalSince($0) > 4 } ?? false
                 if searching {
                     var offset = VisualMap.chestSearchOffsets[chestSearchIndex]
                     let reached = hypot(target.x+offset.0-world[0],target.y+offset.1-world[1]) < 1.5
@@ -693,7 +702,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lootRecovery = VisualLootRecovery()
         rememberedChest = nil
         chestSeenAt = .distantPast
-        chestNearSince = nil
+        chestApproach = VisualChestApproach()
         chestSearchIndex = 0
         chestSearchStepAt = .distantPast
         lastChestCost = nil
@@ -953,7 +962,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if !victoryLoot && VisualVictory.isLootPhase(observations) {
                 victoryLoot = true
                 rememberedChest = nil
-                chestNearSince = nil
+                chestApproach = VisualChestApproach()
                 chestSearchIndex = 0
                 chestSearchStepAt = Date()
                 directionUntil = .distantPast

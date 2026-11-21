@@ -39,6 +39,17 @@ enum VisualMap {
         (2275.4708*target.x-1846.4293, -1561.5654*target.y+493.4274)
     }
 }
+// Near-chest search time belongs to uninterrupted local pursuit, not time
+// spent retreating elsewhere. Keep a small hysteresis for the spiral radius.
+struct VisualChestApproach {
+    private var nearSince: Date?
+    mutating func update(distance: Double, pursuing: Bool, at now: Date) -> Bool {
+        guard pursuing, distance <= 12 else { nearSince = nil; return false }
+        if distance < 9 && nearSince == nil { nearSince = now }
+        return nearSince.map { now.timeIntervalSince($0) > 4 } ?? false
+    }
+}
+
 enum VisualBattle {
     static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)

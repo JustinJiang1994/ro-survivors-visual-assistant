@@ -634,6 +634,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         webView.load(URLRequest(url: gameURL))
     }
 
+    func windowDidResize(_ notification: Notification) {
+        if runActive { stopRun("窗口尺寸已改变；重新开始将恢复视觉校准尺寸") }
+    }
+
     func windowWillMiniaturize(_ notification: Notification) { stopRun("窗口已最小化") }
     func windowWillClose(_ notification: Notification) { stopRun("窗口已关闭") }
 
@@ -796,6 +800,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     @objc private func toggleRun() {
         guard !runActive else { return }
+        // Minimap recognition is calibrated to this CSS viewport. Large-window
+        // inspection is allowed, but must not silently shift navigation regions.
+        window?.setContentSize(NSSize(width:920,height:650))
         selectedStage = stagePicker.titleOfSelectedItem ?? VisualStage.names[0]
         UserDefaults.standard.set(selectedStage, forKey: "selectedStage")
         sessionGeneration += 1

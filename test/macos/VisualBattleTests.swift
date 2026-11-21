@@ -21,6 +21,36 @@ import AppKit
     "Ochre terrain below real chest icons must not become a boss baseline target")
   precondition(ochreMap.chests.contains { abs($0.x-0.9047)<0.003 && abs($0.y-0.1791)<0.003 },
     "Palette validation must retain the adjacent visible chest")
+  let bossDotImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("boss-dot-touching-player.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let bossGoneImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("boss-dot-gone-victory.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let bossDot = VisualBossMap.detect(bossDotImage)
+  precondition(bossDot != nil && abs(bossDot!.x-830.5/920)<0.003 && abs(bossDot!.y-103/617)<0.004,
+    "Separate solid boss dot from touching player arrow in actual failed run")
+  precondition(VisualBossMap.detect(bossGoneImage) == nil,"Player arrow must not retain a dead boss dot")
+  precondition(VisualBattle.inspect(bossDotImage,bossHUD:true).minimapBoss != nil,
+    "Runtime perception must expose the independent boss position")
+  precondition(VisualBattle.inspect(bossDotImage).minimapBoss == nil,"No boss pursuit outside boss HUD")
+  for name in ["minimap-no-chest.png","minimap-chest.png","minimap-magnet.png","east-arrow-not-magnet.png"] {
+    let image = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent(name))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+    precondition(VisualBossMap.detect(image) == nil,"Map icons and edge arrows cannot become boss dots: \(name)")
+  }
+  var deathRegion = VisualBossRegion()
+  let deathTime = Date(timeIntervalSince1970:100)
+  deathRegion.observe(bossDot,at:deathTime)
+  deathRegion.beginLoot(at:deathTime.addingTimeInterval(1))
+  let deathGoal = deathRegion.destination(world:[225,224])!
+  precondition(deathGoal.0<215 && deathGoal.1>229,"Failure replay must head northwest, not toward southeast old chest")
+  precondition(deathRegion.destination(world:[deathGoal.0,deathGoal.1]) == nil,"Arriving hands control back to local pickup")
+  precondition(deathRegion.destination(world:[225,224]) == nil,"Do not bounce back after visiting death region")
+  var staleRegion = VisualBossRegion(); staleRegion.observe(bossDot,at:deathTime)
+  staleRegion.beginLoot(at:deathTime.addingTimeInterval(6))
+  precondition(staleRegion.destination(world:[225,224]) == nil,"Stale boss positions cannot steer victory")
+  var locatedTracker = VisualBossLootTracker()
+  for tick in 0..<3 { _ = locatedTracker.observe(boss:"波利之王",chests:[],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick)),location:bossDot) }
+  let wrongOldBox = VisualTarget(x:0.9184782609,y:0.1850649351,pixels:6)
+  for tick in 3..<7 { _ = locatedTracker.observe(boss:nil,chests:[wrongOldBox,bossDot!],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick))) }
+  precondition(locatedTracker.records.count == 1 && locatedTracker.records[0].sourceVerified,
+    "Only the candidate near independently observed death region can get boss attribution")
   let gearURL = samplingURL.deletingLastPathComponent().appendingPathComponent("victory-equipment-glow.png")
   let gearImage = NSImage(contentsOf:gearURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let bannerMask = CGRect(x:0.26,y:0.29,width:0.49,height:0.07)

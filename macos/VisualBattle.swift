@@ -26,9 +26,67 @@ struct BattlePerception: Codable {
     var drops: [VisualTarget] = []
     var equipmentDrops: [VisualTarget] = []
     var groundChests: [VisualTarget] = []
+    var minimapBoss: VisualTarget?
     var minimapPlayer: VisualTarget?
     var chests: [VisualTarget] = []
     var magnets: [VisualTarget] = []
+}
+// The boss dot has a solid #ff2a2a core; the player arrow uses a
+// darker outline and white interior. Keep native UI resolution to split
+// touching symbols that merge in the 460px combat segmentation.
+enum VisualBossMap {
+    static func detect(_ image: CGImage) -> VisualTarget? {
+        let w = 920, h = Int(Double(image.height)*920/Double(image.width))
+        var bytes = [UInt8](repeating:0,count:w*h*4)
+        let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h)); return true
+        }
+        guard rendered else { return nil }
+        var mask = [Bool](repeating:false,count:w*h)
+        for y in Int(Double(h)*0.08)..<Int(Double(h)*0.29) { for x in 760..<900 {
+            let i = (y*w+x)*4
+            mask[y*w+x] = abs(Int(bytes[i])-255)+abs(Int(bytes[i+1])-42)+abs(Int(bytes[i+2])-42) < 25
+        }}
+        var found: [VisualTarget] = []
+        for start in mask.indices where mask[start] {
+            var queue = [start], next = 0; mask[start] = false
+            while next < queue.count {
+                let i = queue[next]; next += 1
+                for (dx,dy) in [(0,1),(0,-1),(1,0),(-1,0)] {
+                    let x = i%w+dx, y = i/w+dy
+                    if x>=0 && x<w && y>=0 && y<h && mask[y*w+x] { mask[y*w+x]=false; queue.append(y*w+x) }
+                }
+            }
+            let xs=queue.map{$0%w}, ys=queue.map{$0/w}
+            let width=xs.max()!-xs.min()!+1, height=ys.max()!-ys.min()!+1
+            guard queue.count>=8 && width>=3 && height>=3 && width<=12 && height<=12 else { continue }
+            found.append(VisualTarget(x:Double(xs.reduce(0,+))/Double(queue.count*w),
+                y:Double(ys.reduce(0,+))/Double(queue.count*h),pixels:queue.count))
+        }
+        // Multiple red dots are ambiguous; do not guess a death destination.
+        return found.count == 1 ? found[0] : nil
+    }
+}
+struct VisualBossRegion {
+    private(set) var location: (Double,Double)?
+    private var seenAt: Date?
+    private var reached = false
+    mutating func observe(_ marker: VisualTarget?, at now: Date) {
+        guard let marker else { return }
+        let p = VisualMap.world(marker); location = (p.x,p.y); seenAt = now
+    }
+    mutating func beginLoot(at now: Date) {
+        if seenAt == nil || now.timeIntervalSince(seenAt!) > 5 { location = nil }
+        reached = false
+    }
+    mutating func destination(world: [Double]) -> (Double,Double)? {
+        guard !reached, let location, world.count == 2 else { return nil }
+        if hypot(location.0-world[0],location.1-world[1]) <= 4 { reached=true; return nil }
+        return location
+    }
 }
 enum VisualMap {
     // A two-world-unit square spiral covers the observed minimap calibration
@@ -293,6 +351,7 @@ enum VisualBattle {
         var result = BattlePerception()
         result.terrain = VisualTerrain.sample(bytes: bytes, width: w, height: h)
         if lootPhase { result.groundChests = VisualGroundChest.detect(bytes: minimapBytes, width: w, height: h, excluding: textRects) }
+        if bossHUD { result.minimapBoss = VisualBossMap.detect(image) }
         if bossHUD {
             let y = Int(Double(h)*0.233), left = Int(Double(w)*0.262), right = Int(Double(w)*0.738)
             var filled = 0
@@ -779,6 +838,7 @@ struct BossLootRecord: Codable {
     var pickerSeen = false
     var priceBefore: Int?
     var proof: String?
+    var sourceVerified = false
 }
 
 // Associate new minimap markers with a disappearing boss HUD, not the player's
@@ -786,6 +846,8 @@ struct BossLootRecord: Codable {
 struct VisualBossLootTracker {
     private(set) var records: [BossLootRecord] = []
     private var activeBoss: String?
+    private var bossLocation: (Double,Double)?
+    private var bossLocationSeenAt: Date?
     private var baseline: [VisualTarget] = []
     private var recentMarkers: [[VisualTarget]] = []
     private var bossFrames = 0
@@ -798,7 +860,7 @@ struct VisualBossLootTracker {
     }
     var pending: [VisualTarget] { records.filter { $0.status == "pending" }.map(\.marker) }
     var trackingTransition: Bool { absentSince != nil }
-    mutating func observe(boss: String?, chests: [VisualTarget], world: [Double], price: Int?, now: Date) -> [String] {
+    mutating func observe(boss: String?, chests: [VisualTarget], world: [Double], price: Int?, now: Date, location: VisualTarget? = nil) -> [String] {
         var events: [String] = []
         defer {
             recentMarkers.append(chests)
@@ -812,8 +874,8 @@ struct VisualBossLootTracker {
             if records[i].pickerSeen && near && (missing[i] ?? 0) >= 3,
                let old = records[i].priceBefore, let price, price > old {
                 records[i].status = "collected"
-                records[i].proof = "nearby chest picker, higher chest price, marker absent in three battle frames"
-                events.append("boss loot collected: \(records[i].boss) at \(Int(location.x)),\(Int(location.y))")
+                records[i].proof = "nearby chest picker, higher chest price, marker absent in three battle frames; " + (records[i].sourceVerified ? "near independently observed boss dot" : "boss source unverified")
+                events.append("boss loot candidate collected: \(records[i].boss) at \(Int(location.x)),\(Int(location.y))")
             } else if now.timeIntervalSince(records[i].detectedAt) > 120 && (missing[i] ?? 0) >= 5 {
                 records[i].status = "unverified_missing"
                 events.append("boss loot unverified: \(records[i].boss); marker missing without complete pickup evidence")
@@ -822,12 +884,16 @@ struct VisualBossLootTracker {
         if let boss {
             if activeBoss == nil || (boss != "头目" && activeBoss != "头目" && activeBoss != boss) {
                 activeBoss = boss; baseline = []; bossFrames = 0
+                bossLocation = nil; bossLocationSeenAt = nil
                 for chest in recentMarkers.flatMap({ $0 }) + chests where !baseline.contains(where: { Self.same($0,chest) }) {
                     baseline.append(chest)
                 }
                 events.append("boss loot baseline: \(boss); \(chests.count) existing markers")
             }
             if activeBoss == "头目", boss != "头目" { activeBoss = boss }
+            if let location {
+                let p = VisualMap.world(location); bossLocation = (p.x,p.y); bossLocationSeenAt = now
+            }
             bossFrames += 1; absentFrames = 0; absentSince = nil; candidates = []
             // Freeze the pre-fight baseline: drops can appear before the HUD
             // finishes disappearing. Adding those frames would erase the target.
@@ -844,8 +910,13 @@ struct VisualBossLootTracker {
             self.activeBoss = nil; candidates = []; absentSince = nil
             return events
         }
+        let reliableLocation = bossLocationSeenAt.map { absentSince!.timeIntervalSince($0) <= 5 } == true ? bossLocation : nil
         let newMarkers = chests.filter { chest in
-            !baseline.contains { Self.same($0,chest) } && !records.contains {
+            if let reliableLocation {
+                let p = VisualMap.world(chest)
+                if hypot(p.x-reliableLocation.0,p.y-reliableLocation.1) > 12 { return false }
+            }
+            return !baseline.contains { Self.same($0,chest) } && !records.contains {
                 // A confirmed collected box cannot permanently reserve its
                 // location across different bosses. Keep pending/uncertain
                 // targets and this encounter's records deduplicated.
@@ -863,7 +934,7 @@ struct VisualBossLootTracker {
         }
         for (marker,count,_) in candidates where count >= 2 && absentFrames >= 3
             && newMarkers.contains(where: { Self.same($0,marker) }) {
-            records.append(BossLootRecord(boss:activeBoss,marker:marker,detectedAt:now,priceBefore:price))
+            records.append(BossLootRecord(boss:activeBoss,marker:marker,detectedAt:now,priceBefore:price,sourceVerified:reliableLocation != nil))
             let location = VisualMap.world(marker)
             events.append("boss loot target: \(activeBoss) new marker at \(Int(location.x)),\(Int(location.y)); pickup pending")
         }

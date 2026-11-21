@@ -42,6 +42,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var victoryLoot = false
     private var chestsBeforeMVP: [VisualTarget]?
     private var lastMVPRegion: (Double,Double)?
+    private var finalBossRegion = VisualBossRegion()
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var lobbyRecoverySince: Date?
     private var lobbyRecoverySteps = 0
@@ -343,6 +344,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason = "小地图绕开暗色障碍"
             }
         }
+        var approachingBossRegion = false
         if victoryLoot {
             let observedGroundChest = perception.player.flatMap { player in
                 VisualGroundChest.destination(perception.groundChests,player:player,world:world,selected:rememberedChest)
@@ -351,7 +353,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 world:world,selected:rememberedChest,at:Date())
             // Victory has no living enemies: do not flee lingering spell colors,
             // patrol, or preserve a stale chest-search heading during the short loot timer.
-            if let player = perception.player, let gear = perception.equipmentDrops.min(by: {
+            if let destination = finalBossRegion.destination(world:world) {
+                approachingBossRegion = true
+                let dx = destination.0-world[0], dy = world[1]-destination.1
+                key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+                secondary = diagonal(dx,dy,key); plannedPrimary = key
+                movementReason = "战后拾取：先到尾王最后可见位置"
+            } else if let player = perception.player, let gear = perception.equipmentDrops.min(by: {
                 hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
             }) {
                 let dx = gear.x-player.x, dy = (gear.y-player.y)*0.67
@@ -410,7 +418,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return hypot(target.x-world[0],target.y-world[1]) < 12
         } == true
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
-            keepNearCenter: !victoryLoot, avoidVisualOcclusion: !closeVictoryChest)
+            keepNearCenter: !victoryLoot, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -714,6 +722,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         bossLoot = VisualBossLootTracker()
         chestsBeforeMVP = nil
         lastMVPRegion = nil
+        finalBossRegion = VisualBossRegion()
         movementStep = 0
         patrolCorner = 0
         lastPosition = nil
@@ -971,18 +980,18 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)
             let currentWorld = VisualPosition.read(observations)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
             for event in bossLoot.observe(boss:bossName,chests:perception.chests,world:currentWorld,
-                price:VisualWallet.read(observations, knownChestPrice: lastChestCost).last,now:Date()) { traceFlow(event) }
+                price:VisualWallet.read(observations, knownChestPrice: lastChestCost).last,now:Date(),location:perception.minimapBoss) { traceFlow(event) }
             if !victoryLoot && !VisualVictory.isLootPhase(observations),
                observations.contains(where: { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }) {
                 if chestsBeforeMVP == nil { chestsBeforeMVP = perception.chests }
-                if let position = VisualPosition.read(observations) {
-                    let values = position.trimmingCharacters(in: CharacterSet(charactersIn:"()"))
-                        .split(separator:",").compactMap { Double($0) }
-                    if values.count == 2 { lastMVPRegion = (values[0],values[1]) }
-                }
+                finalBossRegion.observe(perception.minimapBoss,at:Date())
+                lastMVPRegion = finalBossRegion.location
             }
             if !victoryLoot && VisualVictory.isLootPhase(observations) {
                 victoryLoot = true
+                finalBossRegion.beginLoot(at:Date())
+                lastMVPRegion = finalBossRegion.location
+                if let p = lastMVPRegion { traceFlow("final boss death-region destination: \(p.0),\(p.1); independent red dot") }
                 rememberedChest = nil
                 chestApproach = VisualChestApproach()
                 chestSearchIndex = 0

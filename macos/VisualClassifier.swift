@@ -39,10 +39,17 @@ enum VisualScene: String, Codable {
         // Its verified five-row structure still masks the plaza behind it.
         if VisualDifficulty.isPanel(observations) { return .menu }
         if VisualLobby.isPlaza(observations) { return .lobby }
+        // Night/fog OCR repeatedly reads the HUD's 寶 as 買 or 實.
+        // Restrict this repair to the fixed chest-price label, then still
+        // require an independent timer and world coordinate below.
+        let chestHUD = text.contains("寶箱") || observations.contains {
+            $0.x > 0.49 && $0.x < 0.65 && $0.y > 0.8 && $0.height < 0.06 &&
+            $0.text.range(of: #"[買實]箱\s*[0-9]+"#, options: .regularExpression) != nil
+        }
         if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }
         // Small-window OCR can read EXP as £0. Require independent live HUD
         // landmarks rather than a single fragile Latin label.
-        if text.contains("寶箱"),
+        if chestHUD,
            text.range(of: #"\b\d{2}:\d{2}\b"#, options: .regularExpression) != nil,
            VisualPosition.read(observations) != nil { return .battle }
         if text.contains("角色選擇") || text.contains("遊玩次數") || text.contains("普隆德拉在等著你") || text.contains("開始遊戲") || text.contains("建立帳號") { return .title }

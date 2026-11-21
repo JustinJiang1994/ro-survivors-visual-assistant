@@ -30,6 +30,14 @@ import Foundation
   precondition(!VisualScene.rewardReceipt.requiresChangingFrames)
   precondition(VisualScene.classify(receipt.filter { $0.text != "接受" }) != .rewardReceipt, "Do not act without a visible receipt button")
   precondition(VisualScene.classify([obs("你的上一局 接受")]) != .rewardReceipt, "Generic accept buttons are not reward receipt authorization")
+  let nightHUDURL = transitionURL.deletingLastPathComponent().appendingPathComponent("night-chest-hud-ocr.json")
+  let nightHUD = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:nightHUDURL)).observations
+  precondition(VisualScene.classify(nightHUD) == .battle, "Night chest-label OCR must not stop an active battle")
+  precondition(VisualScene.classify(nightHUD.filter { $0.text != "10:16" }) == .unknown, "Chest fallback needs an independent timer")
+  let wrongRegion = nightHUD.map { item in
+      item.text.contains("買箱") ? TextObservation(text:item.text,confidence:item.confidence,x:0.2,y:0.4,width:item.width,height:item.height) : item
+  }
+  precondition(VisualScene.classify(wrongRegion) == .unknown, "Chest fallback cannot interpret modal text as the HUD")
   let difficultyURL = transitionURL.deletingLastPathComponent().appendingPathComponent("difficulty-low-confidence.json")
   let noisyDifficulty = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:difficultyURL)).observations
   for i in 0..<5 { precondition(VisualDifficulty.row(noisyDifficulty,index:i)?.value == 100) }

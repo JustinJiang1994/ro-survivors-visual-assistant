@@ -21,6 +21,20 @@ import AppKit
   precondition(!gearLoot.equipmentDrops.contains { bannerMask.contains(CGPoint(x:$0.x,y:$0.y)) }, "Victory banner text must stay excluded from equipment targets")
   precondition(VisualBattle.inspect(gearImage).equipmentDrops.isEmpty, "Equipment glow pursuit must remain disabled during combat")
   precondition(gearLoot.equipmentDrops.contains { abs($0.x-0.582)<0.012 && abs($0.y-0.486)<0.012 }, "White equipment ground glow must be a post-victory pickup target")
+  // A nearer old box must not replace the already selected boss destination.
+  let pickupPlayer = VisualTarget(x:0.5,y:0.5568181818,pixels:44)
+  let groundBoss = VisualTarget(x:0.3652173913,y:0.3701298701,pixels:196)
+  let groundOld = VisualTarget(x:0.62,y:0.56,pixels:100)
+  func mapMarker(_ x: Double,_ y: Double) -> VisualTarget {
+      VisualTarget(x:(x+1846.4293)/2275.4708,y:(493.4274-y)/1561.5654,pixels:10)
+  }
+  let associated = VisualGroundChest.destination([groundOld,groundBoss], player:pickupPlayer,
+      world:[210,212],selected:mapMarker(207,213))
+  precondition(associated?.x == groundBoss.x, "Selected boss box must beat nearer old box")
+  precondition(VisualGroundChest.destination([groundOld],player:pickupPlayer,world:[210,212],
+      selected:mapMarker(245,240)) == nil, "Offscreen boss destination must not be replaced by nearby old box")
+  precondition(VisualGroundChest.destination([groundOld,groundBoss],player:pickupPlayer,world:[],
+      selected:nil)?.x == groundOld.x, "No selected map target retains nearest ground pickup")
   let bossTestStart = Date(timeIntervalSince1970:1000)
   // Replay the observed MVP timeline: two sightings separated by a chained
   // picker/empty minimap, with the actual coordinates from the saved frames.

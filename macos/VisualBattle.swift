@@ -67,6 +67,27 @@ struct VisualChestApproach {
 // Post-victory close-range chest cue: a compact gold foot glow beneath a
 // substantial reddish-brown box. Separate sampling keeps combat perception unchanged.
 enum VisualGroundChest {
+    // Saved frames 1795253182293/4531/6786 show the same chest moving
+    // 11 sampled x pixels per HUD world unit and 9 y pixels per unit.
+    // Use this only to associate close-range sprites with the selected map
+    // destination; movement still aims at the observed ground contact point.
+    static func destination(_ candidates: [VisualTarget], player: VisualTarget,
+                            world: [Double], selected: VisualTarget?) -> VisualTarget? {
+        guard let selected else {
+            return candidates.min { hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67) }
+        }
+        guard world.count == 2 else { return nil }
+        let target = VisualMap.world(selected)
+        func error(_ chest: VisualTarget) -> Double {
+            let x = world[0] + (chest.x-player.x)/(11.0/460.0)
+            let y = world[1] - (chest.y-player.y)/(9.0/308.0)
+            return hypot(x-target.x,y-target.y)
+        }
+        // Minimap centroids are imprecise; outside the existing local-search
+        // radius keep following the map instead of buying an unrelated box.
+        return candidates.filter { error($0) <= 12 }.min { error($0) < error($1) }
+    }
+
     static func detect(bytes: [UInt8], width w: Int, height h: Int, excluding rects: [CGRect]) -> [VisualTarget] {
         var mask = [Bool](repeating: false, count: w*h)
         for y in Int(Double(h)*0.18)..<Int(Double(h)*0.78) { for x in 0..<w {

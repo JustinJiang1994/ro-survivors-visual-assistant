@@ -351,9 +351,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
                 secondary = diagonal(dx,dy,key); plannedPrimary = key
                 movementReason = "战后拾取：优先地面装备光圈"
-            } else if affordableChest, let player = perception.player, let chest = perception.groundChests.min(by: {
-                hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
-            }) {
+            } else if affordableChest, let player = perception.player, let chest = VisualGroundChest.destination(perception.groundChests, player: player,
+                world: world, selected: rememberedChest) {
                 let dx = chest.x-player.x, dy = (chest.y-player.y)*0.67
                 key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
                 secondary = diagonal(dx,dy,key); plannedPrimary = key

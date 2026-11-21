@@ -11,6 +11,7 @@ import AppKit
   _ = tracker.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(3))
   precondition(tracker.pending.isEmpty,"One dropped HUD frame must not register a boss chest")
   _ = tracker.observe(boss:"日蝕",chests:[oldChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(4))
+  _ = tracker.observe(boss:"日蝕",chests:[oldChest,newChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(4.5))
   for tick in 5..<8 { _ = tracker.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(Double(tick))) }
   precondition(tracker.records.count == 1 && tracker.records[0].boss == "日蝕")
   precondition(tracker.pending.count == 1,"A miniboss chest must persist independently of MVP loot phase")

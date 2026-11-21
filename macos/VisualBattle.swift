@@ -551,6 +551,7 @@ struct VisualBossLootTracker {
     private(set) var records: [BossLootRecord] = []
     private var activeBoss: String?
     private var baseline: [VisualTarget] = []
+    private var recentMarkers: [[VisualTarget]] = []
     private var bossFrames = 0
     private var absentFrames = 0
     private var absentSince: Date?
@@ -563,6 +564,10 @@ struct VisualBossLootTracker {
     var trackingTransition: Bool { absentSince != nil }
     mutating func observe(boss: String?, chests: [VisualTarget], world: [Double], price: Int?, now: Date) -> [String] {
         var events: [String] = []
+        defer {
+            recentMarkers.append(chests)
+            if recentMarkers.count > 3 { recentMarkers.removeFirst() }
+        }
         for i in records.indices where records[i].status == "pending" {
             let seen = chests.contains { Self.same($0,records[i].marker) }
             missing[i] = seen ? 0 : (missing[i] ?? 0)+1
@@ -580,12 +585,16 @@ struct VisualBossLootTracker {
         }
         if let boss {
             if activeBoss == nil || (boss != "头目" && activeBoss != "头目" && activeBoss != boss) {
-                activeBoss = boss; baseline = chests; bossFrames = 0
+                activeBoss = boss; baseline = []; bossFrames = 0
+                for chest in recentMarkers.flatMap({ $0 }) + chests where !baseline.contains(where: { Self.same($0,chest) }) {
+                    baseline.append(chest)
+                }
                 events.append("boss loot baseline: \(boss); \(chests.count) existing markers")
             }
             if activeBoss == "头目", boss != "头目" { activeBoss = boss }
             bossFrames += 1; absentFrames = 0; absentSince = nil; candidates = []
-            for chest in chests where !baseline.contains(where: { Self.same($0,chest) }) { baseline.append(chest) }
+            // Freeze the pre-fight baseline: drops can appear before the HUD
+            // finishes disappearing. Adding those frames would erase the target.
             return events
         }
         guard let activeBoss, bossFrames >= 2 else { return events }

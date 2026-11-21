@@ -12,7 +12,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private let sampleLabel = NSPopUpButton(frame: .zero, pullsDown: false)
     private let saveButton = NSButton(title: "存样本", target: nil, action: nil)
     private let stepButton = NSButton(title: "测试取消", target: nil, action: nil)
-    private let runButton = NSButton(title: "刷原野 2 局", target: nil, action: nil)
+    private let runButton = NSButton(title: "开始", target: nil, action: nil)
+    private let stagePicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let stopButton = NSButton(title: "停止", target: nil, action: nil)
+    private var selectedStage = VisualStage.names[0]
+    private var stageConfirmed = false
+    private var sessionGeneration = 0
     private let accessButton = NSButton(title: "权限", target: nil, action: nil)
     private let muteButton = NSButton(checkboxWithTitle: "静音", target: nil, action: nil)
     private var isMuted = UserDefaults.standard.bool(forKey: "gameWindowMuted")
@@ -474,36 +479,31 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let container = NSView()
         container.translatesAutoresizingMaskIntoConstraints = false
         webView.translatesAutoresizingMaskIntoConstraints = false
-        let reload = NSButton(title: "刷新", target: self, action: #selector(reloadPage))
-        reload.translatesAutoresizingMaskIntoConstraints = false
-        visionButton.target = self
-        visionButton.action = #selector(toggleObservation)
-        visionButton.translatesAutoresizingMaskIntoConstraints = false
-        sampleLabel.addItems(withTitles: ["标题", "大厅", "战斗", "选卡", "结算", "菜单"])
-        sampleLabel.translatesAutoresizingMaskIntoConstraints = false
-        saveButton.target = self
-        saveButton.action = #selector(saveSample)
-        saveButton.translatesAutoresizingMaskIntoConstraints = false
-        stepButton.target = self
-        stepButton.action = #selector(testVisualClick)
-        stepButton.translatesAutoresizingMaskIntoConstraints = false
+        stagePicker.addItems(withTitles: VisualStage.names)
+        if let saved = UserDefaults.standard.string(forKey: "selectedStage"), VisualStage.names.contains(saved) {
+            stagePicker.selectItem(withTitle: saved)
+        }
+        stagePicker.toolTip = "选择刷关地图；未解锁的关卡会停止并提示"
         runButton.target = self
         runButton.action = #selector(toggleRun)
-        runButton.translatesAutoresizingMaskIntoConstraints = false
-        accessButton.target = self
-        accessButton.action = #selector(openAccessibilitySettings)
-        accessButton.translatesAutoresizingMaskIntoConstraints = false
-        status.translatesAutoresizingMaskIntoConstraints = false
+        runButton.toolTip = "无限刷所选关卡，直到点击停止或遇到异常"
+        stopButton.target = self
+        stopButton.action = #selector(userStop)
+        stopButton.isEnabled = false
+        let more = NSPopUpButton(frame: .zero, pullsDown: true)
+        more.addItem(withTitle: "更多")
+        for (title, action) in [("刷新游戏", #selector(reloadPage)), ("辅助使用权限", #selector(openAccessibilitySettings))] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            more.menu?.addItem(item)
+        }
+        // Developer sampling controls are intentionally absent from the user toolbar.
+        sampleLabel.addItems(withTitles: ["标题", "大厅", "战斗", "选卡", "结算", "菜单"])
         status.lineBreakMode = .byTruncatingMiddle
-        container.addSubview(webView)
-        container.addSubview(status)
-        container.addSubview(visionButton)
-        container.addSubview(sampleLabel)
-        container.addSubview(saveButton)
-        container.addSubview(stepButton)
-        container.addSubview(runButton)
-        container.addSubview(accessButton)
-        container.addSubview(reload)
+        for view in [webView, status, stagePicker, runButton, stopButton, more] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+        }
         NSLayoutConstraint.activate([
             webView.topAnchor.constraint(equalTo: container.topAnchor),
             webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
@@ -511,22 +511,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             webView.bottomAnchor.constraint(equalTo: status.topAnchor, constant: -8),
             status.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
             status.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -9),
-            status.trailingAnchor.constraint(equalTo: visionButton.leadingAnchor, constant: -10),
-            visionButton.trailingAnchor.constraint(equalTo: sampleLabel.leadingAnchor, constant: -6),
-            visionButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            sampleLabel.widthAnchor.constraint(equalToConstant: 76),
-            sampleLabel.trailingAnchor.constraint(equalTo: saveButton.leadingAnchor, constant: -5),
-            sampleLabel.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            saveButton.trailingAnchor.constraint(equalTo: stepButton.leadingAnchor, constant: -5),
-            saveButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            stepButton.trailingAnchor.constraint(equalTo: runButton.leadingAnchor, constant: -5),
-            stepButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            runButton.trailingAnchor.constraint(equalTo: accessButton.leadingAnchor, constant: -5),
+            status.trailingAnchor.constraint(equalTo: stagePicker.leadingAnchor, constant: -10),
+            stagePicker.widthAnchor.constraint(equalToConstant: 170),
+            stagePicker.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            stagePicker.trailingAnchor.constraint(equalTo: runButton.leadingAnchor, constant: -8),
             runButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            accessButton.trailingAnchor.constraint(equalTo: reload.leadingAnchor, constant: -5),
-            accessButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            reload.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
-            reload.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            runButton.trailingAnchor.constraint(equalTo: stopButton.leadingAnchor, constant: -8),
+            stopButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            stopButton.trailingAnchor.constraint(equalTo: more.leadingAnchor, constant: -8),
+            more.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            more.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
         ])
         window.contentView = container
         webView.load(URLRequest(url: gameURL))
@@ -537,7 +531,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
-    @objc private func reloadPage() { webView.reload() }
+    @objc private func reloadPage() { stopRun("已刷新游戏"); webView.reload() }
+
+    @objc private func userStop() { stopRun("已停止操作；游戏本身不会自动暂停") }
 
     @objc private func openAccessibilitySettings() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
@@ -549,8 +545,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     @objc private func toggleRun() {
-        if runActive { stopRun("用户暂停") ; return }
+        guard !runActive else { return }
+        selectedStage = stagePicker.titleOfSelectedItem ?? VisualStage.names[0]
+        UserDefaults.standard.set(selectedStage, forKey: "selectedStage")
+        stageConfirmed = false
+        sessionGeneration += 1
         runActive = true
+        stagePicker.isEnabled = false
+        runButton.isEnabled = false
+        stopButton.isEnabled = true
         if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .none }
         flowEvents = []
         flowLogURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples/flow-\(Int(Date().timeIntervalSince1970*1000)).json")
@@ -589,18 +592,26 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lastAction = ""
         actionAt = Date()
         pickerSince = nil
-        runButton.title = "停止刷关"
+        runButton.title = "运行中"
         if !observing { toggleObservation() }
-        status.stringValue = "准备刷普隆德拉原野 · 最多 2 局"
+        status.stringValue = "准备刷\(selectedStage) · 无限循环"
+        traceFlow("selected stage: \(selectedStage); repeat: unlimited")
     }
 
     private func stopRun(_ reason: String) {
         traceFlow("\(ISO8601DateFormatter().string(from: Date())) stopped: \(reason)")
         runActive = false
+        sessionGeneration += 1
+        observing = false
+        timer?.invalidate(); timer = nil
+        visionButton.title = "视觉观察：关"
+        stagePicker.isEnabled = true
+        runButton.isEnabled = true
+        stopButton.isEnabled = false
         if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .suspend }
         if let activity = runActivity { ProcessInfo.processInfo.endActivity(activity); runActivity = nil }
         releaseMovement()
-        runButton.title = "刷原野 2 局"
+        runButton.title = "开始"
         status.stringValue = "已停止：\(reason)"
     }
 
@@ -740,7 +751,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 healthState = VisualHealthState()
                 lootRecovery = VisualLootRecovery()
                 lastAction = ""
-                if completedRuns >= 2 { stopRun("两局流程已结束；通关需检查结算证据"); return }
+                stageConfirmed = false
+                traceFlow("completed runs: \(completedRuns); continuing unlimited loop")
             }
             if all.contains("選擇大廳") && all.contains("單人大廳") {
                 lobbyRecoverySince = nil
@@ -753,13 +765,17 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             } else { returnToCaptain(observations) }
         case .menu:
             if all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
+                guard stageConfirmed else { stopRun("请先返回选关页面，再点击开始"); return }
                 runOrigin = "fresh"
                 act("前往野外", observations: observations) { $0.contains("前往野外") || $0.contains("前征野外") }
-            } else if all.contains("普隆德拉原野") && all.contains("出發") {
-                if VisualStage.pronteraSelected(observations) {
+            } else if all.contains(selectedStage) && all.contains("出發") {
+                if VisualStage.isUnavailable(observations, name: selectedStage) {
+                    stopRun("\(selectedStage)尚未解锁或尚未开放")
+                } else if VisualStage.isSelected(observations, name: selectedStage) {
+                    stageConfirmed = true
                     act("出發", observations: observations) { $0 == "出發" }
                 } else {
-                    act("选择普隆德拉原野", observations: observations) { $0.contains("普隆德拉原野") }
+                    act("选择\(selectedStage)", observations: observations) { $0.contains(self.selectedStage) }
                 }
             } else {
                 // A modal transition may expose only half the next menu to OCR.
@@ -862,7 +878,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "run-\(Int(Date().timeIntervalSince1970 * 1000)).json"
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
-        let record = RunRecord(stage: "普隆德拉原野", date: ISO8601DateFormatter().string(from: Date()),
+        let record = RunRecord(stage: selectedStage, date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
                                codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
         do {
@@ -962,9 +978,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         guard observing, !pending, webView.url?.host == gameURL.host else { return }
         pending = true
         let frameStartedAt = Date()
+        let generation = sessionGeneration
         webView.takeSnapshot(with: nil) { [weak self] image, error in
             guard let self else { return }
-            guard self.observing, let image,
+            guard self.observing, self.sessionGeneration == generation else { self.pending = false; return }
+            guard let image,
                   let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                 self.pending = false
                 self.releaseMovement()
@@ -979,6 +997,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations)) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
+                    guard self.observing, self.sessionGeneration == generation else { return }
                     self.frameLatency = Date().timeIntervalSince(frameStartedAt)
                     self.frameGap = Date().timeIntervalSince(self.previousFrameAt)
                     self.previousFrameAt = Date()

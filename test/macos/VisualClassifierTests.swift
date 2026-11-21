@@ -5,6 +5,10 @@ import Foundation
   precondition(VisualScene.classify([obs("返回普隆德拉 裝備分數 職業 天賦點數")]) == .characterPanel)
   precondition(VisualScene.classify([obs("返回普隆德拉")]) == .unknown)
   precondition(VisualScene.classify([obs("暫離 沒有動作 已離開遊戲 接受 返回普隆德拉 裝備分數 職業")]) == .away)
+  precondition(!VisualStage.isSelected([obs("普隆德拉原野 普隆德拉地下水道 斐揚洞穴")],name:"斐揚洞穴"), "List presence must not authorize departing to another stage")
+  precondition(VisualStage.isSelected([obs("普隆德拉地下水道 MVP Golden Thief Bug"),obs("Lv 9–12 可挑戰 普隆德拉地下水道")],name:"普隆德拉地下水道"))
+  precondition(VisualStage.isUnavailable([obs("斐揚洞穴 MVP Moonlight Flower 未解鎖")],name:"斐揚洞穴"))
+  precondition(!VisualStage.isUnavailable([obs("普隆德拉地下水道 可挑戰"),obs("斐揚洞穴 未解鎖")],name:"普隆德拉地下水道"))
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }

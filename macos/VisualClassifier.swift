@@ -272,6 +272,17 @@ enum VisualWallet {
 
 // A stage name in the left list does not prove it is the active detail panel.
 enum VisualStage {
+    static let names = ["普隆德拉原野", "普隆德拉地下水道", "失事輪", "柏伊亞嵐島", "斐揚森林", "斐揚洞穴", "普隆德拉城"]
+    static func isUnavailable(_ observations: [TextObservation], name: String) -> Bool {
+        observations.contains { $0.text.contains(name) && ($0.text.contains("未解鎖") || $0.text.contains("即將推出")) }
+    }
+    static func isSelected(_ observations: [TextObservation], name: String) -> Bool {
+        let text = observations.map(\.text).joined(separator: " ")
+        // Both the left stage list and the selected detail pane show its name.
+        return text.components(separatedBy: name).count >= 3 ||
+            (name == names[0] && pronteraSelected(observations))
+    }
+
     static func pronteraSelected(_ observations: [TextObservation]) -> Bool {
         let text = observations.map(\.text).joined(separator: " ")
         return text.contains("普隆德拉南方") || (text.contains("Eclipse") && text.contains("Toad") && text.contains("Mastering"))

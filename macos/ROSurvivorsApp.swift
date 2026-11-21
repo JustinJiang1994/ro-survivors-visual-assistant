@@ -122,13 +122,22 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         for key in changes.up { sendKey(key, down: false) }
     }
 
+    private func navigationPosition(_ observations: [TextObservation]) -> String? {
+        guard selectedStage == "普隆德拉地下水道" else { return VisualPosition.read(observations) }
+        // Map-space units are internal navigation coordinates, not sewer HUD
+        // world coordinates. Use the same transform for all map-based targets.
+        guard let marker=perception.minimapPlayer else { return nil }
+        let p=VisualMap.world(marker)
+        return "(\(Int(p.x.rounded())),\(Int(p.y.rounded())))"
+    }
     private func moveFromFrame(_ observations: [TextObservation]) {
         guard let window, window.isVisible, !window.isMiniaturized else {
             stopRun("移动需要游戏窗口保持显示")
             return
         }
         // Coordinates are read from rendered text, never game objects.
-        let position = VisualPosition.read(observations)
+        let dungeon = selectedStage == "普隆德拉地下水道"
+        let position = navigationPosition(observations)
         guard let position else { releaseMovement(); return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
         lastPosition = position
@@ -144,7 +153,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let health = VisualHealth.fraction(observations)
         healthState.observe(health)
         let retreatTarget = victoryLoot ? nil : damageRetreat.observe(health: health, world: world, at: Date())
-        let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
+        let desiredCorners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
+        let corners = desiredCorners.map { goal -> (Double,Double) in
+            if dungeon, let p=perception.terrain?.reachableGoal(from:world,near:[goal.0,goal.1]) {return (p[0],p[1])}
+            return goal
+        }
         var key: CGKeyCode = 2
         if world.count == 2 {
             if hypot(corners[patrolCorner].0-world[0],corners[patrolCorner].1-world[1]) < 4 {
@@ -278,6 +291,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // safety override must not look like a missing minimap detection.
         lootDiagnostic = [
             "position": position,
+            "positionSource": dungeon ? "minimap navigation space" : "HUD world coordinates",
             "visibleChestCount": String(perception.chests.count),
             "pendingBossChestCount": String(bossLoot.pending.count),
             "wallet": money.map { String($0) }.joined(separator: ","),
@@ -418,7 +432,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return hypot(target.x-world[0],target.y-world[1]) < 12
         } == true
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
-            keepNearCenter: !victoryLoot, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion)
+            keepNearCenter: !victoryLoot && !dungeon, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -435,8 +449,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             positionTrail.append((now,x,y))
             positionTrail.removeAll { now.timeIntervalSince($0.0) > 3.2 }
             lowDisplacement = VisualMotion.isStalled(positionTrail)
-            if (x < 80 && key == 0) || (x > 320 && key == 2) { key = y < 200 ? 13 : 1 }
-            if (y < 80 && key == 1) || (y > 320 && key == 13) { key = x < 200 ? 2 : 0 }
+            if !dungeon && ((x < 80 && key == 0) || (x > 320 && key == 2)) { key = y < 200 ? 13 : 1 }
+            if !dungeon && ((y < 80 && key == 1) || (y > 320 && key == 13)) { key = x < 200 ? 2 : 0 }
         }
         if (stationaryFrames >= 6 || lowDisplacement) && Date() > recoveryUntil {
             positionTrail.removeAll()
@@ -444,7 +458,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             failedHeadings.removeAll { Date().timeIntervalSince($0.0) > 12 }
             if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: preferred, world: world, keepNearCenter: !victoryLoot, excludingDirection: stalledDirection,
+                preferred: preferred, world: world, keepNearCenter: !victoryLoot && !dungeon, excludingDirection: stalledDirection,
                 failedDirections: failedHeadings.map { $0.1 })
             recoveryUntil = Date().addingTimeInterval(1)
         }
@@ -452,7 +466,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // Re-evaluate every new frame: a recovery heading is not a lease
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: recoveryDirection, world: world, keepNearCenter: !victoryLoot, excludingDirection: stalledDirection,
+                preferred: recoveryDirection, world: world, keepNearCenter: !victoryLoot && !dungeon, excludingDirection: stalledDirection,
                 failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 })
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {
@@ -978,7 +992,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let bossLabels = observations.filter { $0.x > 0.25 && $0.x < 0.75 && $0.y > 0.76 && $0.y < 0.86 }
             let bossName: String? = ["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { name in bossLabels.contains { $0.text.contains(name) } }
                 ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)
-            let currentWorld = VisualPosition.read(observations)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
+            let currentWorld = navigationPosition(observations)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
             for event in bossLoot.observe(boss:bossName,chests:perception.chests,world:currentWorld,
                 price:VisualWallet.read(observations, knownChestPrice: lastChestCost).last,now:Date(),location:perception.minimapBoss) { traceFlow(event) }
             if !victoryLoot && !VisualVictory.isLootPhase(observations),
@@ -1018,7 +1032,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .picker:
             if all.contains("寶箱") && all.contains("選擇一件") {
                 groundChestMemory = VisualGroundChestMemory()
-                let world = (VisualPosition.read(observations) ?? lastPosition)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
+                let world = (navigationPosition(observations) ?? lastPosition)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
                 for event in bossLoot.noteChestPicker(world:world) { traceFlow(event) }
             }
             enteredBattle = true
@@ -1197,11 +1211,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 return
             }
             let wasLooting = self.victoryLoot
+            let dungeon = self.selectedStage == "普隆德拉地下水道"
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
                 let scene = VisualScene.classify(observations)
                 let textRects = VisualOcclusion.battleRects(observations)
-                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations)) : BattlePerception()
+                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing, self.sessionGeneration == generation else { return }

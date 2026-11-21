@@ -51,6 +51,15 @@ import AppKit
   for tick in 3..<7 { _ = locatedTracker.observe(boss:nil,chests:[wrongOldBox,bossDot!],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick))) }
   precondition(locatedTracker.records.count == 1 && locatedTracker.records[0].sourceVerified,
     "Only the candidate near independently observed death region can get boss attribution")
+  let sewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-truncated-hud.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let sewer=VisualBattle.inspect(sewerImage,dungeon:true)
+  precondition(sewer.minimapPlayer != nil,"Sewer player arrow must supply navigation position")
+  let sewerStart=VisualMap.world(sewer.minimapPlayer!)
+  let sewerGoal=sewer.terrain!.reachableGoal(from:[sewerStart.x,sewerStart.y],near:[200,200])
+  precondition(sewerGoal != nil,"Sewer corridors must have a reachable patrol destination")
+  let sewerRoute=sewer.terrain!.route(from:[sewerStart.x,sewerStart.y],to:sewerGoal!)
+  precondition(sewerRoute != nil && sewerRoute!.count>3,"Maze route must leave the observed corner through floor cells")
+  precondition(sewerRoute!.allSatisfy{sewer.terrain!.cost(world:$0)<99},"Maze route must not cross black walls")
   let gearURL = samplingURL.deletingLastPathComponent().appendingPathComponent("victory-equipment-glow.png")
   let gearImage = NSImage(contentsOf:gearURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let bannerMask = CGRect(x:0.26,y:0.29,width:0.49,height:0.07)

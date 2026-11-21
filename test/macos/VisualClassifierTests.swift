@@ -2,6 +2,12 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  struct SewerFrame: Decodable { let observations: [TextObservation] }
+  let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  let sewerHUD=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL)).observations
+  precondition(VisualPosition.read(sewerHUD)==nil,"Fixture must reproduce clipped coordinate failure")
+  precondition(VisualScene.classify(sewerHUD) == .battle,"Sewer HUD remains battle when coordinates are clipped")
+  precondition(VisualScene.classify(sewerHUD.filter{ !$0.text.contains(":") }) != .battle,"Truncated-heading fallback needs independent timer")
   precondition(VisualScene.classify([obs("返回普隆德拉 裝備分數 職業 天賦點數")]) == .characterPanel)
   precondition(VisualScene.classify([obs("返回普隆德拉")]) == .unknown)
   precondition(VisualScene.classify([obs("暫離 沒有動作 已離開遊戲 接受 返回普隆德拉 裝備分數 職業")]) == .away)

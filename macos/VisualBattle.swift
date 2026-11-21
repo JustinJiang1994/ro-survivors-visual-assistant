@@ -287,7 +287,7 @@ enum VisualMapChestLid {
 }
 
 enum VisualBattle {
-    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false) -> BattlePerception {
+    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false, dungeon: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
         var bytes = [UInt8](repeating: 0, count: w*h*4)
         let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -349,7 +349,7 @@ enum VisualBattle {
             else if b > 90 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
-        result.terrain = VisualTerrain.sample(bytes: bytes, width: w, height: h)
+        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon)
         if lootPhase { result.groundChests = VisualGroundChest.detect(bytes: minimapBytes, width: w, height: h, excluding: textRects) }
         if bossHUD { result.minimapBoss = VisualBossMap.detect(image) }
         if bossHUD {
@@ -734,7 +734,7 @@ struct VisualTerrain: Codable {
     let stepX: Double
     let stepY: Double
 
-    static func sample(bytes: [UInt8], width w: Int, height h: Int) -> VisualTerrain {
+    static func sample(bytes: [UInt8], width w: Int, height h: Int, dungeon: Bool = false) -> VisualTerrain {
         let n = 64, left = 0.825, top = 0.078, spanX = 0.15, spanY = 0.204
         var costs: [Int] = []
         for y in 0..<n { for x in 0..<n {
@@ -747,7 +747,12 @@ struct VisualTerrain: Codable {
             }}
             samples.sort()
             let light = samples[samples.count/2]
-            costs.append(light < 70 ? 99 : 1+max(0,(190-light)/25))
+            if dungeon {
+                let i=(py*w+px)*4, r=Int(bytes[i]), g=Int(bytes[i+1]), b=Int(bytes[i+2])
+                // Sewer floor is dim grey; the black void and green exterior
+                // are not corridors. Outdoor brightness costs reject this floor.
+                costs.append(light >= 35 && max(r,max(g,b))-min(r,min(g,b)) <= 28 ? 1 : 99)
+            } else { costs.append(light < 70 ? 99 : 1+max(0,(190-light)/25)) }
         }}
         return VisualTerrain(width:n,height:n,costs:costs,
             minX:2275.4708*left-1846.4293,maxY:493.4274-1561.5654*top,
@@ -763,6 +768,25 @@ struct VisualTerrain: Codable {
     }
     func cost(world: [Double]) -> Int { index(world:world).map { costs[$0] } ?? 99 }
 
+    func reachableGoal(from start: [Double], near goal: [Double]) -> [Double]? {
+        guard let raw=index(world:start) else { return nil }
+        let sx=raw%width, sy=raw/width
+        let starts = (max(0,sy-2)...min(height-1,sy+2)).flatMap { y in
+            (max(0,sx-2)...min(width-1,sx+2)).map { y*width+$0 }
+        }.filter { costs[$0]<99 }
+        guard let source=starts.min(by: { abs($0%width-sx)+abs($0/width-sy)<abs($1%width-sx)+abs($1/width-sy) }) else { return nil }
+        var queue=[source],seen:Set<Int>=[source],cursor=0,best=source
+        func distance(_ i:Int)->Double {let p=point(i);return hypot(p[0]-goal[0],p[1]-goal[1])}
+        while cursor<queue.count {
+            let i=queue[cursor];cursor+=1
+            if distance(i)<distance(best){best=i}
+            for (dx,dy) in [(0,1),(0,-1),(1,0),(-1,0)] {
+                let x=i%width+dx,y=i/width+dy,j=y*width+x
+                if x>=0 && x<width && y>=0 && y<height && costs[j]<99 && seen.insert(j).inserted {queue.append(j)}
+            }
+        }
+        return point(best)
+    }
     func route(from start: [Double], to goal: [Double]) -> [[Double]]? {
         guard let rawStart=index(world:start), let rawGoal=index(world:goal) else { return nil }
         // The player/chest marker can cover a cell; snap only to a nearby

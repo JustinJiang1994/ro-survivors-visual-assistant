@@ -24,6 +24,9 @@ import AppKit
                     shouldInterpolate:interpolate,intent:image.renderingIntent)!
                 return VisualBattle.inspect(raw,excluding:excludeBanner ? masks : [],lootPhase:true)
             }
+            let overlapping = inspectRaw("minimap-chest-magnet-overlap.png",excludeBanner:false)
+            precondition(overlapping.chests.contains { abs($0.x-832.5/920)<0.003 && abs($0.y-114.5/617)<0.003 },
+                "Magnet-overlapped middle chest must survive gold-component fragmentation")
             let directChest = inspectRaw("victory-ground-chest.png",excludeBanner:false)
             precondition(directChest.groundChests.count == 1 && abs(directChest.groundChests[0].x-0.365)<0.02,
                 "Native snapshots and PNG replay must agree on ground chest position")
@@ -47,6 +50,10 @@ import AppKit
             "Occluded chest cues must not become targets")
         for name in ["victory-gold-coins.png","tan-road-no-enemies.png","victory-banner-runtime.png"] {
             precondition(inspect(name).groundChests.isEmpty, "Coins, road and banner cannot become ground chests: \(name)")
+        }
+        for name in ["minimap-no-chest.png","tan-road-no-enemies.png"] {
+            let image = NSImage(contentsOf:fixtures.appendingPathComponent(name))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+            precondition(VisualMapChestLid.detect(image).isEmpty,"Map terrain and player arrow must not match chest lids")
         }
         print("Runtime OCR/vision victory-mask integration passed")
     }

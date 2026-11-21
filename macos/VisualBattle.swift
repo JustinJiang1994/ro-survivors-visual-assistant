@@ -137,6 +137,39 @@ enum VisualGroundChest {
     }
 }
 
+// A chest lid stays partly visible when a magnet covers the lower icon.
+// Match its three fixed UI rows at 920px, independently of map terrain colors.
+enum VisualMapChestLid {
+    static func detect(_ image: CGImage) -> [VisualTarget] {
+        let w = 920, h = Int(Double(image.height)*920/Double(image.width))
+        var bytes = [UInt8](repeating:0,count:w*h*4)
+        let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h)); return true
+        }
+        guard rendered else { return [] }
+        var matches: [(VisualTarget,Int)] = []
+        for y in Int(Double(h)*0.075)..<Int(Double(h)*0.29) { for x in 755..<892 {
+            var error = 0
+            for dy in 0..<3 { for dx in 0..<10 {
+                let color = dy == 0 || dx == 0 || dx == 9 ? (93,61,19) : (dy == 1 ? (210,161,48) : (150,109,33))
+                let i = ((y+dy)*w+x+dx)*4
+                error += abs(Int(bytes[i])-color.0)+abs(Int(bytes[i+1])-color.1)+abs(Int(bytes[i+2])-color.2)
+            }}
+            if error < 22*90 {
+                matches.append((VisualTarget(x:(Double(x)+4.5)/Double(w),y:(Double(y)+3.5)/Double(h),pixels:30),error))
+            }
+        }}
+        var found: [VisualTarget] = []
+        for (target,_) in matches.sorted(by: { $0.1 < $1.1 }) {
+            if !found.contains(where: { hypot(($0.x-target.x)*Double(w),($0.y-target.y)*Double(h)) < 5 }) { found.append(target) }
+        }
+        return found
+    }
+}
+
 enum VisualBattle {
     static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
@@ -326,6 +359,11 @@ enum VisualBattle {
                 if bluePoles >= 2 {
                     result.magnets.append(target)
                 } else if result.minimapPlayer == nil || n > result.minimapPlayer!.pixels { result.minimapPlayer = target }
+            }
+        }
+        for lid in VisualMapChestLid.detect(image) {
+            if !result.chests.contains(where: { hypot(($0.x-lid.x)*920,($0.y-lid.y)*Double(image.height)*920/Double(image.width)) < 6 }) {
+                result.chests.append(lid)
             }
         }
         // Tiny gold fragments attached to the player arrow are not new chests.

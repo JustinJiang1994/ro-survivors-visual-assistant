@@ -24,6 +24,12 @@ import Foundation
   struct PickerTransition: Decodable { let observations: [TextObservation] }
   let transitionURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/picker-transition-numbers.json")
   let transition = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:transitionURL))
+  let receiptURL = transitionURL.deletingLastPathComponent().appendingPathComponent("reward-receipt-ocr.json")
+  let receipt = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:receiptURL)).observations
+  precondition(VisualScene.classify(receipt) == .rewardReceipt, "Reward receipt must mask the live battle HUD")
+  precondition(!VisualScene.rewardReceipt.requiresChangingFrames)
+  precondition(VisualScene.classify(receipt.filter { $0.text != "接受" }) != .rewardReceipt, "Do not act without a visible receipt button")
+  precondition(VisualScene.classify([obs("你的上一局 接受")]) != .rewardReceipt, "Generic accept buttons are not reward receipt authorization")
   let difficultyURL = transitionURL.deletingLastPathComponent().appendingPathComponent("difficulty-low-confidence.json")
   let noisyDifficulty = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:difficultyURL)).observations
   for i in 0..<5 { precondition(VisualDifficulty.row(noisyDifficulty,index:i)?.value == 100) }

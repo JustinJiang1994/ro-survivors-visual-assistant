@@ -884,6 +884,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // cancel, refresh or spam login while its queue is progressing.
             actionAt = Date()
             status.stringValue = "服务器已满 · 保持当前排队，入场后自动继续"
+        case .rewardReceipt:
+            act("确认上一局战利品已补发", observations: observations) { $0.trimmingCharacters(in: .whitespacesAndNewlines) == "接受" }
         case .away:
             act("确认闲置返回首页", observations: observations) { $0 == "接受" }
         case .expiredRun:

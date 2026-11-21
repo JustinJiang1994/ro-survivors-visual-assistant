@@ -186,8 +186,20 @@ enum VisualBattle {
                 let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
                 let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
                 if width >= 3 && width <= 18 && height >= 2 && height <= 8 && Double(width) >= Double(height)*1.3 {
-                    result.drops.append(target)
-                    result.equipmentDrops.append(target)
+                    // Lingering spell rings break into small horizontal pieces
+                    // after downsampling. Their surrounding white arc is much
+                    // brighter than an isolated ground-item shadow/glow.
+                    var nearbyBrightPixels = 0
+                    for yy in max(0,ys.min()!-6)...min(h-1,ys.max()!+6) {
+                        for xx in max(0,xs.min()!-6)...min(w-1,xs.max()!+6) {
+                            let i = (yy*w+xx)*4
+                            if min(bytes[i],min(bytes[i+1],bytes[i+2])) > 220 { nearbyBrightPixels += 1 }
+                        }
+                    }
+                    if nearbyBrightPixels < 12 {
+                        result.drops.append(target)
+                        result.equipmentDrops.append(target)
+                    }
                 }
             }
             else if kind == 3 && n >= 70 && n < 1500 { result.threats.append(target) }

@@ -811,7 +811,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             sendKey(key, down: false)
             sent = true
         } else { sent = clickVisual(target) }
-        if sent { traceFlow("\(ISO8601DateFormatter().string(from: Date())) action: \(name)"); actionAttempts += 1; lastAction = name; actionAt = Date(); status.stringValue = "已发送 \(name)，等待画面确认" }
+        if sent {
+            traceFlow("\(ISO8601DateFormatter().string(from: Date())) action: \(name)")
+            actionAttempts += 1; lastAction = name; actionAt = Date()
+            // Chained chests/upgrades can remain in picker for many seconds.
+            // Give the next card its own OCR/animation window after each input;
+            // act() still independently bounds retries on an unchanged card.
+            if name.hasPrefix("选卡 ") { pickerSince = actionAt }
+            status.stringValue = "已发送 \(name)，等待画面确认"
+        }
         else { stopRun("无法发送 \(name)") }
     }
 

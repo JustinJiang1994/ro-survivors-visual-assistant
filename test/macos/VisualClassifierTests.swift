@@ -21,6 +21,13 @@ import Foundation
   precondition(sliderSearch.next(current:250,target:125)! < firstClick)
   for _ in 0..<12 { _ = sliderSearch.next(current:100,target:125) }
   precondition(sliderSearch.next(current:100,target:125) == nil)
+  struct PickerTransition: Decodable { let observations: [TextObservation] }
+  let transitionURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/picker-transition-numbers.json")
+  let transition = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:transitionURL))
+  precondition(MageCardPolicy.choose(transition.observations) == nil, "Damage numbers between chained upgrade cards must not trigger a selection")
+  precondition(!VisualPickerText.isCardText("173"))
+  precondition(!VisualPickerText.isCardText("T78"))
+  precondition(VisualPickerText.isCardText("未知裝備 +3"))
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }

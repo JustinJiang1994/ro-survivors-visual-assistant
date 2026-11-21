@@ -188,6 +188,7 @@ enum MageCardPolicy {
         // rarity label, then a concrete card text inside the picker body.
         let candidates = observations.filter {
             $0.y > 0.18 && $0.y < 0.70 && $0.x > 0.10 && $0.x < 0.90 && $0.text.count > 2 &&
+            VisualPickerText.isCardText($0.text) &&
             !$0.text.contains("選擇") && !$0.text.contains("選一張") &&
             !["GMT", "維護", "伺服器", "Beta", "update", "Maint", "minutes", "take about"].contains(where: $0.text.contains)
         }
@@ -319,5 +320,15 @@ struct VisualDifficultySearch {
         let next = target == 100 ? low : (low+high)/2
         last = next; attempts += 1
         return next
+    }
+}
+
+// During chained upgrades, floating damage digits remain visible before the
+// next cards animate in. They must never become a fallback column selection.
+enum VisualPickerText {
+    static func isCardText(_ text: String) -> Bool {
+        let hasHan = text.unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
+        let letters = text.unicodeScalars.filter { (65...90).contains($0.value) || (97...122).contains($0.value) }.count
+        return hasHan || letters >= 3
     }
 }

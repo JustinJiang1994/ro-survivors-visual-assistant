@@ -546,14 +546,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         webView = WKWebView(frame: .zero, configuration: configuration)
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 650),
-                              styleMask: [.titled, .closable, .miniaturizable],
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "RO Survivors 视觉助手"
         // Normal window by default; the user can opt into pinning.
         window.level = .normal
         window.center()
         window.minSize = NSSize(width: 920, height: 650)
-        window.maxSize = window.minSize
+        // Allow inspection at larger sizes; retain the calibrated initial size.
         super.init(window: window)
         window.delegate = self
         let pinButton = NSButton(checkboxWithTitle: "置顶", target: self, action: #selector(togglePin(_:)))

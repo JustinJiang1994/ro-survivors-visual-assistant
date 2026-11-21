@@ -43,6 +43,13 @@ enum VisualMap {
 // Near-chest search time belongs to uninterrupted local pursuit, not time
 // spent retreating elsewhere. Keep a small hysteresis for the spiral radius.
 enum VisualLootPriority {
+    static func chestRank(_ chest: VisualTarget, pending: [VisualTarget], finalBossPending: [VisualTarget],
+                          victory: Bool, baseline: [VisualTarget]?) -> Int {
+        if victory && finalBossPending.contains(where: { VisualBossLootTracker.same($0,chest) }) { return 0 }
+        if pending.contains(where: { VisualBossLootTracker.same($0,chest) }) { return 1 }
+        if victory, let baseline, !baseline.contains(where: { VisualBossLootTracker.same($0,chest) }) { return 2 }
+        return 3
+    }
     static func canApproachChest(victory: Bool, hasLooseDrops: Bool, affordable: Bool) -> Bool {
         // When no local loot is visible, use the short victory window to close
         // distance to a known chest even before delayed gold reaches the wallet.
@@ -786,7 +793,12 @@ struct VisualBossLootTracker {
             return events
         }
         let newMarkers = chests.filter { chest in
-            !baseline.contains { Self.same($0,chest) } && !records.contains { Self.same($0.marker,chest) }
+            !baseline.contains { Self.same($0,chest) } && !records.contains {
+                // A confirmed collected box cannot permanently reserve its
+                // location across different bosses. Keep pending/uncertain
+                // targets and this encounter's records deduplicated.
+                Self.same($0.marker,chest) && ($0.status != "collected" || $0.boss == activeBoss)
+            }
         }
         // A picker transition or the player arrow can briefly obscure a box.
         // Require repeated sightings, but do not require adjacent battle frames.

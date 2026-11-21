@@ -28,6 +28,12 @@ import AppKit
   func mapMarker(_ x: Double,_ y: Double) -> VisualTarget {
       VisualTarget(x:(x+1846.4293)/2275.4708,y:(493.4274-y)/1561.5654,pixels:10)
   }
+  let confirmedMVP = mapMarker(222,219), inferredOldBox = mapMarker(222,161)
+  let confirmedRank = VisualLootPriority.chestRank(confirmedMVP,pending:[confirmedMVP],finalBossPending:[confirmedMVP],victory:true,baseline:[])
+  let inferredRank = VisualLootPriority.chestRank(inferredOldBox,pending:[confirmedMVP],finalBossPending:[confirmedMVP],victory:true,baseline:[])
+  precondition(confirmedRank < inferredRank,"Confirmed MVP drop must replace a remembered box inferred from an incomplete baseline")
+  precondition(VisualLootPriority.chestRank(confirmedMVP,pending:[],finalBossPending:[],victory:false,baseline:[]) == 3,
+      "Baseline differences cannot become combat boss targets")
   let associated = VisualGroundChest.destination([groundOld,groundBoss], player:pickupPlayer,
       world:[210,212],selected:mapMarker(207,213))
   precondition(associated?.x == groundBoss.x, "Selected boss box must beat nearer old box")
@@ -76,6 +82,16 @@ import AppKit
   _ = tracker.noteChestPicker(world:[chestWorld.x,chestWorld.y])
   _ = tracker.observe(boss:nil,chests:[oldChest],world:[chestWorld.x,chestWorld.y],price:57,now:bossTestStart.addingTimeInterval(12))
   precondition(tracker.records[0].status == "collected")
+  var reusedLocation = tracker
+  for tick in 13..<17 { _ = reusedLocation.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(reusedLocation.records.count == 1,"Same encounter must not duplicate a briefly reappearing collected marker")
+  for tick in 20..<24 { _ = reusedLocation.observe(boss:nil,chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  for tick in 30..<33 { _ = reusedLocation.observe(boss:"波利之王",chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  for tick in 33..<37 { _ = reusedLocation.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(reusedLocation.records.count == 2 && reusedLocation.records[1].boss == "波利之王" && reusedLocation.records[1].status == "pending",
+      "A different boss can drop a new chest at the confirmed-empty location of an earlier collected chest")
+  precondition(reusedLocation.records[0].status == "collected" && !reusedLocation.records[1].pickerSeen,
+      "Historical pickup proof must never transfer to the replacement chest")
   let finalChest = VisualTarget(x:0.93,y:0.24,pixels:12)
   for tick in 30..<33 { _ = tracker.observe(boss:"波利之王",chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
   for tick in 33..<36 { _ = tracker.observe(boss:nil,chests:[oldChest,finalChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }

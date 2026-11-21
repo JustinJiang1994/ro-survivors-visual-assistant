@@ -201,14 +201,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         let money = VisualWallet.read(observations, knownChestPrice: lastChestCost)
-        func newBossChest(_ chest: VisualTarget) -> Bool {
-            if bossLoot.pending.contains(where: { VisualBossLootTracker.same($0,chest) }) { return true }
-            guard victoryLoot, let baseline = chestsBeforeMVP else { return false }
-            return !baseline.contains { hypot($0.x-chest.x,($0.y-chest.y)*0.67) < 0.004 }
+        let finalBossPending = bossLoot.records.filter { $0.status == "pending" && $0.boss == "波利之王" }.map(\.marker)
+        func chestRank(_ chest: VisualTarget) -> Int {
+            VisualLootPriority.chestRank(chest, pending: bossLoot.pending, finalBossPending: finalBossPending,
+                victory: victoryLoot, baseline: chestsBeforeMVP)
         }
         let affordableChest = money.count == 2 && money[0] >= money[1]
-        let hasNewBossChest = affordableChest && (perception.chests + bossLoot.pending).contains(where: newBossChest)
-        if hasNewBossChest, let old = rememberedChest, !newBossChest(old) { rememberedChest = nil }
+        let bestChestRank = (perception.chests + bossLoot.pending).map(chestRank).min() ?? 3
+        let hasNewBossChest = affordableChest && bestChestRank < 3
+        if hasNewBossChest, let old = rememberedChest, chestRank(old) > bestChestRank { rememberedChest = nil }
         if money.count == 2 {
             let cost = money[1]
             chestCostFrames = candidateChestCost == cost ? chestCostFrames+1 : 1
@@ -224,7 +225,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if Date().timeIntervalSince(chestSeenAt) > 90 { rememberedChest = nil }
             if rememberedChest == nil, let seen = (perception.chests + bossLoot.pending).min(by: {
                 let a = VisualMap.world($0), b = VisualMap.world($1)
-                if newBossChest($0) != newBossChest($1) { return newBossChest($0) }
+                if chestRank($0) != chestRank($1) { return chestRank($0) < chestRank($1) }
                 // A newly appeared marker is stronger evidence than a guessed
                 // sprite death coordinate. Otherwise search the last MVP region.
                 let anchor = victoryLoot ? (lastMVPRegion ?? (world[0],world[1])) : (world[0],world[1])

@@ -24,6 +24,7 @@ struct BattlePerception: Codable {
     var threats: [VisualTarget] = []
     var blueThreats: [VisualTarget] = []
     var drops: [VisualTarget] = []
+    var equipmentDrops: [VisualTarget] = []
     var minimapPlayer: VisualTarget?
     var chests: [VisualTarget] = []
     var magnets: [VisualTarget] = []
@@ -80,7 +81,8 @@ enum VisualBattle {
                 || (nx > 0.34 && nx < 0.66 && ny > 0.78) { continue }
             if bossHUD && nx > 0.25 && nx < 0.75 && ny < 0.26 { continue }
             if textRects.contains(where: { $0.contains(CGPoint(x: nx, y: ny)) }) { continue }
-            if lootPhase && r > 210 && g > 135 && g < 225 && b < 140 && r > g*11/10 && g > b*14/10 { mask[y*w+x] = 9 }
+            if lootPhase && min(r,min(g,b)) > 170 && max(r,max(g,b))-min(r,min(g,b)) < 30 { mask[y*w+x] = 12 }
+            else if lootPhase && r > 210 && g > 135 && g < 225 && b < 140 && r > g*11/10 && g > b*14/10 { mask[y*w+x] = 9 }
             else if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if r > 170 && g > 145 && b < 100 && g > b*2 { mask[y*w+x] = 10 }
             else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
@@ -178,6 +180,16 @@ enum VisualBattle {
                 let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
                 if width <= 10 && height <= 10 && width >= 2 && height >= 2 { result.drops.append(target) }
             }
+            else if kind == 12 && n >= 8 && n <= 100 {
+                // Compact horizontal white/cyan ground glow beneath equipment.
+                // This target exists only after victory, never during combat.
+                let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
+                let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
+                if width >= 3 && width <= 18 && height >= 2 && height <= 8 && Double(width) >= Double(height)*1.3 {
+                    result.drops.append(target)
+                    result.equipmentDrops.append(target)
+                }
+            }
             else if kind == 3 && n >= 70 && n < 1500 { result.threats.append(target) }
             else if kind == 6 && n >= 60 && n < 2000 {
                 let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
@@ -246,6 +258,7 @@ enum VisualBattle {
             // not collectible ground gems. Loot inside this footprint is
             // already within contact range and needs no navigation target.
             result.drops.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
+            result.equipmentDrops.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
             result.threats.removeAll { abs($0.x-player.x) < 0.035 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
             // Compare ground immediately ahead. Minimap rays span many world
             // units and cannot resolve a tree trunk beside the character.

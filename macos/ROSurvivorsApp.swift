@@ -334,7 +334,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if victoryLoot {
             // Victory has no living enemies: do not flee lingering spell colors,
             // patrol, or preserve a stale chest-search heading during the short loot timer.
-            if hasNewBossChest && movementReason.contains("小地图宝箱") {
+            if let player = perception.player, let gear = perception.equipmentDrops.min(by: {
+                hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
+            }) {
+                let dx = gear.x-player.x, dy = (gear.y-player.y)*0.67
+                key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+                secondary = diagonal(dx,dy,key); plannedPrimary = key
+                movementReason = "战后拾取：优先地面装备光圈"
+            } else if hasNewBossChest && movementReason.contains("小地图宝箱") {
                 movementReason = "战后拾取：优先头目战后新增宝箱"
             } else if let player = perception.player, let drop = perception.drops.min(by: {
                 hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)

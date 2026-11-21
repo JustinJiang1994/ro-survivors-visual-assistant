@@ -14,6 +14,13 @@ import AppKit
   precondition(liveMap.chests.contains { abs($0.x-0.893)<0.004 && abs($0.y-0.184)<0.004 }, "Visible chest must survive WebKit snapshot downsampling")
   precondition(liveMap.chests.count == replayMap.chests.count, "Live and replay minimap detection must agree")
   for (a,b) in zip(liveMap.chests,replayMap.chests) { precondition(a.x == b.x && a.y == b.y && a.pixels == b.pixels) }
+  let gearURL = samplingURL.deletingLastPathComponent().appendingPathComponent("victory-equipment-glow.png")
+  let gearImage = NSImage(contentsOf:gearURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let bannerMask = CGRect(x:0.26,y:0.29,width:0.49,height:0.07)
+  let gearLoot = VisualBattle.inspect(gearImage,excluding:[bannerMask],lootPhase:true)
+  precondition(!gearLoot.equipmentDrops.contains { bannerMask.contains(CGPoint(x:$0.x,y:$0.y)) }, "Victory banner text must stay excluded from equipment targets")
+  precondition(VisualBattle.inspect(gearImage).equipmentDrops.isEmpty, "Equipment glow pursuit must remain disabled during combat")
+  precondition(gearLoot.equipmentDrops.contains { abs($0.x-0.582)<0.012 && abs($0.y-0.486)<0.012 }, "White equipment ground glow must be a post-victory pickup target")
   let bossTestStart = Date(timeIntervalSince1970:1000)
   // Replay the observed MVP timeline: two sightings separated by a chained
   // picker/empty minimap, with the actual coordinates from the saved frames.
@@ -128,6 +135,7 @@ import AppKit
   precondition(!victory.chests.contains { abs($0.x-0.9065)<0.002 && abs($0.y-0.213)<0.002 }, "Gold player-arrow fragment is not a new boss chest")
   precondition(victory.chests.contains { abs($0.x-0.8993)<0.002 && abs($0.y-0.2193)<0.01 }, "Nearby genuine chest remains visible")
   let gold = VisualBattle.inspect(images[17],lootPhase:true)
+  precondition(!VisualBattle.inspect(images[7],lootPhase:true).equipmentDrops.contains { $0.x < 0.30 && $0.y > 0.40 && $0.y < 0.70 }, "Bare tan road region must not create equipment glow targets")
   let toast = CGRect(x:0.27,y:0.33,width:0.46,height:0.085)
   let hidden = VisualBattle.inspect(images[19],excluding:[toast])
   precondition(hidden.threats.contains { $0.x > 0.35 && $0.x < 0.41 && $0.y > 0.51 && $0.y < 0.56 }, "Yellow enemy bar through canopy must produce a threat")

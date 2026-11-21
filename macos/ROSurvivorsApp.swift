@@ -38,6 +38,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastSurfaceRecovery = Date.distantPast
     private var lastBattlePixels: Data?
     private var battlePixelsChangedAt = Date()
+    private var bossLoot = VisualBossLootTracker()
     private var victoryLoot = false
     private var chestsBeforeMVP: [VisualTarget]?
     private var lastMVPRegion: (Double,Double)?
@@ -200,10 +201,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         let money = VisualWallet.read(observations)
         func newBossChest(_ chest: VisualTarget) -> Bool {
+            if bossLoot.pending.contains(where: { VisualBossLootTracker.same($0,chest) }) { return true }
             guard victoryLoot, let baseline = chestsBeforeMVP else { return false }
             return !baseline.contains { hypot($0.x-chest.x,($0.y-chest.y)*0.67) < 0.004 }
         }
-        let hasNewBossChest = money.count == 2 && money[0] >= money[1] && perception.chests.contains(where: newBossChest)
+        let hasNewBossChest = money.count == 2 && money[0] >= money[1] && (perception.chests + bossLoot.pending).contains(where: newBossChest)
         if hasNewBossChest, let old = rememberedChest, !newBossChest(old) { rememberedChest = nil }
         if money.count == 2 {
             let cost = money[1]
@@ -218,7 +220,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         if world.count == 2 {
             if Date().timeIntervalSince(chestSeenAt) > 90 { rememberedChest = nil }
-            if rememberedChest == nil, let seen = perception.chests.min(by: {
+            if rememberedChest == nil, let seen = (perception.chests + bossLoot.pending).min(by: {
                 let a = VisualMap.world($0), b = VisualMap.world($1)
                 if newBossChest($0) != newBossChest($1) { return newBossChest($0) }
                 // A newly appeared marker is stronger evidence than a guessed
@@ -649,6 +651,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         chosenCards = []
         survivalFoundation = []; pendingFoundation = []
         victoryLoot = false
+        bossLoot = VisualBossLootTracker()
         chestsBeforeMVP = nil
         lastMVPRegion = nil
         movementStep = 0
@@ -890,6 +893,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 else { status.stringValue = "等待选关画面完整显示" }
             }
         case .battle:
+            let bossName: String? = VisualBoss.isPresent(observations) ?
+                (["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { all.contains($0) } ?? "头目") : nil
+            let currentWorld = VisualPosition.read(observations)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
+            for event in bossLoot.observe(boss:bossName,chests:perception.chests,world:currentWorld,
+                price:VisualWallet.read(observations).last,now:Date()) { traceFlow(event) }
             if !victoryLoot && !VisualVictory.isLootPhase(observations),
                observations.contains(where: { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }) {
                 if chestsBeforeMVP == nil { chestsBeforeMVP = perception.chests }
@@ -925,6 +933,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             lastAction = ""
             pickerSince = nil
         case .picker:
+            if all.contains("寶箱") && all.contains("選擇一件") {
+                let world = (VisualPosition.read(observations) ?? lastPosition)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
+                for event in bossLoot.noteChestPicker(world:world) { traceFlow(event) }
+            }
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
@@ -983,7 +995,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "run-\(Int(Date().timeIntervalSince1970 * 1000)).json"
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
-        let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, date: ISO8601DateFormatter().string(from: Date()),
+        let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, bossLoot: bossLoot.records, date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
                                codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
         do {
@@ -1157,7 +1169,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     // resolution; ordinary combat keeps the five-second cadence.
                     let finalBoss = observations.contains { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }
                     let lootEvidence = self.victoryLoot || VisualVictory.isLootPhase(observations)
-                    let captureInterval: Double = lootEvidence ? 0.4 : (finalBoss ? 1 : 5)
+                    let captureInterval: Double = lootEvidence || self.bossLoot.trackingTransition ? 0.4 : (finalBoss || VisualBoss.isPresent(observations) ? 1 : 5)
                     let shouldCapture = self.runActive && (Date().timeIntervalSince(self.lastCapture) >= captureInterval || (scene != .battle && scene != self.lastEvidenceScene))
                     self.lastEvidenceScene = scene
                     self.advanceRun(scene: scene, observations: observations)
@@ -1216,6 +1228,7 @@ private struct SampleRecord: Encodable {
 private struct RunRecord: Encodable {
     let stage: String
     let difficulty: [Int]
+    let bossLoot: [BossLootRecord]
     let date: String
     let resultText: [String]
     let chosenCards: [String]

@@ -1,6 +1,29 @@
 import AppKit
 @main struct Regression {
  static func main() {
+  let bossTestStart = Date(timeIntervalSince1970:1000)
+  let oldChest = VisualTarget(x:0.90,y:0.20,pixels:12)
+  let newChest = VisualTarget(x:0.92,y:0.22,pixels:12)
+  var tracker = VisualBossLootTracker()
+  for tick in 0..<3 { _ = tracker.observe(boss:"日蝕",chests:[oldChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  _ = tracker.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(3))
+  precondition(tracker.pending.isEmpty,"One dropped HUD frame must not register a boss chest")
+  _ = tracker.observe(boss:"日蝕",chests:[oldChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(4))
+  for tick in 5..<8 { _ = tracker.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:30,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(tracker.records.count == 1 && tracker.records[0].boss == "日蝕")
+  precondition(tracker.pending.count == 1,"A miniboss chest must persist independently of MVP loot phase")
+  for tick in 8..<12 { _ = tracker.observe(boss:nil,chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(tracker.records[0].status == "pending","Missing marker or wallet change alone is not pickup proof")
+  precondition(tracker.noteChestPicker(world:[0,0]).isEmpty,"A distant chest picker must not confirm this target")
+  let chestWorld = VisualMap.world(newChest)
+  _ = tracker.noteChestPicker(world:[chestWorld.x,chestWorld.y])
+  _ = tracker.observe(boss:nil,chests:[oldChest],world:[chestWorld.x,chestWorld.y],price:57,now:bossTestStart.addingTimeInterval(12))
+  precondition(tracker.records[0].status == "collected")
+  let finalChest = VisualTarget(x:0.93,y:0.24,pixels:12)
+  for tick in 30..<33 { _ = tracker.observe(boss:"波利之王",chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  for tick in 33..<36 { _ = tracker.observe(boss:nil,chests:[oldChest,finalChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(tracker.records.count == 2 && tracker.records[1].boss == "波利之王")
+  precondition(tracker.pending.count == 1,"Next boss must preserve earlier pickup history without retargeting it")
   let paths=CommandLine.arguments.dropFirst()
   precondition(paths.count == 27)
   let images=paths.map { NSImage(contentsOfFile:$0)!.cgImage(forProposedRect:nil, context:nil,hints:nil)! }

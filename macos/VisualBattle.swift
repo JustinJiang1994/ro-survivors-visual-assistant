@@ -534,3 +534,89 @@ struct VisualTerrain: Codable {
         return path.dropFirst().first { hypot($0[0]-start[0],$0[1]-start[1])>=8 } ?? path.last
     }
 }
+
+struct BossLootRecord: Codable {
+    let boss: String
+    let marker: VisualTarget
+    let detectedAt: Date
+    var status = "pending"
+    var pickerSeen = false
+    var priceBefore: Int?
+    var proof: String?
+}
+
+// Associate new minimap markers with a disappearing boss HUD, not the player's
+// location. A HUD dropout alone is not a kill or a successful pickup.
+struct VisualBossLootTracker {
+    private(set) var records: [BossLootRecord] = []
+    private var activeBoss: String?
+    private var baseline: [VisualTarget] = []
+    private var bossFrames = 0
+    private var absentFrames = 0
+    private var absentSince: Date?
+    private var candidates: [(VisualTarget,Int)] = []
+    private var missing: [Int:Int] = [:]
+    static func same(_ a: VisualTarget, _ b: VisualTarget) -> Bool {
+        hypot(a.x-b.x,(a.y-b.y)*0.67) < 0.004
+    }
+    var pending: [VisualTarget] { records.filter { $0.status == "pending" }.map(\.marker) }
+    var trackingTransition: Bool { absentSince != nil }
+    mutating func observe(boss: String?, chests: [VisualTarget], world: [Double], price: Int?, now: Date) -> [String] {
+        var events: [String] = []
+        for i in records.indices where records[i].status == "pending" {
+            let seen = chests.contains { Self.same($0,records[i].marker) }
+            missing[i] = seen ? 0 : (missing[i] ?? 0)+1
+            let location = VisualMap.world(records[i].marker)
+            let near = world.count == 2 && hypot(world[0]-location.x,world[1]-location.y) < 12
+            if records[i].pickerSeen && near && (missing[i] ?? 0) >= 3,
+               let old = records[i].priceBefore, let price, price > old {
+                records[i].status = "collected"
+                records[i].proof = "nearby chest picker, higher chest price, marker absent in three battle frames"
+                events.append("boss loot collected: \(records[i].boss) at \(Int(location.x)),\(Int(location.y))")
+            } else if now.timeIntervalSince(records[i].detectedAt) > 120 && (missing[i] ?? 0) >= 5 {
+                records[i].status = "unverified_missing"
+                events.append("boss loot unverified: \(records[i].boss); marker missing without complete pickup evidence")
+            }
+        }
+        if let boss {
+            if activeBoss != boss {
+                activeBoss = boss; baseline = chests; bossFrames = 0
+                events.append("boss loot baseline: \(boss); \(chests.count) existing markers")
+            }
+            bossFrames += 1; absentFrames = 0; absentSince = nil; candidates = []
+            for chest in chests where !baseline.contains(where: { Self.same($0,chest) }) { baseline.append(chest) }
+            return events
+        }
+        guard let activeBoss, bossFrames >= 2 else { return events }
+        absentFrames += 1
+        if absentSince == nil { absentSince = now }
+        if absentFrames == 3 { events.append("boss HUD absent: \(activeBoss); watching for new chest markers") }
+        guard now.timeIntervalSince(absentSince!) <= 20 else {
+            if !records.contains(where: { $0.boss == activeBoss && $0.detectedAt >= absentSince! }) {
+                events.append("boss loot unverified: \(activeBoss); no confirmed new marker after HUD disappeared")
+            }
+            self.activeBoss = nil; candidates = []; absentSince = nil
+            return events
+        }
+        let newMarkers = chests.filter { chest in
+            !baseline.contains { Self.same($0,chest) } && !records.contains { Self.same($0.marker,chest) }
+        }
+        candidates = newMarkers.map { chest in (chest,(candidates.first { Self.same($0.0,chest) }?.1 ?? 0)+1) }
+        for (marker,count) in candidates where count >= 2 && absentFrames >= 3 {
+            records.append(BossLootRecord(boss:activeBoss,marker:marker,detectedAt:now,priceBefore:price))
+            let location = VisualMap.world(marker)
+            events.append("boss loot target: \(activeBoss) new marker at \(Int(location.x)),\(Int(location.y)); pickup pending")
+        }
+        return events
+    }
+    mutating func noteChestPicker(world: [Double]) -> [String] {
+        guard world.count == 2 else { return [] }
+        let near = records.indices.filter { i in
+            let p = VisualMap.world(records[i].marker)
+            return records[i].status == "pending" && hypot(p.x-world[0],p.y-world[1]) < 12
+        }
+        guard near.count == 1, let i = near.first, !records[i].pickerSeen else { return [] }
+        records[i].pickerSeen = true
+        return ["boss loot chest interaction: \(records[i].boss); awaiting price and marker confirmation"]
+    }
+}

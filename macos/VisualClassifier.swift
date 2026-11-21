@@ -216,6 +216,16 @@ enum VisualOcclusion {
         }.map { CGRect(x:$0.x-0.008,y:1-$0.y-$0.height-0.008,width:$0.width+0.016,height:$0.height+0.016) }
     }
 
+    static func battleRects(_ observations: [TextObservation]) -> [CGRect] {
+        announcementRects(observations) + damageNumberRects(observations) + victoryRects(observations)
+    }
+
+    static func victoryRects(_ observations: [TextObservation]) -> [CGRect] {
+        observations.filter {
+            $0.y > 0.2 && $0.y < 0.8 && $0.text.contains("勝利") && $0.text.contains("拾取")
+        }.map { CGRect(x:$0.x-0.012,y:1-$0.y-$0.height-0.012,width:$0.width+0.024,height:$0.height+0.024) }
+    }
+
     static func announcementRects(_ observations: [TextObservation]) -> [CGRect] {
         let lines = observations.filter { item in
             item.y > 0.2 && item.y < 0.8 &&

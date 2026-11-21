@@ -1157,7 +1157,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
                 let scene = VisualScene.classify(observations)
-                let textRects = VisualOcclusion.announcementRects(observations) + VisualOcclusion.damageNumberRects(observations)
+                let textRects = VisualOcclusion.battleRects(observations)
                 let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations)) : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false

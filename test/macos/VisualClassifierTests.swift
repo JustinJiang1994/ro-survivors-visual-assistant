@@ -32,6 +32,11 @@ import Foundation
   let missingValue = noisyDifficulty.filter { !($0.text == "100%" && $0.y < 0.52) }
   precondition(VisualDifficulty.row(missingValue,index:1) == nil, "Every fallback row needs its own percentage")
   precondition(VisualDifficulty.row(noisyDifficulty,index:5) == nil)
+  let victoryOCRURL = transitionURL.deletingLastPathComponent().appendingPathComponent("victory-banner-ocr.json")
+  let victoryOCR = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:victoryOCRURL)).observations
+  let victoryMasks = VisualOcclusion.victoryRects(victoryOCR)
+  precondition(victoryMasks.count == 1 && victoryMasks[0].contains(CGPoint(x:0.60,y:0.314)), "Runtime victory OCR mask must cover white banner glyphs")
+  precondition(!victoryMasks[0].contains(CGPoint(x:0.58,y:0.486)), "Victory mask must preserve the equipment glow below it")
   let modalURL = transitionURL.deletingLastPathComponent().appendingPathComponent("difficulty-misclassified-lobby.json")
   let noisyModal = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:modalURL)).observations
   precondition(VisualDifficulty.isPanel(noisyModal), "Departure execution must accept the same modal predicate as scene classification")

@@ -668,7 +668,9 @@ enum VisualSteering {
             }
             return value
         }
-        let candidates = directions.filter { $0.2 != excludingDirection }
+        let available = directions.filter { $0.2 != excludingDirection }
+        let unblocked = available.filter { !failedDirections.contains($0.2) }
+        let candidates = unblocked.isEmpty ? available : unblocked
         if restrictToTerrain, let terrain=perception.terrain, world.count == 2 {
             let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12) }
             if clear.contains(where: {$0.2 == preferred}) { return preferred }
@@ -685,10 +687,10 @@ enum VisualSteering {
 // A normal spell cast can pause motion for around 1.8 seconds. Recovery must
 // require a longer observed stall, otherwise it overrides safe movement on open ground.
 enum VisualMotion {
-    static func isStalled(_ trail: [(Date,Double,Double)]) -> Bool {
+    static func isStalled(_ trail: [(Date,Double,Double)], tolerance: Double = 2) -> Bool {
         guard let first = trail.first, let last = trail.last,
               last.0.timeIntervalSince(first.0) >= 2.4 else { return false }
-        return hypot(last.1-first.1,last.2-first.2) < 2
+        return hypot(last.1-first.1,last.2-first.2) < tolerance
     }
 }
 

@@ -323,6 +323,8 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
+  precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),103,102)],tolerance:6), "Sewer arrow rotation jitter must not count as walking")
+  precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)],tolerance:6), "Actual sewer movement must clear the stall detector")
   var lootRecovery = VisualLootRecovery()
   precondition(lootRecovery.allowsPursuit(retreating:false,critical:false,at:start))
   precondition(!lootRecovery.allowsPursuit(retreating:true,critical:false,at:start.addingTimeInterval(1)))

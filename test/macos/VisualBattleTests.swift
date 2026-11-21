@@ -339,6 +339,8 @@ import AppKit
   var wallCosts = [Int](repeating:1,count:25)
   for y in 0..<4 { wallCosts[y*5+2]=99 }
   let wall = VisualTerrain(width:5,height:5,costs:wallCosts,minX:0,maxY:5,stepX:1,stepY:1)
+  precondition(!wall.clearSegment(from:[0.5,4.5],dx:1,dy:0,distance:4), "An open endpoint beyond a thin wall must not permit crossing")
+  precondition(wall.clearSegment(from:[0.5,4.5],dx:0,dy: -1,distance:4), "An open corridor remains traversable")
   let detour = wall.route(from:[0.5,4.5],to:[4.5,4.5])!
   precondition(detour.contains { $0[1] == 0.5 }, "Route must use the wall opening instead of the direct blocked segment")
   precondition(detour.allSatisfy { wall.cost(world:$0)<99 }, "Every routed cell must be traversable")

@@ -507,6 +507,17 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             secondary = nil
             movementReason = "头目冲锋预告：垂直冲锋方向躲避"
         }
+        if dungeon {
+            let proposed=Set([Optional(key),secondary].compactMap {$0})
+            let constrained=VisualSteering.choose(perception,preferred:proposed,world:world,
+                keepNearCenter:false,restrictToTerrain:true)
+            if constrained != proposed {
+                let ordered=constrained.sorted()
+                key=ordered[0]; secondary=ordered.count>1 ? ordered[1] : nil
+                plannedPrimary=key
+                movementReason="下水道最终通道约束："+movementReason
+            }
+        }
         if key != lastMovementKey { directionUntil = Date().addingTimeInterval(1.2) }
         lastMovementKey = key
         movementStep += 1

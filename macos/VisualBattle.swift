@@ -607,7 +607,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = []) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -668,7 +668,12 @@ enum VisualSteering {
             }
             return value
         }
-        return directions.filter { $0.2 != excludingDirection }.max { score($0) < score($1) }?.2 ?? preferred
+        let candidates = directions.filter { $0.2 != excludingDirection }
+        if restrictToTerrain, let terrain=perception.terrain, world.count == 2 {
+            let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12) }
+            if !clear.isEmpty { return clear.max { score($0)<score($1) }!.2 }
+        }
+        return candidates.max { score($0) < score($1) }?.2 ?? preferred
     }
 }
 
@@ -767,6 +772,20 @@ struct VisualTerrain: Codable {
         [minX+(Double(index%width)+0.5)*stepX,maxY-(Double(index/width)+0.5)*stepY]
     }
     func cost(world: [Double]) -> Int { index(world:world).map { costs[$0] } ?? 99 }
+
+    // Check intermediate cells too: an open endpoint can lie beyond a wall.
+    // Ignore only the arrow's current cell; keep the fallback steering when
+    // every direction is obscured, so a map marker cannot freeze movement.
+    func clearSegment(from start:[Double], dx:Double, dy:Double, distance:Double) -> Bool {
+        guard let origin=index(world:start) else { return false }
+        let steps=max(1,Int(ceil(distance/(min(stepX,stepY)*0.4))))
+        for step in 1...steps {
+            let d=distance*Double(step)/Double(steps)
+            guard let cell=index(world:[start[0]+dx*d,start[1]+dy*d]) else {return false}
+            if cell != origin && costs[cell]>=99 {return false}
+        }
+        return true
+    }
 
     func reachableGoal(from start: [Double], near goal: [Double]) -> [Double]? {
         guard let raw=index(world:start) else { return nil }

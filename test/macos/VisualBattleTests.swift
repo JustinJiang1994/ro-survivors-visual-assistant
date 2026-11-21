@@ -158,6 +158,11 @@ import AppKit
   let blockedExit = VisualBattle.inspect(images[22],excluding:[CGRect(x:0.27,y:0.33,width:0.46,height:0.085)],bossHUD:true)
   let safeExits = blockedExit.hazards.compactMap { VisualSteering.hazardExit(blockedExit,$0) }
   precondition(!safeExits.isEmpty && !safeExits.contains(13), "Red-circle escape must not run north into the visible pursuing pack")
+  // Real victory trace: 965 coins, 487 chest cost, two known markers and
+  // loose gems kept overriding chest navigation for the entire loot window.
+  precondition(VisualLootPriority.pursueChest(victory:true, hasLooseDrops:true, affordable:965 >= 487))
+  precondition(!VisualLootPriority.pursueChest(victory:true, hasLooseDrops:true, affordable:96 >= 377))
+  precondition(VisualLootPriority.pursueChest(victory:false, hasLooseDrops:true, affordable:true))
   var approach = VisualChestApproach()
   let approachStart = Date(timeIntervalSince1970: 1000)
   precondition(!approach.update(distance: 6, pursuing: true, at: approachStart))

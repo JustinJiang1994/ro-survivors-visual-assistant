@@ -206,7 +206,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             guard victoryLoot, let baseline = chestsBeforeMVP else { return false }
             return !baseline.contains { hypot($0.x-chest.x,($0.y-chest.y)*0.67) < 0.004 }
         }
-        let hasNewBossChest = money.count == 2 && money[0] >= money[1] && (perception.chests + bossLoot.pending).contains(where: newBossChest)
+        let affordableChest = money.count == 2 && money[0] >= money[1]
+        let hasNewBossChest = affordableChest && (perception.chests + bossLoot.pending).contains(where: newBossChest)
         if hasNewBossChest, let old = rememberedChest, !newBossChest(old) { rememberedChest = nil }
         if money.count == 2 {
             let cost = money[1]
@@ -235,7 +236,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 chestSearchIndex = 0
                 chestSearchStepAt = Date()
             }
-            let pursuingChest = !urgent && pursueMapLoot && (!victoryLoot || perception.drops.isEmpty || hasNewBossChest)
+            let pursuingChest = !urgent && pursueMapLoot && VisualLootPriority.pursueChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
                 && money.count >= 2 && money[0] >= money[1]
             let chestDistance = rememberedChest.map { chest -> Double in
                 let target = VisualMap.world(chest)
@@ -350,8 +351,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
                 secondary = diagonal(dx,dy,key); plannedPrimary = key
                 movementReason = "战后拾取：优先地面装备光圈"
-            } else if hasNewBossChest && movementReason.contains("小地图宝箱") {
-                movementReason = "战后拾取：优先头目战后新增宝箱"
+            } else if movementReason.contains("小地图宝箱") {
+                movementReason = hasNewBossChest ? "战后拾取：优先头目战后新增宝箱" : "战后拾取：优先可购买宝箱"
             } else if let player = perception.player, let drop = perception.drops.min(by: {
                 hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
             }) {

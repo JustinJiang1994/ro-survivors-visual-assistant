@@ -87,6 +87,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastEvidenceScene: VisualScene?
     private var lastPlayer: VisualTarget?
     private var playerSeenAt = Date.distantPast
+    private var lootDiagnostic: [String: String] = [:]
     private var movementReason = "baseline"
     private var recoveryUntil = Date.distantPast
     private var recoveryDirection = Set<UInt16>()
@@ -259,6 +260,27 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 plannedPrimary = key; secondary = diagonal(dx,dy,key)
                 movementReason = searching ? "小地图宝箱：近点搜索第\(chestSearchIndex)步" : "小地图宝箱：持续前往(\(Int(target.x)),\(Int(target.y)))"
             }
+        }
+        // Record pickup gates separately from the final steering reason: a
+        // safety override must not look like a missing minimap detection.
+        lootDiagnostic = [
+            "position": position,
+            "visibleChestCount": String(perception.chests.count),
+            "pendingBossChestCount": String(bossLoot.pending.count),
+            "wallet": money.map { String($0) }.joined(separator: ","),
+            "urgent": String(urgent),
+            "damageRetreat": String(retreatTarget != nil),
+            "criticalHealth": String(healthState.critical),
+            "recoveryAllowsPursuit": String(pursueMapLoot),
+            "victoryLoot": String(victoryLoot),
+            "bossChestPriority": String(hasNewBossChest),
+            "pickupPlan": movementReason
+        ]
+        if let chest = rememberedChest {
+            let target = VisualMap.world(chest)
+            lootDiagnostic["targetWorld"] = "\(target.x),\(target.y)"
+            lootDiagnostic["targetMarker"] = "\(chest.x),\(chest.y)"
+            lootDiagnostic["targetAgeSeconds"] = String(Date().timeIntervalSince(chestSeenAt))
         }
         // A nearby magnet recovers experience already left behind. Do not let
         // a farther affordable chest hide that opportunity indefinitely.
@@ -674,6 +696,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         playerSeenAt = .distantPast
         perception = BattlePerception()
         movementReason = "baseline"
+        lootDiagnostic = [:]
         recoveryUntil = .distantPast
         recoveryDirection = []
         stalledDirection = []
@@ -986,6 +1009,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
             let decision = ["reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
+            if scene == .battle {
+                try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)
+            }
             if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
                 try png.write(to: directory.appendingPathComponent(name + ".png"), options: .atomic)
             }

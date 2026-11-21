@@ -397,7 +397,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         let preferred = Set([Optional(key), secondary].compactMap { $0 })
-        let steered = VisualSteering.choose(perception, preferred: preferred, world: world, keepNearCenter: !victoryLoot)
+        // A canopy is visual occlusion, not proof of a blocking trunk. Near
+        // a known post-victory chest, try the goal heading; measured stalls
+        // still invoke normal obstacle-aware recovery below.
+        let closeVictoryChest = victoryLoot && world.count == 2 && rememberedChest.map {
+            let target = VisualMap.world($0)
+            return hypot(target.x-world[0],target.y-world[1]) < 12
+        } == true
+        let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
+            keepNearCenter: !victoryLoot, avoidVisualOcclusion: !closeVictoryChest)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]

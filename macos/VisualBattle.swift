@@ -496,7 +496,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = []) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = []) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -528,18 +528,18 @@ enum VisualSteering {
             // better: rewarding it indefinitely starves ranged kills of XP
             // pickup and overwhelms the intended route with perpetual fleeing.
             value += min(nearest,0.10)*12
-            if perception.groundClearance.count == 8, let index = directions.firstIndex(where: { $0.2 == keys }) {
+            if avoidVisualOcclusion && perception.groundClearance.count == 8, let index = directions.firstIndex(where: { $0.2 == keys }) {
                 let brightest = perception.groundClearance.max() ?? 0
                 // Ordinary grass is about 40 luminance below the dirt road.
                 // Penalize stronger contrast, not every step off the bright road.
                 value -= min(2.5,max(0,brightest-perception.groundClearance[index]-45)/60)
-            } else if perception.minimapClearance.count == 4 {
+            } else if avoidVisualOcclusion && perception.minimapClearance.count == 4 {
                 let mapKeys: [UInt16] = [0,2,13,1]
                 let clearance = mapKeys.indices.filter { keys.contains(mapKeys[$0]) }
                     .map { perception.minimapClearance[$0] }.min() ?? 180
                 value -= max(0,155-clearance)/45
             }
-            if world.count == 2, let terrain = perception.terrain {
+            if avoidVisualOcclusion, world.count == 2, let terrain = perception.terrain {
                 let ahead = terrain.cost(world: [world[0]+dx*12,world[1]-dy*12])
                 if ahead >= 99 { value -= 4 }
             }

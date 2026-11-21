@@ -55,6 +55,13 @@ import AppKit
             let image = NSImage(contentsOf:fixtures.appendingPathComponent(name))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
             precondition(VisualMapChestLid.detect(image).isEmpty,"Map terrain and player arrow must not match chest lids")
         }
+        let canopyImage = NSImage(contentsOf:fixtures.appendingPathComponent("victory-chest-canopy.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+        var canopy = VisualBattle.inspect(canopyImage,lootPhase:true)
+        canopy.threats = []; canopy.hazards = []; canopy.blueThreats = []
+        precondition(VisualSteering.choose(canopy,preferred:[0],world:[174,233],keepNearCenter:false) != [0],
+            "Saved missed chest frame reproduces the canopy steering override")
+        precondition(VisualSteering.choose(canopy,preferred:[0],world:[174,233],keepNearCenter:false,avoidVisualOcclusion:false) == [0],
+            "Close victory pickup must try moving through the canopy toward its known target")
         print("Runtime OCR/vision victory-mask integration passed")
     }
 }

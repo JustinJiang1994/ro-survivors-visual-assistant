@@ -237,7 +237,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 chestSearchStepAt = Date()
             }
             let pursuingChest = !urgent && pursueMapLoot && VisualLootPriority.pursueChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
-                && money.count >= 2 && money[0] >= money[1]
+                && VisualLootPriority.canApproachChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
             let chestDistance = rememberedChest.map { chest -> Double in
                 let target = VisualMap.world(chest)
                 return hypot(target.x-world[0],target.y-world[1])
@@ -352,7 +352,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 secondary = diagonal(dx,dy,key); plannedPrimary = key
                 movementReason = "战后拾取：优先地面装备光圈"
             } else if movementReason.contains("小地图宝箱") {
-                movementReason = hasNewBossChest ? "战后拾取：优先头目战后新增宝箱" : "战后拾取：优先可购买宝箱"
+                movementReason = hasNewBossChest ? "战后拾取：优先头目战后新增宝箱" : (affordableChest ? "战后拾取：优先可购买宝箱" : "战后拾取：靠近已知宝箱等待金币")
             } else if let player = perception.player, let drop = perception.drops.min(by: {
                 hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
             }) {

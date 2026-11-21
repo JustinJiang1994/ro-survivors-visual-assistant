@@ -42,6 +42,11 @@ enum VisualMap {
 // Near-chest search time belongs to uninterrupted local pursuit, not time
 // spent retreating elsewhere. Keep a small hysteresis for the spiral radius.
 enum VisualLootPriority {
+    static func canApproachChest(victory: Bool, hasLooseDrops: Bool, affordable: Bool) -> Bool {
+        // When no local loot is visible, use the short victory window to close
+        // distance to a known chest even before delayed gold reaches the wallet.
+        affordable || (victory && !hasLooseDrops)
+    }
     static func pursueChest(victory: Bool, hasLooseDrops: Bool, affordable: Bool) -> Bool {
         // Coins/experience must not consume the entire 15-second window while
         // a known affordable chest is waiting, even if its boss attribution is unknown.

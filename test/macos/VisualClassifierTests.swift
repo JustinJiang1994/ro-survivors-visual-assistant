@@ -24,6 +24,14 @@ import Foundation
   struct PickerTransition: Decodable { let observations: [TextObservation] }
   let transitionURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/picker-transition-numbers.json")
   let transition = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:transitionURL))
+  let difficultyURL = transitionURL.deletingLastPathComponent().appendingPathComponent("difficulty-low-confidence.json")
+  let noisyDifficulty = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:difficultyURL)).observations
+  for i in 0..<5 { precondition(VisualDifficulty.row(noisyDifficulty,index:i)?.value == 100) }
+  let missingRow = noisyDifficulty.filter { $0.text != "事件致量" }
+  precondition(VisualDifficulty.row(missingRow,index:1) == nil, "A partial panel must not authorize low-confidence labels")
+  let missingValue = noisyDifficulty.filter { !($0.text == "100%" && $0.y < 0.52) }
+  precondition(VisualDifficulty.row(missingValue,index:1) == nil, "Every fallback row needs its own percentage")
+  precondition(VisualDifficulty.row(noisyDifficulty,index:5) == nil)
   precondition(MageCardPolicy.choose(transition.observations) == nil, "Damage numbers between chained upgrade cards must not trigger a selection")
   precondition(!VisualPickerText.isCardText("173"))
   precondition(!VisualPickerText.isCardText("T78"))

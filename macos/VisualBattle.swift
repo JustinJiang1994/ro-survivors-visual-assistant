@@ -50,12 +50,27 @@ enum VisualBattle {
             return true
         }
         guard rendered else { return BattlePerception() }
+        // WebKit snapshots can disable interpolation while PNG replay enables
+        // it. Nearest-neighbour shrink splits tiny chest glyphs below the
+        // component threshold. Normalize only minimap sampling, preserving
+        // the battlefield's existing threat/terrain pixels and strategy.
+        var minimapBytes = [UInt8](repeating: 0, count: w*h*4)
+        let mapRendered = minimapBytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h,
+                bitsPerComponent: 8, bytesPerRow: w*4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        if !mapRendered { minimapBytes = bytes }
         var mask = [UInt8](repeating: 0, count: w*h)
         for y in 0..<h { for x in 0..<w {
             let nx = Double(x)/Double(w), ny = Double(y)/Double(h)
             let i = (y*w+x)*4
             let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
             if nx > 0.82 && nx < 0.98 && ny > 0.075 && ny < 0.31 {
+                let r = Int(minimapBytes[i]), g = Int(minimapBytes[i+1]), b = Int(minimapBytes[i+2])
                 if r > 155 && r > g*112/100 && g > b*16/10 && g > 90 { mask[y*w+x] = 4 }
                 else if r > 170 && ((g < 100 && b < 140) || (r > g*11/10 && b > g*85/100 && b > 50)) { mask[y*w+x] = 5 }
                 continue
@@ -181,7 +196,7 @@ enum VisualBattle {
                 for yy in max(0,ys.min()!-2)...min(h-1,ys.max()!+2) {
                     for xx in max(0,xs.min()!-2)...min(w-1,xs.max()!+2) {
                         let i=(yy*w+xx)*4
-                        let r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+                        let r=Int(minimapBytes[i]),g=Int(minimapBytes[i+1]),b=Int(minimapBytes[i+2])
                         if b > 130 && b > g*104/100 && b > r*95/100 && r > g*102/100 { bluePoles += 1 }
                     }
                 }

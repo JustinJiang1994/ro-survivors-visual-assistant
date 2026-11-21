@@ -301,7 +301,41 @@ enum VisualDifficulty {
         values.count == names.count && values.indices.allSatisfy { self.values($0).contains(values[$0]) }
     }
     static func row(_ observations: [TextObservation], index: Int) -> (label:TextObservation,valueLabel:TextObservation,value:Int)? {
-        guard let label = observations.first(where: { $0.text == names[index] && $0.confidence >= 0.4 }) else { return nil }
+        guard names.indices.contains(index) else { return nil }
+        let exact = observations.first(where: { $0.text == names[index] && $0.confidence >= 0.4 })
+        // Low-resolution Chinese OCR can substitute one glyph or report 0.3
+        // confidence. Accept it only inside a complete, aligned five-row panel.
+        var panel: [TextObservation] = []
+        if exact == nil {
+            for name in names {
+                let candidates = observations.filter {
+                    let text = $0.text.filter { !$0.isWhitespace }
+                    guard $0.confidence >= 0.25, text.count == name.count else { return false }
+                    let distances = names.map { zip(text, $0).filter { $0 != $1 }.count }
+                    let distance = zip(text, name).filter { $0 != $1 }.count
+                    return distance <= 1 && distance == distances.min()
+                        && distances.filter { $0 == distance }.count == 1
+                }
+                guard candidates.count == 1 else { return nil }
+                panel.append(candidates[0])
+            }
+            for i in 1..<panel.count {
+                let gap = panel[i-1].y - panel[i].y
+                guard abs(panel[i].x-panel[0].x) < 0.015,
+                      gap > 0.025, gap < 0.065 else { return nil }
+            }
+            for i in panel.indices {
+                let label = panel[i]
+                let values = observations.filter {
+                    abs(($0.y+$0.height/2)-(label.y+label.height/2)) < 0.012
+                        && $0.x > label.x+label.width && $0.text.contains("%") && $0.confidence >= 0.4
+                }
+                guard values.count == 1,
+                      let value = Int(values[0].text.replacingOccurrences(of:"%",with:"").trimmingCharacters(in:.whitespaces)),
+                      self.values(i).contains(value) else { return nil }
+            }
+        }
+        let label = exact ?? panel[index]
         let matches = observations.filter { abs(($0.y+$0.height/2)-(label.y+label.height/2)) < 0.012 && $0.x > label.x+label.width && $0.text.contains("%") && $0.confidence >= 0.4 }
         guard matches.count == 1, let valueLabel = matches.first,
               let value = Int(valueLabel.text.replacingOccurrences(of:"%",with:"").trimmingCharacters(in:.whitespaces)),

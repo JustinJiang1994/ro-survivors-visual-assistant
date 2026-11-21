@@ -1,6 +1,19 @@
 import AppKit
 @main struct Regression {
  static func main() {
+  let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
+  let samplingImage = NSImage(contentsOf:samplingURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  func interpolationVariant(_ enabled: Bool) -> CGImage {
+    CGImage(width:samplingImage.width,height:samplingImage.height,bitsPerComponent:samplingImage.bitsPerComponent,
+      bitsPerPixel:samplingImage.bitsPerPixel,bytesPerRow:samplingImage.bytesPerRow,space:samplingImage.colorSpace!,
+      bitmapInfo:samplingImage.bitmapInfo,provider:samplingImage.dataProvider!,decode:nil,
+      shouldInterpolate:enabled,intent:samplingImage.renderingIntent)!
+  }
+  let liveMap = VisualBattle.inspect(interpolationVariant(false))
+  let replayMap = VisualBattle.inspect(interpolationVariant(true))
+  precondition(liveMap.chests.contains { abs($0.x-0.893)<0.004 && abs($0.y-0.184)<0.004 }, "Visible chest must survive WebKit snapshot downsampling")
+  precondition(liveMap.chests.count == replayMap.chests.count, "Live and replay minimap detection must agree")
+  for (a,b) in zip(liveMap.chests,replayMap.chests) { precondition(a.x == b.x && a.y == b.y && a.pixels == b.pixels) }
   let bossTestStart = Date(timeIntervalSince1970:1000)
   let oldChest = VisualTarget(x:0.90,y:0.20,pixels:12)
   let newChest = VisualTarget(x:0.92,y:0.22,pixels:12)

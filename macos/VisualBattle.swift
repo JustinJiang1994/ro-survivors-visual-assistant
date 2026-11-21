@@ -489,7 +489,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = []) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = []) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -539,7 +539,7 @@ enum VisualSteering {
             if world.count == 2 {
                 let cx = 200-world[0], cy = world[1]-200
                 let distance = hypot(cx,cy)
-                if distance > 45 {
+                if keepNearCenter && distance > 45 {
                     // Earlier weak pull lost to terrain brightness and orbiting,
                     // carrying fresh characters into the outer tree corridors.
                     // Contact escape still outranks returning toward the center.

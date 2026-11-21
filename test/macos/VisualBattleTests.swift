@@ -35,6 +35,12 @@ import AppKit
       selected:mapMarker(245,240)) == nil, "Offscreen boss destination must not be replaced by nearby old box")
   precondition(VisualGroundChest.destination([groundOld,groundBoss],player:pickupPlayer,world:[],
       selected:nil)?.x == groundOld.x, "No selected map target retains nearest ground pickup")
+  var emptyVictory = BattlePerception()
+  emptyVictory.player = pickupPlayer
+  precondition(VisualSteering.choose(emptyVictory,preferred:[0],world:[188,248],keepNearCenter:false) == [0],
+      "Victory pickup must reach an outer chest instead of being pulled back to arena center")
+  precondition(VisualSteering.choose(emptyVictory,preferred:[0],world:[188,248]) != [0],
+      "Combat center constraint remains unchanged")
   let bossTestStart = Date(timeIntervalSince1970:1000)
   // Replay the observed MVP timeline: two sightings separated by a chained
   // picker/empty minimap, with the actual coordinates from the saved frames.

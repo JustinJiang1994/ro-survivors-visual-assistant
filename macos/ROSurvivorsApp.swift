@@ -141,7 +141,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         } else { perception.terrain = nil }
         let health = VisualHealth.fraction(observations)
         healthState.observe(health)
-        let retreatTarget = damageRetreat.observe(health: health, world: world, at: Date())
+        let retreatTarget = victoryLoot ? nil : damageRetreat.observe(health: health, world: world, at: Date())
         let corners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
         var key: CGKeyCode = 2
         if world.count == 2 {
@@ -159,7 +159,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return (primary == 0 || primary == 2) ? (dy > 0 ? 1 : 13) : (dx > 0 ? 2 : 0)
         }
         movementReason = "出生点附近循环收集"
-        let criticalHealth = retreatTarget != nil || healthState.critical
+        let criticalHealth = !victoryLoot && (retreatTarget != nil || healthState.critical)
         let lootRecovered = lootRecovery.allowsPursuit(retreating: retreatTarget != nil,
             critical: healthState.critical, at: Date())
         let pursueMapLoot = victoryLoot || lootRecovered
@@ -181,7 +181,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         // Minimap targets are visual landmarks; urgent contact overrides loot.
-        let urgent = retreatTarget != nil || VisualSteering.requiresRetreat(perception, critical: criticalHealth)
+        let urgent = !victoryLoot && (retreatTarget != nil || VisualSteering.requiresRetreat(perception, critical: criticalHealth))
         if !urgent, let player = perception.player {
             let safeDrops = perception.drops.filter { drop in
                 let dx = drop.x-player.x, dy = (drop.y-player.y)*0.67
@@ -280,7 +280,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             "wallet": money.map { String($0) }.joined(separator: ","),
             "urgent": String(urgent),
             "damageRetreat": String(retreatTarget != nil),
-            "criticalHealth": String(healthState.critical),
+            "criticalHealth": String(criticalHealth),
             "recoveryAllowsPursuit": String(pursueMapLoot),
             "victoryLoot": String(victoryLoot),
             "bossChestPriority": String(hasNewBossChest),
@@ -396,7 +396,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         let preferred = Set([Optional(key), secondary].compactMap { $0 })
-        let steered = VisualSteering.choose(perception, preferred: preferred, world: world)
+        let steered = VisualSteering.choose(perception, preferred: preferred, world: world, keepNearCenter: !victoryLoot)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -422,7 +422,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             failedHeadings.removeAll { Date().timeIntervalSince($0.0) > 12 }
             if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: preferred, world: world, excludingDirection: stalledDirection,
+                preferred: preferred, world: world, keepNearCenter: !victoryLoot, excludingDirection: stalledDirection,
                 failedDirections: failedHeadings.map { $0.1 })
             recoveryUntil = Date().addingTimeInterval(1)
         }
@@ -430,7 +430,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // Re-evaluate every new frame: a recovery heading is not a lease
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: recoveryDirection, world: world, excludingDirection: stalledDirection,
+                preferred: recoveryDirection, world: world, keepNearCenter: !victoryLoot, excludingDirection: stalledDirection,
                 failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 })
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {

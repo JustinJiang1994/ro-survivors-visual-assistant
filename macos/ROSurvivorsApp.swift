@@ -639,12 +639,67 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         status.stringValue = "请在辅助使用中开启 RO Survivors 视觉助手，然后回到本窗口"
     }
 
+    // Session counters and user settings persist; transient run state must not.
+    // Use the same initialization for an explicit Start and every automatic loop.
+    private func resetRunState() {
+        releaseMovement()
+        runOrigin = "unknown"
+        enteredBattle = false
+        resultSaved = false
+        chosenCards = []
+        survivalFoundation = []; pendingFoundation = []
+        victoryLoot = false
+        chestsBeforeMVP = nil
+        lastMVPRegion = nil
+        movementStep = 0
+        patrolCorner = 0
+        lastPosition = nil
+        positionTrail.removeAll()
+        stationaryFrames = 0
+        damageRetreat = VisualRetreat()
+        healthState = VisualHealthState()
+        lootRecovery = VisualLootRecovery()
+        rememberedChest = nil
+        chestSeenAt = .distantPast
+        chestNearSince = nil
+        chestSearchIndex = 0
+        chestSearchStepAt = .distantPast
+        lastChestCost = nil
+        candidateChestCost = nil
+        chestCostFrames = 0
+        lastPlayer = nil
+        playerSeenAt = .distantPast
+        perception = BattlePerception()
+        movementReason = "baseline"
+        recoveryUntil = .distantPast
+        recoveryDirection = []
+        stalledDirection = []
+        failedHeadings.removeAll()
+        bossDodgeUntil = .distantPast
+        bossDodgeKey = 13
+        directionUntil = .distantPast
+        lastMovementSecondaryKey = nil
+        lastMovementKey = 2
+        lastBattlePixels = nil
+        battlePixelsChangedAt = Date()
+        lastAction = ""
+        actionAttempts = 0
+        actionRecoveryUsed = false
+        actionAt = Date()
+        pickerSince = nil
+        lobbyRecoverySince = nil
+        lobbyRecoverySteps = 0
+        lobbyReentries = 0
+        menuUnclearSince = nil
+        stageConfirmed = false
+        resetDifficulty()
+        traceFlow("per-run state reset: patrol, movement leases, recovery, player, loot, selection and departure")
+    }
+
     @objc private func toggleRun() {
         guard !runActive else { return }
         selectedStage = stagePicker.titleOfSelectedItem ?? VisualStage.names[0]
         UserDefaults.standard.set(selectedStage, forKey: "selectedStage")
-        stageConfirmed = false
-        resetDifficulty()
         sessionGeneration += 1
         runActive = true
         stagePicker.isEnabled = false
@@ -656,39 +711,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         flowLogURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples/flow-\(Int(Date().timeIntervalSince1970*1000)).json")
         traceFlow("\(ISO8601DateFormatter().string(from: Date())) start automatic flow; version \(buildVersion.components(separatedBy: "\n").first ?? "unknown")")
         lastSurfaceRecovery = .distantPast
-        victoryLoot = false
-        chestsBeforeMVP = nil
-        lastMVPRegion = nil
         runActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
             reason: "RO visual battle validation")
-        lastBattlePixels = nil
-        battlePixelsChangedAt = Date()
         completedRuns = 0
-        lobbyRecoverySince = nil
-        lobbyRecoverySteps = 0
-        lobbyReentries = 0
-        menuUnclearSince = nil
-        runOrigin = "unknown"
-        chosenCards = []
-        survivalFoundation = []; pendingFoundation = []
-        movementStep = 0
-        patrolCorner = 0
-        positionTrail.removeAll()
-        failedHeadings.removeAll()
-        rememberedChest = nil
-        lastChestCost = nil
-        candidateChestCost = nil
-        chestCostFrames = 0
-        lastPosition = nil
-        stationaryFrames = 0
-        damageRetreat = VisualRetreat()
-        healthState = VisualHealthState()
-        lootRecovery = VisualLootRecovery()
-        enteredBattle = false
-        resultSaved = false
-        lastAction = ""
-        actionAt = Date()
-        pickerSince = nil
+        resetRunState()
         runButton.title = "运行中"
         if !observing { toggleObservation() }
         status.stringValue = "准备刷\(selectedStage) · 无限循环"
@@ -829,28 +855,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .lobby:
             if enteredBattle {
                 if resultSaved && runOrigin == "fresh" { completedRuns += 1 }
-                runOrigin = "unknown"
-                enteredBattle = false
-                resultSaved = false
-                chosenCards = []
-                survivalFoundation = []; pendingFoundation = []
-                victoryLoot = false
-                chestsBeforeMVP = nil
-                lastMVPRegion = nil
-                rememberedChest = nil
-                lastChestCost = nil
-                candidateChestCost = nil
-                chestCostFrames = 0
-                lastPosition = nil
-                positionTrail.removeAll()
-                failedHeadings.removeAll()
-                stationaryFrames = 0
-                damageRetreat = VisualRetreat()
-                healthState = VisualHealthState()
-                lootRecovery = VisualLootRecovery()
-                lastAction = ""
-                stageConfirmed = false
-                resetDifficulty()
+                resetRunState()
                 traceFlow("completed runs: \(completedRuns); continuing unlimited loop")
             }
             if all.contains("選擇大廳") && all.contains("單人大廳") {

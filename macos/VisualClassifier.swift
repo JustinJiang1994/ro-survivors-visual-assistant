@@ -36,7 +36,7 @@ enum VisualScene: String, Codable {
         if compact.contains("返回普隆德拉") && compact.contains("裝備分數") && (compact.contains("職業") || compact.contains("天賦點數")) { return .characterPanel }
         // The modal can lose its title and one glyph per label to OCR.
         // Its verified five-row structure still masks the plaza behind it.
-        if VisualDifficulty.names.indices.allSatisfy({ VisualDifficulty.row(observations,index:$0) != nil }) { return .menu }
+        if VisualDifficulty.isPanel(observations) { return .menu }
         if VisualLobby.isPlaza(observations) { return .lobby }
         if text.contains("exp") && (text.contains("寶箱") || text.contains("00:") || text.contains("本局傷害")) { return .battle }
         // Small-window OCR can read EXP as £0. Require independent live HUD
@@ -304,6 +304,9 @@ enum VisualStage {
 enum VisualDifficulty {
     static let names = ["敵人數量", "敵人傷害", "敵人血量", "敵人速度", "事件數量"]
     static let maxima = [350,175,250,175,250]
+    static func isPanel(_ observations: [TextObservation]) -> Bool {
+        names.indices.allSatisfy { row(observations,index:$0) != nil }
+    }
     static func values(_ index: Int) -> [Int] {
         Array(stride(from:100,through:maxima[index],by:5))
     }

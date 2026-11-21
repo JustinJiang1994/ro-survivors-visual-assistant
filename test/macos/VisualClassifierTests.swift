@@ -34,6 +34,7 @@ import Foundation
   precondition(VisualDifficulty.row(noisyDifficulty,index:5) == nil)
   let modalURL = transitionURL.deletingLastPathComponent().appendingPathComponent("difficulty-misclassified-lobby.json")
   let noisyModal = try! JSONDecoder().decode(PickerTransition.self,from:Data(contentsOf:modalURL)).observations
+  precondition(VisualDifficulty.isPanel(noisyModal), "Departure execution must accept the same modal predicate as scene classification")
   precondition(VisualScene.classify(noisyModal) == .menu, "Complete difficulty modal must take precedence over its visible plaza background")
 
   precondition(MageCardPolicy.choose(transition.observations) == nil, "Damage numbers between chained upgrade cards must not trigger a selection")

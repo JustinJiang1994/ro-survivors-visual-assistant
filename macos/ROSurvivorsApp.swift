@@ -902,12 +902,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 act("與隊長交談", observations: observations) { $0.contains("與隊長交談") }
             } else { returnToCaptain(observations) }
         case .menu:
-            if all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
+            if VisualDifficulty.isPanel(observations) || all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
+                menuUnclearSince = nil
                 guard stageConfirmed else { stopRun("请先返回选关页面，再点击开始"); return }
                 guard applyDifficulty(observations) else { return }
                 runOrigin = "fresh"
                 act("前往野外", observations: observations) { $0.contains("前往野外") || $0.contains("前征野外") }
             } else if all.contains(selectedStage) && all.contains("出發") {
+                menuUnclearSince = nil
                 if VisualStage.isUnavailable(observations, name: selectedStage) {
                     stopRun("\(selectedStage)尚未解锁或尚未开放")
                 } else if VisualStage.isSelected(observations, name: selectedStage) {

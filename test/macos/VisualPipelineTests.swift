@@ -16,19 +16,32 @@ import AppKit
         // Verify both native WebKit and PNG replay interpolation flags: spell
         // fragments differed between them in the actual failed pickup frame.
         for interpolate in [false,true] {
-            func inspectRaw(_ name: String) -> BattlePerception {
+            func inspectRaw(_ name: String, excludeBanner: Bool = true) -> BattlePerception {
                 let image = NSImage(contentsOf:fixtures.appendingPathComponent(name))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
                 let raw = CGImage(width:image.width,height:image.height,bitsPerComponent:image.bitsPerComponent,
                     bitsPerPixel:image.bitsPerPixel,bytesPerRow:image.bytesPerRow,space:image.colorSpace!,
                     bitmapInfo:image.bitmapInfo,provider:image.dataProvider!,decode:nil,
                     shouldInterpolate:interpolate,intent:image.renderingIntent)!
-                return VisualBattle.inspect(raw,excluding:masks,lootPhase:true)
+                return VisualBattle.inspect(raw,excluding:excludeBanner ? masks : [],lootPhase:true)
             }
+            let directChest = inspectRaw("victory-ground-chest.png",excludeBanner:false)
+            precondition(directChest.groundChests.count == 1 && abs(directChest.groundChests[0].x-0.365)<0.02,
+                "Native snapshots and PNG replay must agree on ground chest position")
             let spells = inspectRaw("victory-spell-fragments.png")
             precondition(spells.equipmentDrops.isEmpty, "Lingering spell arcs must not hijack post-victory equipment pursuit")
             let isolated = inspectRaw("victory-equipment-glow.png")
             precondition(isolated.equipmentDrops.contains { abs($0.x-0.582)<0.012 && abs($0.y-0.486)<0.012 },
                 "Spell rejection must preserve the isolated ground candidate")
+        }
+        let chestImage = NSImage(contentsOf:fixtures.appendingPathComponent("victory-ground-chest.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+        let chestFrame = VisualBattle.inspect(chestImage,lootPhase:true)
+        precondition(chestFrame.groundChests.count == 1 && abs(chestFrame.groundChests[0].x-0.365)<0.02 && abs(chestFrame.groundChests[0].y-0.37)<0.02,
+            "Real missed chest must yield its ground contact point, not the miscalibrated minimap point")
+        precondition(VisualBattle.inspect(chestImage).groundChests.isEmpty, "Ground chest steering must not alter combat perception")
+        precondition(VisualBattle.inspect(chestImage,excluding:[CGRect(x:0.32,y:0.30,width:0.10,height:0.10)],lootPhase:true).groundChests.isEmpty,
+            "Occluded chest cues must not become targets")
+        for name in ["victory-gold-coins.png","tan-road-no-enemies.png","victory-banner-runtime.png"] {
+            precondition(inspect(name).groundChests.isEmpty, "Coins, road and banner cannot become ground chests: \(name)")
         }
         print("Runtime OCR/vision victory-mask integration passed")
     }

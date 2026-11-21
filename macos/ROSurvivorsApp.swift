@@ -351,6 +351,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
                 secondary = diagonal(dx,dy,key); plannedPrimary = key
                 movementReason = "战后拾取：优先地面装备光圈"
+            } else if affordableChest, let player = perception.player, let chest = perception.groundChests.min(by: {
+                hypot($0.x-player.x,($0.y-player.y)*0.67) < hypot($1.x-player.x,($1.y-player.y)*0.67)
+            }) {
+                let dx = chest.x-player.x, dy = (chest.y-player.y)*0.67
+                key = abs(dx)>abs(dy) ? (dx>0 ? 2 : 0) : (dy>0 ? 1 : 13)
+                secondary = diagonal(dx,dy,key); plannedPrimary = key
+                movementReason = "战后拾取：地面宝箱直接接近"
             } else if movementReason.contains("小地图宝箱") {
                 movementReason = hasNewBossChest ? "战后拾取：优先头目战后新增宝箱" : (affordableChest ? "战后拾取：优先可购买宝箱" : "战后拾取：靠近已知宝箱等待金币")
             } else if let player = perception.player, let drop = perception.drops.min(by: {

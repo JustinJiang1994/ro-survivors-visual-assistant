@@ -25,6 +25,7 @@ struct BattlePerception: Codable {
     var blueThreats: [VisualTarget] = []
     var drops: [VisualTarget] = []
     var equipmentDrops: [VisualTarget] = []
+    var groundChests: [VisualTarget] = []
     var minimapPlayer: VisualTarget?
     var chests: [VisualTarget] = []
     var magnets: [VisualTarget] = []
@@ -60,6 +61,49 @@ struct VisualChestApproach {
         guard pursuing, distance <= 12 else { nearSince = nil; return false }
         if distance < 9 && nearSince == nil { nearSince = now }
         return nearSince.map { now.timeIntervalSince($0) > 4 } ?? false
+    }
+}
+
+// Post-victory close-range chest cue: a compact gold foot glow beneath a
+// substantial reddish-brown box. Separate sampling keeps combat perception unchanged.
+enum VisualGroundChest {
+    static func detect(bytes: [UInt8], width w: Int, height h: Int, excluding rects: [CGRect]) -> [VisualTarget] {
+        var mask = [Bool](repeating: false, count: w*h)
+        for y in Int(Double(h)*0.18)..<Int(Double(h)*0.78) { for x in 0..<w {
+            let point = CGPoint(x: Double(x)/Double(w), y: Double(y)/Double(h))
+            if (point.x > 0.80 && point.y < 0.34) || rects.contains(where: { $0.contains(point) }) { continue }
+            let i = (y*w+x)*4, r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
+            mask[y*w+x] = r > 180 && g > 140 && b < 150 && r > g && g > b+50
+        }}
+        var targets: [VisualTarget] = []
+        for start in mask.indices where mask[start] {
+            var queue = [start], next = 0
+            mask[start] = false
+            while next < queue.count {
+                let p = queue[next]; next += 1
+                let x = p % w, y = p / w
+                for (dx,dy) in [(-1,0),(1,0),(0,-1),(0,1)] {
+                    let xx = x+dx, yy = y+dy
+                    if xx >= 0 && xx < w && yy >= 0 && yy < h && mask[yy*w+xx] {
+                        mask[yy*w+xx] = false; queue.append(yy*w+xx)
+                    }
+                }
+            }
+            guard queue.count >= 8 && queue.count <= 100 else { continue }
+            let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
+            let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
+            guard width >= 8 && width <= 22 && height >= 2 && height <= 8 && Double(width) >= Double(height)*1.6 else { continue }
+            let cx = (xs.min()!+xs.max()!)/2, top = ys.min()!
+            var boxPixels = 0
+            for yy in max(0,top-16)..<top { for xx in max(0,cx-10)...min(w-1,cx+10) {
+                let i = (yy*w+xx)*4, r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
+                if r > 90 && r > g*16/10 && g > 35 && g < 140 && b < g*95/100 { boxPixels += 1 }
+            }}
+            guard boxPixels >= 60 else { continue }
+            let target = VisualTarget(x: Double(cx)/Double(w), y: Double(ys.max()!)/Double(h), pixels: boxPixels)
+            if !targets.contains(where: { hypot($0.x-target.x,($0.y-target.y)*0.67) < 0.018 }) { targets.append(target) }
+        }
+        return targets
     }
 }
 
@@ -127,6 +171,7 @@ enum VisualBattle {
         }}
         var result = BattlePerception()
         result.terrain = VisualTerrain.sample(bytes: bytes, width: w, height: h)
+        if lootPhase { result.groundChests = VisualGroundChest.detect(bytes: minimapBytes, width: w, height: h, excluding: textRects) }
         if bossHUD {
             let y = Int(Double(h)*0.233), left = Int(Double(w)*0.262), right = Int(Double(w)*0.738)
             var filled = 0

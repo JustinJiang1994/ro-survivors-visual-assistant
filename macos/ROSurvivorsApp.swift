@@ -15,6 +15,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private let runButton = NSButton(title: "开始", target: nil, action: nil)
     private let stagePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let stopButton = NSButton(title: "停止", target: nil, action: nil)
+    private let difficultyButton = NSButton(title: "出征设置", target: nil, action: nil)
+    private var difficultyValues = [100,100,100,100,100]
+    private var difficultyIndex = 0
+    private var difficultySearch = VisualDifficultySearch()
+    private var difficultySince: Date?
+    private var difficultyActionAt = Date.distantPast
+    private var immediateConfirmed = false
     private var selectedStage = VisualStage.names[0]
     private var stageConfirmed = false
     private var sessionGeneration = 0
@@ -484,6 +491,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             stagePicker.selectItem(withTitle: saved)
         }
         stagePicker.toolTip = "选择刷关地图；未解锁的关卡会停止并提示"
+        difficultyButton.target = self
+        difficultyButton.action = #selector(editDifficulty)
+        if let saved = UserDefaults.standard.array(forKey: "difficultyValues") as? [Int],
+           VisualDifficulty.valid(saved) { difficultyValues = saved }
         runButton.target = self
         runButton.action = #selector(toggleRun)
         runButton.toolTip = "无限刷所选关卡，直到点击停止或遇到异常"
@@ -500,7 +511,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Developer sampling controls are intentionally absent from the user toolbar.
         sampleLabel.addItems(withTitles: ["标题", "大厅", "战斗", "选卡", "结算", "菜单"])
         status.lineBreakMode = .byTruncatingMiddle
-        for view in [webView, status, stagePicker, runButton, stopButton, more] {
+        for view in [webView, status, stagePicker, difficultyButton, runButton, stopButton, more] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
@@ -514,7 +525,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             status.trailingAnchor.constraint(equalTo: stagePicker.leadingAnchor, constant: -10),
             stagePicker.widthAnchor.constraint(equalToConstant: 170),
             stagePicker.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-            stagePicker.trailingAnchor.constraint(equalTo: runButton.leadingAnchor, constant: -8),
+            stagePicker.trailingAnchor.constraint(equalTo: difficultyButton.leadingAnchor, constant: -8),
+            difficultyButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            difficultyButton.trailingAnchor.constraint(equalTo: runButton.leadingAnchor, constant: -8),
+            more.widthAnchor.constraint(equalToConstant: 70),
             runButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
             runButton.trailingAnchor.constraint(equalTo: stopButton.leadingAnchor, constant: -8),
             stopButton.centerYAnchor.constraint(equalTo: status.centerYAnchor),
@@ -530,6 +544,87 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     func windowWillClose(_ notification: Notification) { stopRun("窗口已关闭") }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+
+    @objc private func editDifficulty() {
+        guard !runActive, let window else { return }
+        let alert = NSAlert()
+        alert.messageText = "出征设置"
+        alert.informativeText = "每局出发前自动应用。系数越高，难度越高。升级选卡使用「立即」。"
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 10
+        var pickers: [NSPopUpButton] = []
+        for (i, name) in VisualDifficulty.names.enumerated() {
+            let picker = NSPopUpButton(frame: NSRect(x:0,y:0,width:130,height:26))
+            let values = VisualDifficulty.values(i)
+            picker.addItems(withTitles: values.map { "\($0)%" })
+            picker.selectItem(withTitle: "\(difficultyValues[i])%")
+            let row = NSStackView(views: [NSTextField(labelWithString:name),picker])
+            row.spacing = 20
+            stack.addArrangedSubview(row)
+            pickers.append(picker)
+        }
+        stack.frame = NSRect(x:0,y:0,width:340,height:190)
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "恢复100%")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, !self.runActive else { return }
+            if response == .alertFirstButtonReturn {
+                self.difficultyValues = pickers.enumerated().map { VisualDifficulty.values($0.offset)[$0.element.indexOfSelectedItem] }
+            } else if response == .alertThirdButtonReturn { self.difficultyValues = [100,100,100,100,100] }
+            else { return }
+            UserDefaults.standard.set(self.difficultyValues,forKey:"difficultyValues")
+            self.status.stringValue = "出征系数：" + self.difficultyValues.map { "\($0)%" }.joined(separator:" / ")
+        }
+    }
+
+    private func resetDifficulty() {
+        difficultyIndex = 0
+        difficultySearch = VisualDifficultySearch()
+        difficultySince = nil
+        difficultyActionAt = .distantPast
+        immediateConfirmed = false
+    }
+
+    private func applyDifficulty(_ observations: [TextObservation]) -> Bool {
+        if difficultySince == nil { difficultySince = Date() }
+        guard Date().timeIntervalSince(difficultySince!) < 60 else {
+            stopRun("出征系数未能核对成功，未出发"); return false
+        }
+        guard Date().timeIntervalSince(difficultyActionAt) > 1.5 else { return false }
+        // Check every row again before departure, including previously applied rows.
+        if difficultyIndex == VisualDifficulty.names.count {
+            guard VisualDifficulty.names.indices.allSatisfy({ VisualDifficulty.row(observations,index:$0)?.value == difficultyValues[$0] }) else {
+                difficultyIndex = 0; difficultySearch = VisualDifficultySearch(); return false
+            }
+            if observations.contains(where: { $0.text.contains("每次升級") && $0.text.contains("寶箱") }) { immediateConfirmed = true }
+            if !immediateConfirmed {
+                act("立即升级", observations: observations) { $0 == "立即" }
+                return false
+            }
+            return true
+        }
+        guard let row = VisualDifficulty.row(observations,index:difficultyIndex) else { return false }
+        let desired = difficultyValues[difficultyIndex]
+        if row.value == desired {
+            traceFlow("difficulty verified: \(VisualDifficulty.names[difficultyIndex])=\(desired)%")
+            difficultyIndex += 1; difficultySearch = VisualDifficultySearch(); return false
+        }
+        guard let fraction = difficultySearch.next(current:row.value,target:desired) else {
+            stopRun("无法设置\(VisualDifficulty.names[difficultyIndex])为\(desired)%"); return false
+        }
+        let x = row.label.x + (row.valueLabel.x-row.label.x)*fraction
+        let target = TextObservation(text:"difficulty",confidence:1,x:x,y:row.label.y,width:0,height:row.label.height)
+        traceFlow("difficulty adjust: row=\(difficultyIndex) current=\(row.value) target=\(desired) fraction=\(fraction) x=\(x) y=\(row.label.y)")
+        let thumbFraction = 0.68 + 0.24 * Double(row.value-100) / Double(VisualDifficulty.maxima[difficultyIndex]-100)
+        let thumbX = row.label.x + (row.valueLabel.x-row.label.x)*thumbFraction
+        if clickVisual(target, dragFromX: thumbX) { difficultyActionAt = Date() }
+        status.stringValue = "设置\(VisualDifficulty.names[difficultyIndex])：\(row.value)% → \(desired)%"
+        return false
+    }
 
     @objc private func reloadPage() { stopRun("已刷新游戏"); webView.reload() }
 
@@ -549,9 +644,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         selectedStage = stagePicker.titleOfSelectedItem ?? VisualStage.names[0]
         UserDefaults.standard.set(selectedStage, forKey: "selectedStage")
         stageConfirmed = false
+        resetDifficulty()
         sessionGeneration += 1
         runActive = true
         stagePicker.isEnabled = false
+        difficultyButton.isEnabled = false
         runButton.isEnabled = false
         stopButton.isEnabled = true
         if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .none }
@@ -606,6 +703,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         timer?.invalidate(); timer = nil
         visionButton.title = "视觉观察：关"
         stagePicker.isEnabled = true
+        difficultyButton.isEnabled = true
         runButton.isEnabled = true
         stopButton.isEnabled = false
         if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .suspend }
@@ -752,6 +850,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 lootRecovery = VisualLootRecovery()
                 lastAction = ""
                 stageConfirmed = false
+                resetDifficulty()
                 traceFlow("completed runs: \(completedRuns); continuing unlimited loop")
             }
             if all.contains("選擇大廳") && all.contains("單人大廳") {
@@ -766,6 +865,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .menu:
             if all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
                 guard stageConfirmed else { stopRun("请先返回选关页面，再点击开始"); return }
+                guard applyDifficulty(observations) else { return }
                 runOrigin = "fresh"
                 act("前往野外", observations: observations) { $0.contains("前往野外") || $0.contains("前征野外") }
             } else if all.contains(selectedStage) && all.contains("出發") {
@@ -878,7 +978,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "run-\(Int(Date().timeIntervalSince1970 * 1000)).json"
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
-        let record = RunRecord(stage: selectedStage, date: ISO8601DateFormatter().string(from: Date()),
+        let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
                                codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
         do {
@@ -901,19 +1001,22 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if down { webView.keyDown(with: event) } else { webView.keyUp(with: event) }
     }
 
-    private func clickVisual(_ observation: TextObservation) -> Bool {
+    private func clickVisual(_ observation: TextObservation, dragFromX: Double? = nil) -> Bool {
         guard let window, window.isVisible, !window.isMiniaturized else { return false }
         let y = observation.y + observation.height / 2
         let point = CGPoint(x: (observation.x + observation.width / 2) * webView.bounds.width,
                             y: (webView.isFlipped ? 1 - y : y) * webView.bounds.height)
         let location = webView.convert(point, to: nil)
         window.makeFirstResponder(webView)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: type, location: location,
+        let startLocation = dragFromX.map { webView.convert(CGPoint(x:$0 * webView.bounds.width,y:point.y),to:nil) } ?? location
+        let types: [NSEvent.EventType] = dragFromX == nil ? [.leftMouseDown,.leftMouseUp] : [.leftMouseDown,.leftMouseDragged,.leftMouseUp]
+        for type in types {
+            guard let event = NSEvent.mouseEvent(with: type, location: type == .leftMouseDown ? startLocation : location,
                 modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0,
                 clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { return false }
             if type == .leftMouseDown { webView.mouseDown(with: event) }
+            else if type == .leftMouseDragged { webView.mouseDragged(with: event) }
             else { webView.mouseUp(with: event) }
         }
         return true
@@ -1060,7 +1163,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        status.stringValue = "网页已载入 · 点击视觉观察开始截图识别"
+        if !runActive { status.stringValue = "选择关卡和出征设置后点击开始 · 默认无限循环" }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -1102,6 +1205,7 @@ private struct SampleRecord: Encodable {
 
 private struct RunRecord: Encodable {
     let stage: String
+    let difficulty: [Int]
     let date: String
     let resultText: [String]
     let chosenCards: [String]

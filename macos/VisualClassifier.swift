@@ -288,3 +288,36 @@ enum VisualStage {
         return text.contains("普隆德拉南方") || (text.contains("Eclipse") && text.contains("Toad") && text.contains("Mastering"))
     }
 }
+
+// Ranges observed in the game's departure dialog. All changes are verified by OCR.
+enum VisualDifficulty {
+    static let names = ["敵人數量", "敵人傷害", "敵人血量", "敵人速度", "事件數量"]
+    static let maxima = [350,175,250,175,250]
+    static func values(_ index: Int) -> [Int] {
+        Array(stride(from:100,through:maxima[index],by:5))
+    }
+    static func valid(_ values: [Int]) -> Bool {
+        values.count == names.count && values.indices.allSatisfy { self.values($0).contains(values[$0]) }
+    }
+    static func row(_ observations: [TextObservation], index: Int) -> (label:TextObservation,valueLabel:TextObservation,value:Int)? {
+        guard let label = observations.first(where: { $0.text == names[index] && $0.confidence >= 0.4 }) else { return nil }
+        let matches = observations.filter { abs(($0.y+$0.height/2)-(label.y+label.height/2)) < 0.012 && $0.x > label.x+label.width && $0.text.contains("%") && $0.confidence >= 0.4 }
+        guard matches.count == 1, let valueLabel = matches.first,
+              let value = Int(valueLabel.text.replacingOccurrences(of:"%",with:"").trimmingCharacters(in:.whitespaces)),
+              (100...maxima[index]).contains(value) else { return nil }
+        return (label,valueLabel,value)
+    }
+}
+struct VisualDifficultySearch {
+    private var low = 0.64
+    private var high = 0.96
+    private var last: Double?
+    private var attempts = 0
+    mutating func next(current:Int,target:Int) -> Double? {
+        guard attempts < 12 else { return nil }
+        if let last { if current < target { low = last } else { high = last } }
+        let next = target == 100 ? low : (low+high)/2
+        last = next; attempts += 1
+        return next
+    }
+}

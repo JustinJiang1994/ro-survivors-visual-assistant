@@ -9,6 +9,18 @@ import Foundation
   precondition(VisualStage.isSelected([obs("普隆德拉地下水道 MVP Golden Thief Bug"),obs("Lv 9–12 可挑戰 普隆德拉地下水道")],name:"普隆德拉地下水道"))
   precondition(VisualStage.isUnavailable([obs("斐揚洞穴 MVP Moonlight Flower 未解鎖")],name:"斐揚洞穴"))
   precondition(!VisualStage.isUnavailable([obs("普隆德拉地下水道 可挑戰"),obs("斐揚洞穴 未解鎖")],name:"普隆德拉地下水道"))
+  precondition(VisualDifficulty.valid([125,105,115,105,115]))
+  precondition(!VisualDifficulty.valid([400,100,100,100,100]))
+  precondition(!VisualDifficulty.valid([100]))
+  let difficultyLabel = TextObservation(text:"敵人數量",confidence:1,x:0.28,y:0.7,width:0.1,height:0.02)
+  let difficultyValue = TextObservation(text:"125%",confidence:1,x:0.68,y:0.7,width:0.04,height:0.02)
+  precondition(VisualDifficulty.row([difficultyLabel,difficultyValue],index:0)?.value == 125)
+  precondition(VisualDifficulty.row([difficultyLabel],index:0) == nil)
+  var sliderSearch = VisualDifficultySearch()
+  let firstClick = sliderSearch.next(current:100,target:125)!
+  precondition(sliderSearch.next(current:250,target:125)! < firstClick)
+  for _ in 0..<12 { _ = sliderSearch.next(current:100,target:125) }
+  precondition(sliderSearch.next(current:100,target:125) == nil)
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }

@@ -570,7 +570,7 @@ struct VisualBossLootTracker {
     private var bossFrames = 0
     private var absentFrames = 0
     private var absentSince: Date?
-    private var candidates: [(VisualTarget,Int)] = []
+    private var candidates: [(VisualTarget,Int,Date)] = []
     private var missing: [Int:Int] = [:]
     static func same(_ a: VisualTarget, _ b: VisualTarget) -> Bool {
         hypot(a.x-b.x,(a.y-b.y)*0.67) < 0.004
@@ -626,8 +626,17 @@ struct VisualBossLootTracker {
         let newMarkers = chests.filter { chest in
             !baseline.contains { Self.same($0,chest) } && !records.contains { Self.same($0.marker,chest) }
         }
-        candidates = newMarkers.map { chest in (chest,(candidates.first { Self.same($0.0,chest) }?.1 ?? 0)+1) }
-        for (marker,count) in candidates where count >= 2 && absentFrames >= 3 {
+        // A picker transition or the player arrow can briefly obscure a box.
+        // Require repeated sightings, but do not require adjacent battle frames.
+        // Retained candidates alone never create a record: it must be visible now.
+        candidates.removeAll { now.timeIntervalSince($0.2) > 5 }
+        for chest in newMarkers {
+            if let i = candidates.firstIndex(where: { Self.same($0.0,chest) }) {
+                candidates[i] = (chest,candidates[i].1+1,now)
+            } else { candidates.append((chest,1,now)) }
+        }
+        for (marker,count,_) in candidates where count >= 2 && absentFrames >= 3
+            && newMarkers.contains(where: { Self.same($0,marker) }) {
             records.append(BossLootRecord(boss:activeBoss,marker:marker,detectedAt:now,priceBefore:price))
             let location = VisualMap.world(marker)
             events.append("boss loot target: \(activeBoss) new marker at \(Int(location.x)),\(Int(location.y)); pickup pending")

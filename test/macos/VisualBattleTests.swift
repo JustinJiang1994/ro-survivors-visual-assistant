@@ -15,6 +15,20 @@ import AppKit
   precondition(liveMap.chests.count == replayMap.chests.count, "Live and replay minimap detection must agree")
   for (a,b) in zip(liveMap.chests,replayMap.chests) { precondition(a.x == b.x && a.y == b.y && a.pixels == b.pixels) }
   let bossTestStart = Date(timeIntervalSince1970:1000)
+  // Replay the observed MVP timeline: two sightings separated by a chained
+  // picker/empty minimap, with the actual coordinates from the saved frames.
+  let intermittentDrop = VisualTarget(x:0.9008695652173913,y:0.18961038961038962,pixels:5)
+  let existingBox = VisualTarget(x:0.91,y:0.16,pixels:10)
+  var intermittent = VisualBossLootTracker()
+  for t in [0.0,0.4] { _ = intermittent.observe(boss:"波利之王",chests:[existingBox],world:[200,178],price:487,now:bossTestStart.addingTimeInterval(t)) }
+  _ = intermittent.observe(boss:nil,chests:[existingBox],world:[200,178],price:487,now:bossTestStart.addingTimeInterval(1))
+  _ = intermittent.observe(boss:nil,chests:[existingBox,intermittentDrop],world:[200,178],price:487,now:bossTestStart.addingTimeInterval(1.4))
+  _ = intermittent.observe(boss:nil,chests:[],world:[200,178],price:nil,now:bossTestStart.addingTimeInterval(1.9))
+  _ = intermittent.observe(boss:nil,chests:[existingBox],world:[200,178],price:487,now:bossTestStart.addingTimeInterval(4.5))
+  precondition(intermittent.pending.isEmpty,"One sighting followed by absence must not confirm a chest")
+  _ = intermittent.observe(boss:nil,chests:[existingBox,intermittentDrop],world:[200,178],price:487,now:bossTestStart.addingTimeInterval(5))
+  precondition(intermittent.pending.count == 1,"A repeated MVP drop sighting must survive a brief picker/occlusion gap")
+
   let oldChest = VisualTarget(x:0.90,y:0.20,pixels:12)
   let newChest = VisualTarget(x:0.92,y:0.22,pixels:12)
   var tracker = VisualBossLootTracker()

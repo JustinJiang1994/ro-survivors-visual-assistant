@@ -661,6 +661,7 @@ enum VisualSteering {
             if avoidVisualOcclusion, world.count == 2, let terrain = perception.terrain {
                 let ahead = terrain.cost(world: [world[0]+dx*12,world[1]-dy*12])
                 if ahead >= 99 { value -= 4 }
+                else if ahead>7 { value -= min(2.4,Double(ahead-7)/5) }
             }
             if world.count == 2 {
                 let cx = 200-world[0], cy = world[1]-200
@@ -790,6 +791,19 @@ struct VisualTerrain: Codable {
                 costs.append(marker ? 7 : (light >= 35 && max(r,max(g,b))-min(r,min(g,b)) <= 28 ? 1 : 99))
             } else { costs.append(light < 70 ? 99 : 1+max(0,(190-light)/25)) }
         }}
+        if dungeon {
+            let raw=costs
+            for y in 0..<n { for x in 0..<n where raw[y*n+x]<99 {
+                var clearance=3
+                for dy in -2...2 {for dx in -2...2 {
+                    let xx=x+dx,yy=y+dy
+                    if xx<0 || xx>=n || yy<0 || yy>=n || raw[yy*n+xx]>=99 {
+                        clearance=min(clearance,max(abs(dx),abs(dy)))
+                    }
+                }}
+                costs[y*n+x]=max(raw[y*n+x],1+(3-clearance)*8)
+            }}
+        }
         return VisualTerrain(width:n,height:n,costs:costs,
             minX:2275.4708*left-1846.4293,maxY:493.4274-1561.5654*top,
             stepX:2275.4708*spanX/Double(n),stepY:1561.5654*spanY/Double(n))

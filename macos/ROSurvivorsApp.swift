@@ -1044,7 +1044,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 if VisualStage.isUnavailable(observations, name: selectedStage) {
                     stopRun("\(selectedStage)尚未解锁或尚未开放")
                 } else if VisualStage.isSelected(observations, name: selectedStage),
-                          all.contains("通關劇情"), observations.contains(where: {$0.text == "劇情"}) {
+                          (all.contains("通關劇情") || (lastAction == "出發" && actionAttempts >= 2)),
+                          observations.contains(where: {$0.text == "劇情"}) {
                     act("进入解锁剧情", observations:observations) {$0 == "劇情"}
                 } else if VisualStage.isSelected(observations, name: selectedStage) {
                     stageConfirmed = true

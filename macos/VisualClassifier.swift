@@ -38,7 +38,7 @@ enum VisualScene: String, Codable {
         let dialogueBody=observations.contains {$0.x>0.22 && $0.x<0.35 && $0.y>0.18 && $0.y<0.27 && $0.text.count>8}
         if (compact.contains("空白鍵") && (compact.contains("點擊") || compact.contains("繼續"))) || (dialoguePrompt && dialogueBody) { return .dialogue }
         if compact.contains("任務") && (compact.contains("尋找") || compact.contains("救出") || compact.contains("擊敗")),
-           compact.contains("失事輪") { return .quest }
+           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失事")}) { return .quest }
         if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
         if compact.contains("返回普隆德拉") && compact.contains("裝備分數") && (compact.contains("職業") || compact.contains("天賦點數")) { return .characterPanel }
         // The modal can lose its title and one glyph per label to OCR.

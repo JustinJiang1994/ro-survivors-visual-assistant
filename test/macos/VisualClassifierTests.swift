@@ -4,7 +4,7 @@ import Foundation
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
   precondition(VisualScene.classify([obs("Lain 空白鍵 / 點擊")]) == .dialogue)
   precondition(VisualScene.classify([obs("劇情道具！ 這次冒險的裝備 點擊或按空白鍵繼續")]) == .dialogue)
-  precondition(VisualScene.classify([obs("失事輪 1樓 (69,31) 任務 尋找哈魯 EXP 寶箱30z")]) == .quest)
+  precondition(VisualScene.classify([TextObservation(text:"失事輪 1樓 (69,31) 任務 尋找哈魯 EXP 寶箱30z",confidence:1,x:0.83,y:0.94,width:0.15,height:0.02)]) == .quest)
   precondition(VisualScene.classify([obs("失事輪 1樓 任務 尋找哈魯 升級！ 選一張卡片")]) == .picker)
   precondition(VisualScene.classify([obs("空白鍵")]) == .unknown)
   struct SewerFrame: Decodable { let observations: [TextObservation] }
@@ -12,6 +12,9 @@ import Foundation
   let shipDialogueURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-dialogue-ocr.json")
   let shipDialogue=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipDialogueURL)).observations
   precondition(VisualScene.classify(shipDialogue) == .dialogue,"Spatial space-key prompt with dialogue must tolerate 點擊 misread as 點聲")
+  let shipQuestURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-quest-ocr.json")
+  let shipQuest=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipQuestURL)).observations
+  precondition(VisualScene.classify(shipQuest) == .quest,"Quest HUD must tolerate 輪 read as 精")
   let sewerHUD=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL)).observations
   precondition(VisualPosition.read(sewerHUD)==nil,"Fixture must reproduce clipped coordinate failure")
   precondition(VisualScene.classify(sewerHUD) == .battle,"Sewer HUD remains battle when coordinates are clipped")

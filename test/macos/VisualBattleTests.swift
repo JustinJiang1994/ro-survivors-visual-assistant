@@ -51,6 +51,12 @@ import AppKit
   for tick in 3..<7 { _ = locatedTracker.observe(boss:nil,chests:[wrongOldBox,bossDot!],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick))) }
   precondition(locatedTracker.records.count == 1 && locatedTracker.records[0].sourceVerified,
     "Only the candidate near independently observed death region can get boss attribution")
+  let questImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-quest-route.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let questMarkers=VisualQuestRoute.markers(questImage)
+  precondition(questMarkers.count==2,"Real ship room has two visible route chevrons")
+  let questTarget=VisualQuestRoute.target(questMarkers,previous:nil)
+  precondition(questTarget != nil && questTarget!.x<0.45 && questTarget!.y>0.65,"Recover from east room toward observed southwest arrow")
+  precondition(VisualQuestRoute.target([],previous:questTarget)==nil,"Missing arrows cannot retain an unobserved movement target")
   let emptySewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-empty-floor.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let emptySewer=VisualBattle.inspect(emptySewerImage,dungeon:true)
   precondition(emptySewer.threats.allSatisfy { abs($0.x-0.495)<0.02 && abs($0.y-0.600)<0.02 },

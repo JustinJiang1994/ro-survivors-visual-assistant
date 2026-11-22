@@ -69,6 +69,13 @@ import AppKit
   precondition(deckPoint.x>300 && deckPoint.y>300,"Ship world 174,174 is a map edge, not the patrol center")
   precondition(deck.terrain!.cost(world:[200,200])<99,"Tan ship deck center must remain traversable")
   precondition(deck.terrain!.reachableGoal(from:[deckPoint.x,deckPoint.y],near:[200,200]) != nil,"Ship edge must have a route toward map center")
+  precondition(deck.threats.contains {abs($0.x-0.359)<0.025 && abs($0.y-0.653)<0.025},"Dim translucent ship ghost must not disappear from threat input")
+  let emptyDeckImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-empty-deck.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  precondition(VisualBattle.inspect(emptyDeckImage,dungeon:true,shipDeck:true).threats.isEmpty,"Lit wooden floor must not become ghost threats")
+  let swarmImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-ghost-swarm.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let swarm=VisualBattle.inspect(swarmImage,dungeon:true,shipDeck:true)
+  precondition(swarm.threats.contains {abs($0.x-0.364)<0.025 && abs($0.y-0.328)<0.025},"Distant ghost remains visible in a crowded ship scene")
+  precondition(!swarm.threats.contains {abs($0.x-0.382)<0.02 && abs($0.y-0.219)<0.02},"Sparse spell ring must not become a filled ghost sprite")
   let emptySewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-empty-floor.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let emptySewer=VisualBattle.inspect(emptySewerImage,dungeon:true)
   precondition(emptySewer.threats.allSatisfy { abs($0.x-0.495)<0.02 && abs($0.y-0.600)<0.02 },

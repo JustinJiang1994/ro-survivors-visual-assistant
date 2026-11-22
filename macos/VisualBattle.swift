@@ -347,6 +347,9 @@ enum VisualBattle {
             else if r > 130 && r > g*16/10 && b > g*75/100 && b < r { mask[y*w+x] = 2 }
             // Sewer rats are lavender (red above green); masonry is blue-gray
             // (red below green), even under the same night lighting.
+            // Dim translucent ship ghosts remain nearly neutral green-gray;
+            // the wooden deck is warmer and has materially less blue.
+            else if shipDeck && r>=60 && g>=65 && b>=55 && g>=r*101/100 && g<=r*125/100 && b>=g*83/100 && b<=g*110/100 {mask[y*w+x]=14}
             else if dungeon && r>80 && b>95 && r>g*103/100 && b>g*112/100 && b<r*145/100 { mask[y*w+x] = 7 }
             else if r > 70 && r > g*12/10 && b > g*12/10 && r > b*65/100 { mask[y*w+x] = 7 }
             // Neutral blue-gray sewer masonry matches outdoor dusk sprites.
@@ -391,6 +394,13 @@ enum VisualBattle {
                 let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
                 return height <= 3 && width >= 2 && width >= height*2
             }()
+            if kind == 14 && n>=40 && n<1500 && target.y<0.80 {
+                let xs=queue.map {$0%w},ys=queue.map {$0/w}
+                let width=xs.max()!-xs.min()!+1,height=ys.max()!-ys.min()!+1
+                // Thin white spell rings share ghost colors, but not the
+                // filled silhouette of the translucent sprite.
+                if width>=5 && height>=5 && n*4>=width*height {result.threats.append(target)}
+            }
             if kind == 13 && n>=40 {
                 let xs=queue.map {$0%w}, ys=queue.map {$0/w}
                 let width=xs.max()!-xs.min()!+1, height=ys.max()!-ys.min()!+1

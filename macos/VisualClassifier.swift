@@ -11,7 +11,7 @@ struct TextObservation: Codable {
 }
 
 enum VisualScene: String, Codable {
-    case dialogue, quest, title, characterPanel, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, rewardReceipt, away, queue, maintenance, unknown
+    case dialogue, quest, storyReward, title, characterPanel, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, rewardReceipt, away, queue, maintenance, unknown
 
     // Menus legitimately remain pixel-identical until an input succeeds.
     // Their bounded action retries own recovery; only live combat needs animation.
@@ -33,6 +33,7 @@ enum VisualScene: String, Codable {
         if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
         if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }
+        if compact.contains("獎勵") && compact.contains("劇情通關") && compact.contains("完成後") {return .storyReward}
         // Cinematic and fixed story equipment confirmations are not card picks.
         if compact.contains("劇情道具") && compact.contains("冒險的裝備") && compact.contains("空白鍵") {return .dialogue}
         let dialoguePrompt=observations.contains {$0.x>0.70 && $0.y>0.10 && $0.y<0.18 && $0.text.contains("空白鍵")}
@@ -420,7 +421,12 @@ struct VisualStoryRoute {
     mutating func direction(_ observations: [TextObservation]) -> (Double,Double)? {
         let text=observations.map(\.text).joined().filter {!$0.isWhitespace}
         let header=observations.first {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失")}?.text.filter {!$0.isWhitespace} ?? ""
-        guard let position=VisualPosition.read(observations) else {return nil}
+        let repaired=observations.map { item -> TextObservation in
+            guard item.x>0.8 && item.y>0.9 && item.text.contains("失") else {return item}
+            let text=item.text.replacingOccurrences(of:#"([（(]\s*\d+)\.(\d+\s*[）)])"#,with:"$1,$2",options:.regularExpression)
+            return TextObservation(text:text,confidence:item.confidence,x:item.x,y:item.y,width:item.width,height:item.height)
+        }
+        guard let position=VisualPosition.read(repaired) else {return nil}
         let numbers=position.filter {"0123456789,".contains($0)}.split(separator:",").compactMap {Double($0)}
         guard numbers.count==2 else {return nil}
         let x=numbers[0],y=numbers[1]
@@ -437,7 +443,9 @@ struct VisualStoryRoute {
             if text.contains("找到哈") {id="find-haru";points=[(102,92)]}
             else if text.contains("機關") && (text.contains("0/3") || text.contains("0 / 3")) {
                 id="first-seal"
-                points=[(102,72),(60,72),(48,72),(48,45),(41,45),(41,51)]
+                points=[(102,72),(60,72),(48,72),(48,45),(43,45),(43,52)]
+            } else if text.contains("機關") && text.contains("2/3") && x>=105 && x<155 && y>=65 && y<=80 {
+                id="third-seal-door";points=[(111,74),(141,72),(154,72),(154,83)]
             }
         }
         guard !points.isEmpty else {return nil}

@@ -969,6 +969,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if scene != .menu { menuUnclearSince = nil }
         if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
         switch scene {
+        case .storyReward:
+            act("领取剧情通关奖励", observations:observations) {$0.contains("完成後")}
         case .dialogue:
             questPrevious=nil
             actionAt=Date()

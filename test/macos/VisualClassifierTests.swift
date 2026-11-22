@@ -16,6 +16,10 @@ import Foundation
   let exitDoor=route.direction(story("尋找萊恩：她的尖叫聲來自船的東邊",1,121,161))!
   precondition(exitDoor.0>0 && exitDoor.1==0,"Aligned room exit must move east")
   precondition(route.direction([obs("任務 尋找萊恩")])==nil,"No coordinate means no waypoint movement")
+  let dotted=story("尋找萊恩：她的尖叫聲來自船的東邊",1,123,161).map { item in
+    TextObservation(text:item.text.replacingOccurrences(of:"123,161",with:"123.161"),confidence:item.confidence,x:item.x,y:item.y,width:item.width,height:item.height)
+  }
+  precondition(route.direction(dotted)?.0 ?? 0 > 0,"Bracketed ship coordinates tolerate OCR comma as dot")
   let returnDoor=route.direction(story("走下樓梯前往船艙",1,164,69))!
   precondition(returnDoor.1>0,"Rescued companion returns north toward stairs")
   let north=route.direction(story("在船艙找到哈魯",2,102,80))!
@@ -32,6 +36,8 @@ import Foundation
     let frame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent(name+".json")))
     precondition(VisualScene.classify(frame.observations) == .quest,"Story task changes must retain quest navigation")
   }
+  let storyReward=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-story-reward-ocr.json")))
+  precondition(VisualScene.classify(storyReward.observations) == .storyReward,"Story completion reward needs its own claim action before result")
   let shipEquipmentURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-equipment-ocr.json")
   let shipEquipment=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipEquipmentURL)).observations
   precondition(VisualScene.classify(shipEquipment) == .dialogue,"Story equipment is a confirmation even when click/continue OCR is corrupted")

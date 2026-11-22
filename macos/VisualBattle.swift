@@ -15,6 +15,30 @@ struct VisualHazard: Codable {
     let height: Double
 }
 struct BattlePerception: Codable {
+    // Non-nil means minimap targets are normalized navigation coordinates,
+    // translated from raw screen coordinates by this per-frame offset.
+    var minimapNavigationOffset: [Double]?
+    mutating func anchorScrollingMap(world: [Double], scale: Double) {
+        guard world.count == 2, let player = minimapPlayer else {
+            minimapPlayer = nil; terrain = nil; return
+        }
+        let measured = VisualMap.world(player)
+        let dx = 200+(world[0]-200)*scale-measured.x
+        let dy = 200+(world[1]-200)*scale-measured.y
+        let sx = dx/2275.4708, sy = -dy/1561.5654
+        minimapNavigationOffset = [sx,sy]
+        func shifted(_ p: VisualTarget) -> VisualTarget {
+            VisualTarget(x:p.x+sx,y:p.y+sy,pixels:p.pixels)
+        }
+        minimapPlayer = shifted(player)
+        minimapBoss = minimapBoss.map(shifted)
+        chests = chests.map(shifted)
+        magnets = magnets.map(shifted)
+        if let t = terrain {
+            terrain = VisualTerrain(width:t.width,height:t.height,costs:t.costs,
+                minX:t.minX+dx,maxY:t.maxY+dy,stepX:t.stepX,stepY:t.stepY)
+        }
+    }
     var terrain: VisualTerrain?
     var groundClearance: [Double] = [] // eight local directions, mean luminance
     var hazards: [VisualHazard] = []

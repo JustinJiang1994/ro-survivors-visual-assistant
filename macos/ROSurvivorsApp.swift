@@ -162,7 +162,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let retreatTarget = victoryLoot ? nil : damageRetreat.observe(health: health, world: world, at: Date())
         // Measured from three ship HUD/minimap pairs: one game-world
         // unit spans about 2.04 navigation units on this smaller map.
-        let navigationScale = selectedStage == "失事輪" ? 2.04 : 1.0
+        let navigationScale = selectedStage == "失事輪" ? 2.04 : (selectedStage == "斐揚森林" ? 1.35 : 1.0)
         let radius=18*navigationScale
         let desiredCorners: [(Double,Double)] = [(200+radius,200+radius),(200+radius,200-radius),(200-radius,200-radius),(200-radius,200+radius)]
         let corners = desiredCorners.map { goal -> (Double,Double) in
@@ -1367,6 +1367,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     }
                     self.latestFrame = cgImage
                     self.perception = perception
+                    if self.selectedStage == "斐揚森林", scene == .battle {
+                        let world = (VisualPosition.read(observations) ?? "")
+                            .trimmingCharacters(in:CharacterSet(charactersIn:"()"))
+                            .split(separator:",").compactMap {Double($0)}
+                        self.perception.anchorScrollingMap(world:world,scale:1.35)
+                    }
                     self.questMarkers = questMarkers
                     if let player = perception.player { self.lastPlayer = player; self.playerSeenAt = Date() }
                     else if scene == .battle && Date().timeIntervalSince(self.playerSeenAt) < 8 {

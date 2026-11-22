@@ -1,6 +1,26 @@
 import AppKit
 @main struct Regression {
  static func main() {
+  // A scrolling map keeps the player near the same pixel while a stationary
+  // chest moves on screen. Both frames must retain the chest's world identity.
+  var scrollingA = BattlePerception()
+  scrollingA.minimapPlayer = VisualTarget(x:0.91,y:0.19,pixels:9)
+  scrollingA.chests = [VisualTarget(x:0.92,y:0.20,pixels:10)]
+  var scrollingB = scrollingA
+  let scroll = 10.0*1.35/1561.5654
+  scrollingB.chests = [VisualTarget(x:0.92,y:0.20+scroll,pixels:10)]
+  scrollingA.anchorScrollingMap(world:[158,190],scale:1.35)
+  scrollingB.anchorScrollingMap(world:[158,200],scale:1.35)
+  let chestA = VisualMap.world(scrollingA.chests[0]), chestB = VisualMap.world(scrollingB.chests[0])
+  precondition(hypot(chestA.x-chestB.x,chestA.y-chestB.y)<0.001,
+      "Map scrolling must not move a stationary chest or create a new boss drop")
+  let playerA = VisualMap.world(scrollingA.minimapPlayer!), playerB = VisualMap.world(scrollingB.minimapPlayer!)
+  precondition(abs(playerB.y-playerA.y-13.5)<0.001,
+      "HUD-confirmed movement must survive a screen-stationary minimap arrow")
+  var unknownAnchor = BattlePerception()
+  unknownAnchor.minimapPlayer = VisualTarget(x:0.91,y:0.19,pixels:9)
+  unknownAnchor.anchorScrollingMap(world:[],scale:1.35)
+  precondition(unknownAnchor.minimapPlayer == nil,"Unknown HUD anchor must not invent a stable navigation position")
   let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
   let samplingImage = NSImage(contentsOf:samplingURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   func interpolationVariant(_ enabled: Bool) -> CGImage {

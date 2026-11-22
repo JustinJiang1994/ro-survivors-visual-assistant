@@ -761,9 +761,13 @@ struct VisualTerrain: Codable {
             let px = Int((left+(Double(x)+0.5)/Double(n)*spanX)*Double(w))
             let py = Int((top+(Double(y)+0.5)/Double(n)*spanY)*Double(h))
             var samples: [Int] = []
+            var markerSeen=false
             for yy in max(0,py-1)...min(h-1,py+1) { for xx in max(0,px-1)...min(w-1,px+1) {
                 let i=(yy*w+xx)*4
                 samples.append((Int(bytes[i])+Int(bytes[i+1]))/2)
+                let r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+                if (r>170 && ((g<100 && b<140) || (r>g*11/10 && b>g*85/100 && b>50))) ||
+                    (r>155 && r>g*112/100 && g>b*16/10 && g>90) {markerSeen=true}
             }}
             samples.sort()
             let light = samples[samples.count/2]
@@ -771,7 +775,11 @@ struct VisualTerrain: Codable {
                 let i=(py*w+px)*4, r=Int(bytes[i]), g=Int(bytes[i+1]), b=Int(bytes[i+2])
                 // Sewer floor is dim grey; the black void and green exterior
                 // are not corridors. Outdoor brightness costs reject this floor.
-                costs.append(light >= 35 && max(r,max(g,b))-min(r,min(g,b)) <= 28 ? 1 : 99)
+                let marker = markerSeen
+                // Player/boss arrows and chest glyphs cover the floor. Keep
+                // them traversable at a penalty; do not turn their outline into
+                // an artificial wall enclosing the route's starting point.
+                costs.append(marker ? 7 : (light >= 35 && max(r,max(g,b))-min(r,min(g,b)) <= 28 ? 1 : 99))
             } else { costs.append(light < 70 ? 99 : 1+max(0,(190-light)/25)) }
         }}
         return VisualTerrain(width:n,height:n,costs:costs,

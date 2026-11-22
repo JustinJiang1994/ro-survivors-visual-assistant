@@ -51,6 +51,14 @@ import AppKit
   for tick in 3..<7 { _ = locatedTracker.observe(boss:nil,chests:[wrongOldBox,bossDot!],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick))) }
   precondition(locatedTracker.records.count == 1 && locatedTracker.records[0].sourceVerified,
     "Only the candidate near independently observed death region can get boss attribution")
+  let occludedImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-marker-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let occluded=VisualBattle.inspect(occludedImage,dungeon:true)
+  let occludedStart=VisualMap.world(occluded.minimapPlayer!)
+  let occludedGoal=occluded.terrain!.reachableGoal(from:[occludedStart.x,occludedStart.y],near:[200,200])
+  precondition(occludedGoal != nil,"Arrow/chest outlines must not isolate the player from the sewer corridor")
+  precondition(hypot(occludedGoal![0]-occludedStart.x,occludedGoal![1]-occludedStart.y)>35,"Occlusion repair must connect to the corridor network, not just enlarge an isolated icon island")
+  let occludedRoute=occluded.terrain!.route(from:[occludedStart.x,occludedStart.y],to:occludedGoal!)
+  precondition(occludedRoute != nil && occludedRoute!.count>4,"Real wall-stall fixture must route beyond the marker footprint")
   let sewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-truncated-hud.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let sewer=VisualBattle.inspect(sewerImage,dungeon:true)
   precondition(sewer.minimapPlayer != nil,"Sewer player arrow must supply navigation position")

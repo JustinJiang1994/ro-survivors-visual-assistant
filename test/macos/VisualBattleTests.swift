@@ -82,6 +82,12 @@ import AppKit
   let pirates=VisualBattle.inspect(pirateImage,dungeon:true,shipDeck:true)
   precondition(pirates.threats.contains {abs($0.x-0.260)<0.025 && abs($0.y-0.523)<0.025},"Dark pirate pack left of player must be detected")
   precondition(pirates.threats.contains {abs($0.x-0.722)<0.025 && abs($0.y-0.549)<0.025},"Isolated dark pirate on right must be detected")
+  let experienceImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-dim-experience.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let experience=VisualBattle.inspect(experienceImage,dungeon:true,shipDeck:true)
+  precondition(experience.drops.contains {abs($0.x-0.45)<0.01 && abs($0.y-0.737)<0.01},"Dim blue experience stone near player must remain a pickup target")
+  precondition(experience.drops.contains {abs($0.x-0.496)<0.01 && abs($0.y-0.277)<0.01},"Second dim blue experience stone must be detected")
+  precondition(pirates.drops.isEmpty,"Small pirate cloth fragments must not become experience")
+  precondition(VisualBattle.inspect(emptyDeckImage,dungeon:true,shipDeck:true).drops.isEmpty,"Empty wood floor must not create experience")
   var calibration=BattlePerception()
   calibration.player=VisualTarget(x:0.5,y:0.56,pixels:10)
   for distance in [30.0,60.0,100.0] {

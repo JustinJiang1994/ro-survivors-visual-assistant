@@ -1073,7 +1073,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 stopRun("选卡不在已验证名单内")
             }
         case .result:
-            guard enteredBattle else { stopRun("未记录本局开始") ; return }
+            // A stopped/relaunched helper may resume on the statistics screen.
+            // Save it as resumed evidence; never count it as a fresh full run.
+            if !enteredBattle { enteredBattle=true; runOrigin="resumed" }
             // Victory's timed loot phase is not the statistics screen.
             guard all.contains("返回角色") else { return }
             if all.contains("正在分配") || all.contains("分配戰利品") { return }

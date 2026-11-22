@@ -52,13 +52,13 @@ enum VisualScene: String, Codable {
         if chestHUD,
            text.range(of: #"\b\d{2}:\d{2}\b"#, options: .regularExpression) != nil,
            VisualPosition.read(observations) != nil { return .battle }
-        // Long dungeon titles truncate the coordinate label. A spatially
-        // separated stage heading, timer, health and chest HUD still establish
-        // battle without inventing the missing coordinate digits.
-        if chestHUD,
-           observations.contains(where: { $0.x > 0.8 && $0.y > 0.9 && $0.text.contains("地下水道") }),
-           observations.contains(where: { $0.x > 0.4 && $0.x < 0.6 && $0.y > 0.9 && $0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression) != nil }),
-           observations.contains(where: { $0.x > 0.1 && $0.x < 0.35 && $0.y > 0.89 && $0.y < 0.94 && $0.text.range(of:#"\d+\s*[/ ]\s*\d+"#,options:.regularExpression) != nil }) { return .battle }
+        // Long titles truncate coordinates; HP's slash can also become 7.
+        // Use independent HUD landmarks without fabricating missing digits.
+        let sewerHealth = observations.contains { $0.x>0.1 && $0.x<0.35 && $0.y>0.89 && $0.y<0.94 && $0.text.range(of:#"\d+\s*[/ ]\s*\d+"#,options:.regularExpression) != nil }
+        let sewerProgress = observations.contains { $0.x<0.4 && $0.y>0.85 && $0.text.range(of:#"\d+(?:\.\d+)?%"#,options:.regularExpression) != nil }
+        if chestHUD, sewerHealth || sewerProgress,
+           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("地下水道")}),
+           observations.contains(where: {$0.x>0.4 && $0.x<0.6 && $0.y>0.9 && $0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression) != nil}) {return .battle}
         if text.contains("角色選擇") || text.contains("遊玩次數") || text.contains("普隆德拉在等著你") || text.contains("開始遊戲") || text.contains("建立帳號") { return .title }
         return .unknown
     }

@@ -8,6 +8,11 @@ import Foundation
   precondition(VisualPosition.read(sewerHUD)==nil,"Fixture must reproduce clipped coordinate failure")
   precondition(VisualScene.classify(sewerHUD) == .battle,"Sewer HUD remains battle when coordinates are clipped")
   precondition(VisualScene.classify(sewerHUD.filter{ !$0.text.contains(":") }) != .battle,"Truncated-heading fallback needs independent timer")
+  let mergedURL=sewerURL.deletingLastPathComponent().appendingPathComponent("sewer-merged-health.json")
+  let mergedHUD=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:mergedURL)).observations
+  precondition(VisualHealth.fraction(mergedHUD)==nil,"Merged health must not be fabricated")
+  precondition(VisualScene.classify(mergedHUD) == .battle,"Timer, chest, sewer heading and XP percentage suffice when HP slash is lost")
+  precondition(VisualScene.classify(mergedHUD.filter{!$0.text.contains("%")}) == .unknown,"Missing HP and XP must not manufacture battle evidence")
   precondition(VisualScene.classify([obs("返回普隆德拉 裝備分數 職業 天賦點數")]) == .characterPanel)
   precondition(VisualScene.classify([obs("返回普隆德拉")]) == .unknown)
   precondition(VisualScene.classify([obs("暫離 沒有動作 已離開遊戲 接受 返回普隆德拉 裝備分數 職業")]) == .away)

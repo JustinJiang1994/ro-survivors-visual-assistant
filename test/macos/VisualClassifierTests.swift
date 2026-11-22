@@ -224,6 +224,7 @@ import Foundation
   precondition(VisualStage.recognizedName(in:"失事精甲板（97,114）") == "失事輪")
   precondition(VisualStage.recognizedName(in:"普隆德拉地下水道 (100,100)") == "普隆德拉地下水道")
   precondition(VisualStage.recognizedName(in:"未完成的一局 要繼續嗎") == nil)
+  precondition(VisualStage.recognizedName(in:"柏伊亞嵐神殿 (155,161)") == "柏伊亞嵐島")
   precondition(VisualResume.isContinueButton("繼紙"))
   precondition(VisualResume.isContinueButton("繼續"))
   precondition(!VisualResume.isContinueButton("離開了一局。要從那裡繼續嗎？"))

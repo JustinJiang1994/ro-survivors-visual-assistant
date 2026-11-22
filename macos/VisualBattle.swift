@@ -287,7 +287,7 @@ enum VisualMapChestLid {
 }
 
 enum VisualBattle {
-    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false, dungeon: Bool = false, shipDeck: Bool = false) -> BattlePerception {
+    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false, dungeon: Bool = false, shipDeck: Bool = false, temple: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
         var bytes = [UInt8](repeating: 0, count: w*h*4)
         let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -333,7 +333,7 @@ enum VisualBattle {
             else if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if dungeon && bossHUD && g>65 && g>r*12/10 && g>b*112/100 { mask[y*w+x] = 13 }
             else if r > 170 && g > 145 && b < 100 && g > b*2 { mask[y*w+x] = 10 }
-            else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
+            else if !temple && b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
             else if shipDeck && r>110 && r>g*17/10 && r>b*15/10 {mask[y*w+x]=15}
             else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
             else if r > 145 && r > g*125/100 && (b > g*90/100 || (r > 210 && g > 90 && b > g*80/100)) && b < r { mask[y*w+x] = 2 }
@@ -357,15 +357,16 @@ enum VisualBattle {
             // Dark ship pirates retain blue-gray cloth below the ghost luminance
             // threshold. Require blue at least as strong as green to reject wood.
             else if shipDeck && r>=35 && g>=40 && b>=40 && g>=r && b>=g*98/100 && b<=g*125/100 {mask[y*w+x]=16}
+            else if temple && r>=70 && g>=65 && b>=55 && abs(r-g)<18 && b<g*105/100 && b>g*75/100 {mask[y*w+x]=14}
             else if dungeon && r>80 && b>95 && r>g*103/100 && b>g*112/100 && b<r*145/100 { mask[y*w+x] = 7 }
             else if r > 70 && r > g*12/10 && b > g*12/10 && r > b*65/100 { mask[y*w+x] = 7 }
             // Neutral blue-gray sewer masonry matches outdoor dusk sprites.
             // Keep that outdoor fallback out of dungeon threat segmentation.
             else if !dungeon && r > 40 && b > 70 && g > r*11/10 && b > g*9/10 { mask[y*w+x] = 7 }
-            else if b > (dungeon ? 130 : 90) && b > r*(dungeon ? 135 : 105)/100 && b > g*(dungeon ? 125 : 115)/100 { mask[y*w+x] = 3 }
+            else if (!temple || (g>145 && r>115)) && b > (dungeon ? 130 : 90) && b > r*(dungeon ? 135 : 105)/100 && b > g*(dungeon ? 125 : 115)/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
-        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon && !shipDeck,shipDeck:shipDeck)
+        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon && !shipDeck,shipDeck:shipDeck,temple:temple)
         if lootPhase { result.groundChests = VisualGroundChest.detect(bytes: minimapBytes, width: w, height: h, excluding: textRects) }
         if bossHUD { result.minimapBoss = VisualBossMap.detect(image) }
         if bossHUD {
@@ -819,7 +820,7 @@ struct VisualTerrain: Codable {
     let stepX: Double
     let stepY: Double
 
-    static func sample(bytes: [UInt8], width w: Int, height h: Int, dungeon: Bool = false, shipDeck: Bool = false) -> VisualTerrain {
+    static func sample(bytes: [UInt8], width w: Int, height h: Int, dungeon: Bool = false, shipDeck: Bool = false, temple: Bool = false) -> VisualTerrain {
         let n = 64, left = 0.825, top = 0.078, spanX = 0.15, spanY = 0.204
         var costs: [Int] = []
         for y in 0..<n { for x in 0..<n {
@@ -840,6 +841,10 @@ struct VisualTerrain: Codable {
                 let i=(py*w+px)*4,r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
                 let deck=light>75 && r>g*112/100 && g>b*125/100
                 costs.append(markerSeen ? 7 : (deck ? 1 : 99))
+            } else if temple {
+                // Temple corridors are flat grey; bright linework denotes walls.
+                let neutral = samples.filter { $0 >= 130 }.count < 2
+                costs.append(markerSeen ? 7 : (light>=45 && light<120 && neutral ? 1 : 99))
             } else if dungeon {
                 let i=(py*w+px)*4, r=Int(bytes[i]), g=Int(bytes[i+1]), b=Int(bytes[i+2])
                 // Sewer floor is dim grey; the black void and green exterior

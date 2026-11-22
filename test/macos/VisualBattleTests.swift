@@ -62,6 +62,14 @@ import AppKit
   let stairsImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-stairs-arrow.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let stairsTarget=VisualQuestRoute.target(VisualQuestRoute.markers(stairsImage),previous:nil)
   precondition(stairsTarget != nil && stairsTarget!.y<0.5,"Partially occluded arrow at the stairs must remain a northward route target")
+  let templeImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("temple-blue-wall.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let temple=VisualBattle.inspect(templeImage,dungeon:true,temple:true)
+  precondition(temple.drops.isEmpty,"Blue temple masonry must not attract experience pickup")
+  precondition(temple.minimapPlayer != nil,"Temple player arrow must be located")
+  let templeFloor=VisualMap.world(VisualTarget(x:810.0/920,y:110.0/617,pixels:0))
+  let templeWall=VisualMap.world(VisualTarget(x:792.0/920,y:140.0/617,pixels:0))
+  precondition(temple.terrain!.cost(world:[templeFloor.x,templeFloor.y])<99,"Grey temple corridor must be traversable")
+  precondition(temple.terrain!.cost(world:[templeWall.x,templeWall.y])==99,"White temple wall must block crossing")
   let deckImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-deck-battle.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let deck=VisualBattle.inspect(deckImage,dungeon:true,shipDeck:true)
   precondition(deck.minimapPlayer != nil,"Ship player marker must supply map-space position")

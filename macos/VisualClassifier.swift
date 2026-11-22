@@ -67,7 +67,7 @@ enum VisualScene: String, Codable {
         // Ship navigation uses a rendered minimap marker, so garbled world
         // coordinate punctuation must not suspend movement during live combat.
         if sewerHealth || sewerProgress,
-           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("甲板")}),
+           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("甲板") || ($0.x>0.8 && $0.y>0.9 && $0.text.contains("神殿"))}),
            observations.contains(where: {$0.x>0.4 && $0.x<0.6 && $0.y>0.9 && $0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression) != nil}) {return .battle}
         if chestHUD, sewerHealth || sewerProgress,
            observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("地下水道")}),
@@ -337,7 +337,7 @@ enum VisualWallet {
 enum VisualStage {
     static let names = ["普隆德拉原野", "普隆德拉地下水道", "失事輪", "柏伊亞嵐島", "斐揚森林", "斐揚洞穴", "普隆德拉城"]
     static func recognizedName(in text: String) -> String? {
-        let normalized = text.replacingOccurrences(of: "失事精", with: "失事輪")
+        let normalized = text.replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
         return names.sorted { $0.count > $1.count }.first { normalized.contains($0) }
     }
     static func isUnavailable(_ observations: [TextObservation], name: String) -> Bool {

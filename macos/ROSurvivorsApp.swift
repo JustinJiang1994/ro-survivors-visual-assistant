@@ -491,7 +491,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if let escape = VisualSteering.hazardExit(perception,hazard) {
                 key = escape
                 secondary = nil
-                movementReason = "沿较明亮出口离开红色预警区"
+                movementReason = "沿较明亮出口离开地面危险区"
                 break
             }
         }

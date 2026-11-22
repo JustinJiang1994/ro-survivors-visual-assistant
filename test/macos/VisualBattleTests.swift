@@ -51,6 +51,9 @@ import AppKit
   for tick in 3..<7 { _ = locatedTracker.observe(boss:nil,chests:[wrongOldBox,bossDot!],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick))) }
   precondition(locatedTracker.records.count == 1 && locatedTracker.records[0].sourceVerified,
     "Only the candidate near independently observed death region can get boss attribution")
+  let poisonImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-poison-pools.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let poison=VisualBattle.inspect(poisonImage,bossHUD:true,dungeon:true)
+  precondition(poison.hazards.contains {$0.x<0.44 && $0.width>0.10 && $0.y<0.55},"Sewer green poison pools must be recognized separately from red sprite fragments")
   let occludedImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-marker-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let occluded=VisualBattle.inspect(occludedImage,dungeon:true)
   let occludedStart=VisualMap.world(occluded.minimapPlayer!)
@@ -60,6 +63,7 @@ import AppKit
   let occludedRoute=occluded.terrain!.route(from:[occludedStart.x,occludedStart.y],to:occludedGoal!)
   precondition(occludedRoute != nil && occludedRoute!.count>4,"Real wall-stall fixture must route beyond the marker footprint")
   let sewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-truncated-hud.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  precondition(VisualBattle.inspect(sewerImage,bossHUD:true,dungeon:true).player != nil,"Poison detection must preserve a visible green player health bar")
   let sewer=VisualBattle.inspect(sewerImage,dungeon:true)
   precondition(sewer.minimapPlayer != nil,"Sewer player arrow must supply navigation position")
   let sewerStart=VisualMap.world(sewer.minimapPlayer!)

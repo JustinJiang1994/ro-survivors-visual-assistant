@@ -1085,7 +1085,7 @@ enum VisualQuestRoute {
     static func target(_ markers:[VisualTarget],previous:VisualTarget?) -> VisualTarget? {
         let candidates=markers.filter {
             let dx=$0.x-0.5,dy=$0.y-0.56
-            return hypot(dx,dy)>0.055 && hypot(dx,dy)<0.30 && !(abs(dx)<0.04 && dy<0 && dy > -0.17)
+            return hypot(dx,dy)>0.055 && hypot(dx,dy)<0.30
         }
         return candidates.min { a,b in
             func score(_ p:VisualTarget)->Double {

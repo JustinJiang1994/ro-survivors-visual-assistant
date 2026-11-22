@@ -57,6 +57,9 @@ import AppKit
   let questTarget=VisualQuestRoute.target(questMarkers,previous:nil)
   precondition(questTarget != nil && questTarget!.x<0.45 && questTarget!.y>0.65,"Recover from east room toward observed southwest arrow")
   precondition(VisualQuestRoute.target([],previous:questTarget)==nil,"Missing arrows cannot retain an unobserved movement target")
+  let stairsImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-stairs-arrow.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let stairsTarget=VisualQuestRoute.target(VisualQuestRoute.markers(stairsImage),previous:nil)
+  precondition(stairsTarget != nil && stairsTarget!.y<0.5,"Partially occluded arrow at the stairs must remain a northward route target")
   let emptySewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-empty-floor.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let emptySewer=VisualBattle.inspect(emptySewerImage,dungeon:true)
   precondition(emptySewer.threats.allSatisfy { abs($0.x-0.495)<0.02 && abs($0.y-0.600)<0.02 },

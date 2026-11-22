@@ -68,6 +68,9 @@ import Foundation
   precondition(VisualScene.classify([obs("返回普隆德拉 裝備分數 職業 天賦點數")]) == .characterPanel)
   precondition(VisualScene.classify([obs("返回普隆德拉")]) == .unknown)
   precondition(VisualScene.classify([obs("暫離 沒有動作 已離開遊戲 接受 返回普隆德拉 裝備分數 職業")]) == .away)
+  let payonSelection = try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("payon-stage-selected.json"))).observations
+  precondition(VisualStage.isSelected(payonSelection,name:"斐揚森林"), "Observed 婓 OCR variant in right detail pane must confirm forest selection")
+  precondition(!VisualStage.isSelected(payonSelection,name:"柏伊亞嵐島"), "Visible left list must not confirm a different stage")
   precondition(!VisualStage.isSelected([obs("普隆德拉原野 普隆德拉地下水道 斐揚洞穴")],name:"斐揚洞穴"), "List presence must not authorize departing to another stage")
   precondition(VisualStage.isSelected([obs("普隆德拉地下水道 MVP Golden Thief Bug"),obs("Lv 9–12 可挑戰 普隆德拉地下水道")],name:"普隆德拉地下水道"))
   precondition(VisualStage.isUnavailable([obs("斐揚洞穴 MVP Moonlight Flower 未解鎖")],name:"斐揚洞穴"))

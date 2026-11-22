@@ -337,7 +337,7 @@ enum VisualWallet {
 enum VisualStage {
     static let names = ["普隆德拉原野", "普隆德拉地下水道", "失事輪", "柏伊亞嵐島", "斐揚森林", "斐揚洞穴", "普隆德拉城"]
     static func recognizedName(in text: String) -> String? {
-        let normalized = text.replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
+        let normalized = text.replacingOccurrences(of: "婓揚森林", with: "斐揚森林").replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
         return names.sorted { $0.count > $1.count }.first { normalized.contains($0) }
     }
     static func isUnavailable(_ observations: [TextObservation], name: String) -> Bool {
@@ -346,7 +346,8 @@ enum VisualStage {
     static func isSelected(_ observations: [TextObservation], name: String) -> Bool {
         let text = observations.map(\.text).joined(separator: " ")
         // Both the left stage list and the selected detail pane show its name.
-        return text.components(separatedBy: name).count >= 3 ||
+        return observations.contains { $0.x > 0.34 && $0.y > 0.55 && recognizedName(in: $0.text) == name } ||
+            text.components(separatedBy: name).count >= 3 ||
             (name == names[0] && pronteraSelected(observations))
     }
 

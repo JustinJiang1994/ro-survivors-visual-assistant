@@ -130,7 +130,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     private func navigationPosition(_ observations: [TextObservation]) -> String? {
-        guard ["普隆德拉地下水道","失事輪","柏伊亞嵐島"].contains(selectedStage) else { return VisualPosition.read(observations) }
+        guard ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林"].contains(selectedStage) else { return VisualPosition.read(observations) }
         // Map-space units are internal navigation coordinates, not sewer HUD
         // world coordinates. Use the same transform for all map-based targets.
         guard let marker=perception.minimapPlayer else { return nil }
@@ -143,7 +143,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return
         }
         // Coordinates are read from rendered text, never game objects.
-        let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島"].contains(selectedStage)
+        let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林"].contains(selectedStage)
         let position = navigationPosition(observations)
         guard let position else { releaseMovement(); return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }

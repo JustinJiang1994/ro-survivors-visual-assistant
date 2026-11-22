@@ -385,6 +385,9 @@ import AppKit
   let previousFailures: [Set<UInt16>] = [[2],[2,1],[2,13]]
   let alternate = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200],excludingDirection:[2],failedDirections:previousFailures)
   precondition(!previousFailures.contains(alternate), "Recovery must try a new clear heading instead of alternating previous failures")
+  corridor.threats = [VisualTarget(x:0.46,y:0.51,pixels:80),VisualTarget(x:0.50,y:0.49,pixels:80),VisualTarget(x:0.54,y:0.51,pixels:80)]
+  let safeRetried = VisualSteering.choose(corridor,preferred:[13],world:[200,200],failedDirections:[[1],[0,1],[2,1]])
+  precondition(safeRetried.contains(1),"Contact escape must allow a previously tried southern exit instead of forcing a fresh route into northern attackers")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")

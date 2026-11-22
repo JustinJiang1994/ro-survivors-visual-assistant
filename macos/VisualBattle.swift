@@ -664,12 +664,13 @@ enum VisualSteering {
         let gy = (preferred.contains(1) ? 1.0 : 0) - (preferred.contains(13) ? 1.0 : 0)
         let goalLength = max(1,hypot(gx,gy))
         let threats = perception.threats.filter { hypot($0.x-player.x,($0.y+0.02-player.y)*0.67) < 0.26 }
+        let contactDanger = requiresRetreat(perception,critical:false)
         func score(_ direction: (Double,Double,Set<UInt16>)) -> Double {
             let (dx,dy,keys) = direction
             var value = (dx*gx+dy*gy)/goalLength * 0.6
             // Discourage cycling through previously blocked headings, but let
             // current contact danger outweigh this historical penalty.
-            if failedDirections.contains(keys) { value -= 1.5 }
+            if failedDirections.contains(keys) { value -= contactDanger ? 0.15 : 1.5 }
             var nearest = 0.2
             for threat in threats {
                 let tx = threat.x-player.x, ty = (threat.y+0.02-player.y)*0.67
@@ -720,11 +721,11 @@ enum VisualSteering {
         }
         let available = directions.filter { $0.2 != excludingDirection }
         let unblocked = available.filter { !failedDirections.contains($0.2) }
-        let candidates = unblocked.isEmpty ? available : unblocked
+        let candidates = contactDanger || unblocked.isEmpty ? available : unblocked
         if restrictToTerrain, let terrain=perception.terrain, world.count == 2 {
             let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12*worldUnitScale) }
             if clear.contains(where: {$0.2 == preferred}) { return preferred }
-            let unfailed=clear.filter { !failedDirections.contains($0.2) }
+            let unfailed=contactDanger ? clear : clear.filter { !failedDirections.contains($0.2) }
             if !unfailed.isEmpty { return unfailed.max { score($0)<score($1) }!.2 }
             // An icon can obscure all nearby floor. Do not re-score and undo
             // the recovery decision when the minimap supplies no safe evidence.

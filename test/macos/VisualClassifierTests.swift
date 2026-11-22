@@ -26,6 +26,11 @@ import Foundation
   precondition(north.1>0,"Second-floor search follows the observed north passage")
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  for name in ["temple-truncated-title.json","temple-double-slash-hp.json"] {
+    let frame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent(name))).observations
+    precondition(VisualScene.classify(frame) == .battle,"Temple live HUD survives observed title/HP OCR substitutions")
+    precondition(VisualScene.classify(frame.filter {$0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression)==nil}) != .battle,"Temple fallback still requires timer")
+  }
   let templeResume=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("temple-resume.json"))).observations
   precondition(VisualScene.classify(templeResume) == .resume,"Real temple resume modal cannot expose the lobby behind it")
   let partialPicker=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-partial-picker.json"))).observations

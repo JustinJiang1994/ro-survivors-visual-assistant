@@ -345,9 +345,14 @@ enum VisualBattle {
             // Dusk/storm Poring pixels lose brightness and some blue. Their
             // red/green contrast stays stronger than the surrounding tan road.
             else if r > 130 && r > g*16/10 && b > g*75/100 && b < r { mask[y*w+x] = 2 }
+            // Sewer rats are lavender (red above green); masonry is blue-gray
+            // (red below green), even under the same night lighting.
+            else if dungeon && r>80 && b>95 && r>g*103/100 && b>g*112/100 && b<r*145/100 { mask[y*w+x] = 7 }
             else if r > 70 && r > g*12/10 && b > g*12/10 && r > b*65/100 { mask[y*w+x] = 7 }
-            else if r > 40 && b > 70 && g > r*11/10 && b > g*9/10 { mask[y*w+x] = 7 }
-            else if b > 90 && b > r*105/100 && b > g*115/100 { mask[y*w+x] = 3 }
+            // Neutral blue-gray sewer masonry matches outdoor dusk sprites.
+            // Keep that outdoor fallback out of dungeon threat segmentation.
+            else if !dungeon && r > 40 && b > 70 && g > r*11/10 && b > g*9/10 { mask[y*w+x] = 7 }
+            else if b > (dungeon ? 130 : 90) && b > r*(dungeon ? 135 : 105)/100 && b > g*(dungeon ? 125 : 115)/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
         result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon)

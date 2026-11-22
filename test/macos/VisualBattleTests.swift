@@ -51,9 +51,17 @@ import AppKit
   for tick in 3..<7 { _ = locatedTracker.observe(boss:nil,chests:[wrongOldBox,bossDot!],world:[225,224],price:546,now:deathTime.addingTimeInterval(Double(tick))) }
   precondition(locatedTracker.records.count == 1 && locatedTracker.records[0].sourceVerified,
     "Only the candidate near independently observed death region can get boss attribution")
+  let emptySewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-empty-floor.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let emptySewer=VisualBattle.inspect(emptySewerImage,dungeon:true)
+  precondition(emptySewer.threats.allSatisfy { abs($0.x-0.495)<0.02 && abs($0.y-0.600)<0.02 },
+    "Empty sewer floor must not become enemies; retain the visible animal below the character")
   let poisonImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-poison-pools.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let poison=VisualBattle.inspect(poisonImage,bossHUD:true,dungeon:true)
   precondition(poison.hazards.contains {$0.x<0.44 && $0.width>0.10 && $0.y<0.55},"Sewer green poison pools must be recognized separately from red sprite fragments")
+  for (x,y) in [(0.608,0.281),(0.583,0.366),(0.755,0.704)] {
+    precondition(poison.threats.contains { hypot($0.x-x,$0.y-y)<0.015 },
+      "Removing blue-gray floor must preserve the visible lavender sewer rats")
+  }
   let occludedImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-marker-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let occluded=VisualBattle.inspect(occludedImage,dungeon:true)
   let occludedStart=VisualMap.world(occluded.minimapPlayer!)

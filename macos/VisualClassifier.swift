@@ -38,8 +38,8 @@ enum VisualScene: String, Codable {
         let dialoguePrompt=observations.contains {$0.x>0.70 && $0.y>0.10 && $0.y<0.18 && $0.text.contains("空白鍵")}
         let dialogueBody=observations.contains {$0.x>0.22 && $0.x<0.35 && $0.y>0.18 && $0.y<0.27 && $0.text.count>8}
         if (compact.contains("空白鍵") && (compact.contains("點擊") || compact.contains("繼續"))) || (dialoguePrompt && dialogueBody) { return .dialogue }
-        if compact.contains("任務") && (compact.contains("尋找") || compact.contains("救出") || compact.contains("擊敗")),
-           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失事")}) { return .quest }
+        if observations.contains(where: {$0.x<0.25 && $0.y>0.60 && $0.y<0.85 && $0.text.contains("任務")}),
+           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失")}) { return .quest }
         if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
         if compact.contains("返回普隆德拉") && compact.contains("裝備分數") && (compact.contains("職業") || compact.contains("天賦點數")) { return .characterPanel }
         // The modal can lose its title and one glyph per label to OCR.
@@ -409,5 +409,47 @@ enum VisualPickerText {
         let hasHan = text.unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
         let letters = text.unicodeScalars.filter { (65...90).contains($0.value) || (97...122).contains($0.value) }.count
         return hasHan || letters >= 3
+    }
+}
+
+// Only routes actually traversed during story validation. Coordinates come
+// from the visible map header; missing OCR never advances a waypoint.
+struct VisualStoryRoute {
+    private var routeID = ""
+    private var index = 0
+    mutating func direction(_ observations: [TextObservation]) -> (Double,Double)? {
+        let text=observations.map(\.text).joined().filter {!$0.isWhitespace}
+        let header=observations.first {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失")}?.text.filter {!$0.isWhitespace} ?? ""
+        guard let position=VisualPosition.read(observations) else {return nil}
+        let numbers=position.filter {"0123456789,".contains($0)}.split(separator:",").compactMap {Double($0)}
+        guard numbers.count==2 else {return nil}
+        let x=numbers[0],y=numbers[1]
+        var id="",points:[(Double,Double)]=[]
+        if header.contains("1樓") || header.contains("1楼") {
+            if text.contains("尖叫") || text.contains("尋找萊") {
+                id="rescue"
+                points=[(69,152),(89,152),(89,166),(116,164),(121,164),(121,161),(146,161),(156,161),(164,161),(164,119),(164,84),(164,69)]
+            } else if text.contains("走下") {
+                id="lower-deck"
+                points=[(164,84),(164,130),(164,161),(146,161),(121,161),(116,161),(116,164),(89,164),(89,152),(69,152),(69,175)]
+            }
+        } else if header.contains("2樓") || header.contains("2楼") {
+            if text.contains("找到哈") {id="find-haru";points=[(102,92)]}
+            else if text.contains("機關") && (text.contains("0/3") || text.contains("0 / 3")) {
+                id="first-seal"
+                points=[(102,72),(60,72),(48,72),(48,45),(41,45),(41,51)]
+            }
+        }
+        guard !points.isEmpty else {return nil}
+        if id != routeID {
+            routeID=id
+            index=points.indices.min {hypot(points[$0].0-x,points[$0].1-y)<hypot(points[$1].0-x,points[$1].1-y)} ?? 0
+        }
+        while index<points.count-1 && hypot(points[index].0-x,points[index].1-y)<1.4 {index+=1}
+        let dx=points[index].0-x,dy=points[index].1-y
+        // Reject an OCR jump outside the validated corridor. Arrows can take
+        // over, but this route must not pull across an unobserved whole map.
+        guard hypot(dx,dy)<50 else {return nil}
+        return (abs(dx)<0.8 ? 0:dx,abs(dy)<0.8 ? 0:dy)
     }
 }

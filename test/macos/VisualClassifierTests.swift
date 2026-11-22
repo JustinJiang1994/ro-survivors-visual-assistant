@@ -4,9 +4,22 @@ import Foundation
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
   precondition(VisualScene.classify([obs("Lain 空白鍵 / 點擊")]) == .dialogue)
   precondition(VisualScene.classify([obs("劇情道具！ 這次冒險的裝備 點擊或按空白鍵繼續")]) == .dialogue)
-  precondition(VisualScene.classify([TextObservation(text:"失事輪 1樓 (69,31) 任務 尋找哈魯 EXP 寶箱30z",confidence:1,x:0.83,y:0.94,width:0.15,height:0.02)]) == .quest)
+  precondition(VisualScene.classify([TextObservation(text:"失事輪 1樓 (69,31)",confidence:1,x:0.83,y:0.94,width:0.15,height:0.02),TextObservation(text:"任務 尋找哈魯",confidence:1,x:0.02,y:0.74,width:0.2,height:0.02)]) == .quest)
   precondition(VisualScene.classify([obs("失事輪 1樓 任務 尋找哈魯 升級！ 選一張卡片")]) == .picker)
   precondition(VisualScene.classify([obs("空白鍵")]) == .unknown)
+  func story(_ task:String,_ floor:Int,_ x:Int,_ y:Int)->[TextObservation] {
+    [TextObservation(text:"失事輪 \(floor)樓 (\(x),\(y))",confidence:1,x:0.83,y:0.94,width:0.15,height:0.02),TextObservation(text:"任務 "+task,confidence:1,x:0.02,y:0.74,width:0.2,height:0.02)]
+  }
+  var route=VisualStoryRoute()
+  let eastDoor=route.direction(story("尋找萊恩：她的尖叫聲來自船的東邊",1,121,164))!
+  precondition(eastDoor.0==0 && eastDoor.1<0,"East room needs south alignment before exiting")
+  let exitDoor=route.direction(story("尋找萊恩：她的尖叫聲來自船的東邊",1,121,161))!
+  precondition(exitDoor.0>0 && exitDoor.1==0,"Aligned room exit must move east")
+  precondition(route.direction([obs("任務 尋找萊恩")])==nil,"No coordinate means no waypoint movement")
+  let returnDoor=route.direction(story("走下樓梯前往船艙",1,164,69))!
+  precondition(returnDoor.1>0,"Rescued companion returns north toward stairs")
+  let north=route.direction(story("在船艙找到哈魯",2,102,80))!
+  precondition(north.1>0,"Second-floor search follows the observed north passage")
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
   let shipDialogueURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-dialogue-ocr.json")
@@ -15,6 +28,10 @@ import Foundation
   let shipQuestURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-quest-ocr.json")
   let shipQuest=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipQuestURL)).observations
   precondition(VisualScene.classify(shipQuest) == .quest,"Quest HUD must tolerate 輪 read as 精")
+  for name in ["ship-mechanism-ocr", "ship-stairs-task-ocr"] {
+    let frame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent(name+".json")))
+    precondition(VisualScene.classify(frame.observations) == .quest,"Story task changes must retain quest navigation")
+  }
   let shipEquipmentURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-equipment-ocr.json")
   let shipEquipment=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipEquipmentURL)).observations
   precondition(VisualScene.classify(shipEquipment) == .dialogue,"Story equipment is a confirmation even when click/continue OCR is corrupted")

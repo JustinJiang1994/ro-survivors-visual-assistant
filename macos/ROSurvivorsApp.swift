@@ -24,6 +24,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var immediateConfirmed = false
     private var questMarkers: [VisualTarget] = []
     private var questPrevious: VisualTarget?
+    private var storyRoute=VisualStoryRoute()
     private var questSeenAt = Date.distantPast
     private var questMissingSince: Date?
     private var dialogueAt = Date.distantPast
@@ -758,7 +759,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     // Session counters and user settings persist; transient run state must not.
     // Use the same initialization for an explicit Start and every automatic loop.
     private func resetRunState() {
-        questMarkers=[];questPrevious=nil;questSeenAt = .distantPast;questMissingSince=nil;dialogueAt = .distantPast
+        storyRoute=VisualStoryRoute();questMarkers=[];questPrevious=nil;questSeenAt = .distantPast;questMissingSince=nil;dialogueAt = .distantPast
         releaseMovement()
         runOrigin = "unknown"
         enteredBattle = false
@@ -978,7 +979,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             traceFlow("story continue: " + all)
         case .quest:
             enteredBattle=true;pickerSince=nil;lastAction="";actionAt=Date()
-            let observedTarget=VisualQuestRoute.target(questMarkers,previous:questPrevious)
+            let routeDirection=storyRoute.direction(observations)
+            let routeTarget=routeDirection.map { VisualTarget(x:0.5+max(-0.15,min(0.15,$0.0*0.04)),y:0.56-max(-0.15,min(0.15,$0.1*0.04)),pixels:0) }
+            let observedTarget=routeTarget ?? VisualQuestRoute.target(questMarkers,previous:questPrevious)
             if observedTarget != nil {questSeenAt=Date()}
             guard let target=observedTarget ?? VisualQuestRoute.target([],previous:questPrevious,occlusionAge:Date().timeIntervalSince(questSeenAt)) else {
                 releaseMovement()
@@ -994,7 +997,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let changes=movementKeys.update(to:keys)
             for key in changes.up {sendKey(key,down:false)}
             for key in changes.down {sendKey(key,down:true)}
-            movementReason="剧情路线箭头";lastMovementKey=keys.sorted().first ?? 0
+            movementReason=routeTarget == nil ? "剧情路线箭头" : "剧情已验证通道";lastMovementKey=keys.sorted().first ?? 0
             movementLease+=1
             let lease=movementLease
             let work=DispatchWorkItem {[weak self] in

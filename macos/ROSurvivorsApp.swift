@@ -451,7 +451,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return hypot(target.x-world[0],target.y-world[1]) < 12
         } == true
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
-            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale)
+            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:selectedStage == "失事輪" ? 50*navigationScale : nil)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -478,7 +478,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: preferred, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale)
+                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:selectedStage == "失事輪" ? 50*navigationScale : nil)
             // A caster can stand still for ~1.8 seconds before walking.
             // Sewer recovery must outlast casting to produce measurable escape.
             recoveryUntil = Date().addingTimeInterval(dungeon ? 3 : 1)
@@ -488,7 +488,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: recoveryDirection, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale)
+                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:selectedStage == "失事輪" ? 50*navigationScale : nil)
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {
                 key = primary
@@ -534,7 +534,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 keepNearCenter:false,
                 excludingDirection:Date()<recoveryUntil ? stalledDirection : [],
                 failedDirections:failedHeadings.filter {Date().timeIntervalSince($0.0)<=12}.map {$0.1},
-                restrictToTerrain:true,worldUnitScale:navigationScale)
+                restrictToTerrain:true,worldUnitScale:navigationScale,patrolBoundary:selectedStage == "失事輪" ? 50*navigationScale : nil)
             if constrained != proposed {
                 let ordered=constrained.sorted()
                 key=ordered[0]; secondary=ordered.count>1 ? ordered[1] : nil

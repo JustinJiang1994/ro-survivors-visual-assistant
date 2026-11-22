@@ -660,7 +660,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false, returnPoint: [Double]? = nil, worldUnitScale: Double = 1) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false, returnPoint: [Double]? = nil, worldUnitScale: Double = 1, patrolBoundary: Double? = nil) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -710,6 +710,16 @@ enum VisualSteering {
                 else if ahead>7 { value -= min(2.4,Double(ahead-7)/5) }
             }
             if world.count == 2 {
+                // A small ship map needs a sideways turn before retreat reaches
+                // its end wall; do not force a direct return through pursuers.
+                if let boundary=patrolBoundary {
+                    let offsets=[world[0]-200,world[1]-200]
+                    let steps=[dx,-dy]
+                    for axis in 0..<2 {
+                        let outward=steps[axis] * (offsets[axis]>=0 ? 1.0 : -1.0)
+                        value -= max(0,outward)*min(4,max(0,abs(offsets[axis])-boundary)/(20*worldUnitScale)*4)
+                    }
+                }
                 let cx = 200-world[0], cy = world[1]-200
                 let distance = hypot(cx,cy)
                 if keepNearCenter && distance > 45*worldUnitScale {

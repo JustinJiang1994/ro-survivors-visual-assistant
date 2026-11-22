@@ -384,6 +384,11 @@ import AppKit
   corridor.threats = [VisualTarget(x:0.54,y:0.58,pixels:100)]
   let freshRecovery = VisualSteering.choose(corridor,preferred:[2,1],world:[200,200],excludingDirection:[0])
   precondition(!freshRecovery.contains(2), "Recovery must abandon its old heading when a new contact arrives")
+  var shipEdge=BattlePerception()
+  shipEdge.player=VisualTarget(x:0.5,y:0.56,pixels:30)
+  shipEdge.threats=[VisualTarget(x:0.5,y:0.61,pixels:100)]
+  let turnAlongEdge=VisualSteering.choose(shipEdge,preferred:[13],world:[200,350],worldUnitScale:2.04,patrolBoundary:102)
+  precondition(!turnAlongEdge.contains(13) && !turnAlongEdge.contains(1),"Ship retreat near the upper end wall should turn sideways, not continue outward or reverse into pursuers")
   let start = Date(timeIntervalSince1970:0)
   corridor.threats = []
   let previousFailures: [Set<UInt16>] = [[2],[2,1],[2,13]]

@@ -88,6 +88,10 @@ import AppKit
   precondition(experience.drops.contains {abs($0.x-0.496)<0.01 && abs($0.y-0.277)<0.01},"Second dim blue experience stone must be detected")
   precondition(pirates.drops.isEmpty,"Small pirate cloth fragments must not become experience")
   precondition(VisualBattle.inspect(emptyDeckImage,dungeon:true,shipDeck:true).drops.isEmpty,"Empty wood floor must not create experience")
+  let armoredImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-armored-swarm.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let armored=VisualBattle.inspect(armoredImage,dungeon:true,shipDeck:true)
+  precondition(armored.threats.contains {abs($0.x-0.495)<0.018 && abs($0.y-0.378)<0.02},"Brown armored ship monster above player must not merge with wooden deck")
+  precondition(armored.threats.contains {abs($0.x-0.533)<0.018 && abs($0.y-0.684)<0.02},"Lower armored monster must remain a contact threat")
   var calibration=BattlePerception()
   calibration.player=VisualTarget(x:0.5,y:0.56,pixels:10)
   for distance in [30.0,60.0,100.0] {

@@ -160,7 +160,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let health = VisualHealth.fraction(observations)
         healthState.observe(health)
         let retreatTarget = victoryLoot ? nil : damageRetreat.observe(health: health, world: world, at: Date())
-        let desiredCorners: [(Double,Double)] = [(218,218),(218,182),(182,182),(182,218)]
+        // Measured from three ship HUD/minimap pairs: one game-world
+        // unit spans about 2.04 navigation units on this smaller map.
+        let navigationScale = selectedStage == "失事輪" ? 2.04 : 1.0
+        let radius=18*navigationScale
+        let desiredCorners: [(Double,Double)] = [(200+radius,200+radius),(200+radius,200-radius),(200-radius,200-radius),(200-radius,200+radius)]
         let corners = desiredCorners.map { goal -> (Double,Double) in
             if dungeon, let p=perception.terrain?.reachableGoal(from:world,near:[goal.0,goal.1]) {return (p[0],p[1])}
             return goal
@@ -427,7 +431,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         if !urgent && !victoryLoot, world.count == 2 {
             if movementReason == "出生点附近循环收集" { routeGoal = [corners[patrolCorner].0,corners[patrolCorner].1] }
-            else if routeGoal == nil && hypot(world[0]-200,world[1]-200)>45 && !movementReason.contains("拾取") {
+            else if routeGoal == nil && hypot(world[0]-200,world[1]-200)>45*navigationScale && !movementReason.contains("拾取") {
                 routeGoal = [200,200]
             }
             if let routeGoal, let terrain=perception.terrain,
@@ -447,7 +451,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return hypot(target.x-world[0],target.y-world[1]) < 12
         } == true
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
-            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint)
+            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -474,7 +478,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: preferred, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint)
+                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale)
             // A caster can stand still for ~1.8 seconds before walking.
             // Sewer recovery must outlast casting to produce measurable escape.
             recoveryUntil = Date().addingTimeInterval(dungeon ? 3 : 1)
@@ -484,7 +488,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: recoveryDirection, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint)
+                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale)
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {
                 key = primary
@@ -530,7 +534,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 keepNearCenter:false,
                 excludingDirection:Date()<recoveryUntil ? stalledDirection : [],
                 failedDirections:failedHeadings.filter {Date().timeIntervalSince($0.0)<=12}.map {$0.1},
-                restrictToTerrain:true)
+                restrictToTerrain:true,worldUnitScale:navigationScale)
             if constrained != proposed {
                 let ordered=constrained.sorted()
                 key=ordered[0]; secondary=ordered.count>1 ? ordered[1] : nil

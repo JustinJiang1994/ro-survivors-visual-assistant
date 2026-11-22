@@ -74,8 +74,17 @@ import AppKit
   precondition(VisualBattle.inspect(emptyDeckImage,dungeon:true,shipDeck:true).threats.isEmpty,"Lit wooden floor must not become ghost threats")
   let swarmImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-ghost-swarm.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let swarm=VisualBattle.inspect(swarmImage,dungeon:true,shipDeck:true)
+  precondition(!swarm.hazards.isEmpty,"Ship red area telegraphs must feed hazard escape without requiring boss HUD")
+  precondition(VisualBattle.inspect(emptyDeckImage,dungeon:true,shipDeck:true).hazards.isEmpty,"Wood deck must not create red hazards")
   precondition(swarm.threats.contains {abs($0.x-0.364)<0.025 && abs($0.y-0.328)<0.025},"Distant ghost remains visible in a crowded ship scene")
   precondition(!swarm.threats.contains {abs($0.x-0.382)<0.02 && abs($0.y-0.219)<0.02},"Sparse spell ring must not become a filled ghost sprite")
+  var calibration=BattlePerception()
+  calibration.player=VisualTarget(x:0.5,y:0.56,pixels:10)
+  for distance in [30.0,60.0,100.0] {
+    let original=VisualSteering.choose(calibration,preferred:[2],world:[200+distance,200])
+    let scaled=VisualSteering.choose(calibration,preferred:[2],world:[200+distance*2.04,200],worldUnitScale:2.04)
+    precondition(original==scaled,"Map rescaling must preserve physical return behavior")
+  }
   let emptySewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-empty-floor.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let emptySewer=VisualBattle.inspect(emptySewerImage,dungeon:true)
   precondition(emptySewer.threats.allSatisfy { abs($0.x-0.495)<0.02 && abs($0.y-0.600)<0.02 },

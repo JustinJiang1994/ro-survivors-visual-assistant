@@ -334,6 +334,7 @@ enum VisualBattle {
             else if dungeon && bossHUD && g>65 && g>r*12/10 && g>b*112/100 { mask[y*w+x] = 13 }
             else if r > 170 && g > 145 && b < 100 && g > b*2 { mask[y*w+x] = 10 }
             else if b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
+            else if shipDeck && r>110 && r>g*17/10 && r>b*15/10 {mask[y*w+x]=15}
             else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
             else if r > 145 && r > g*125/100 && (b > g*90/100 || (r > 210 && g > 90 && b > g*80/100)) && b < r { mask[y*w+x] = 2 }
             else if r > 125 && g > 150 && b > 130 && g > r && b > r*9/10 { mask[y*w+x] = 2 }
@@ -394,6 +395,14 @@ enum VisualBattle {
                 let width = xs.max()!-xs.min()!+1, height = ys.max()!-ys.min()!+1
                 return height <= 3 && width >= 2 && width >= height*2
             }()
+            if kind == 15 && n>=10 && n<1300 {result.threats.append(target)}
+            if kind == 15 && n>=60 && n<8000 {
+                let xs=queue.map {$0%w},ys=queue.map {$0/w}
+                let width=xs.max()!-xs.min()!+1,height=ys.max()!-ys.min()!+1
+                if width>=22 && height>=14 && width<=height*3 && height<=width*2 {
+                    result.hazards.append(VisualHazard(x:Double(xs.min()!)/Double(w),y:Double(ys.min()!)/Double(h),width:Double(width)/Double(w),height:Double(height)/Double(h)))
+                }
+            }
             if kind == 14 && n>=40 && n<1500 && target.y<0.80 {
                 let xs=queue.map {$0%w},ys=queue.map {$0/w}
                 let width=xs.max()!-xs.min()!+1,height=ys.max()!-ys.min()!+1
@@ -630,7 +639,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false, returnPoint: [Double]? = nil) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false, returnPoint: [Double]? = nil, worldUnitScale: Double = 1) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -674,19 +683,19 @@ enum VisualSteering {
                 value -= max(0,155-clearance)/45
             }
             if avoidVisualOcclusion, world.count == 2, let terrain = perception.terrain {
-                let ahead = terrain.cost(world: [world[0]+dx*12,world[1]-dy*12])
+                let ahead = terrain.cost(world: [world[0]+dx*12*worldUnitScale,world[1]-dy*12*worldUnitScale])
                 if ahead >= 99 { value -= 4 }
                 else if ahead>7 { value -= min(2.4,Double(ahead-7)/5) }
             }
             if world.count == 2 {
                 let cx = 200-world[0], cy = world[1]-200
                 let distance = hypot(cx,cy)
-                if keepNearCenter && distance > 45 {
+                if keepNearCenter && distance > 45*worldUnitScale {
                     // Earlier weak pull lost to terrain brightness and orbiting,
                     // carrying fresh characters into the outer tree corridors.
                     // Contact escape still outranks returning toward the center.
                     let contact = threats.contains { hypot($0.x-player.x,($0.y+0.02-player.y)*0.67) < 0.10 }
-                    let strength = min(2.4,(distance-45)/18) * (contact ? 0.25 : 1)
+                    let strength = min(2.4,(distance/worldUnitScale-45)/18) * (contact ? 0.25 : 1)
                     let rx = returnPoint.map {$0[0]-world[0]} ?? cx
                     let ry = returnPoint.map {world[1]-$0[1]} ?? cy
                     value += (dx*rx+dy*ry)/max(1,hypot(rx,ry)) * strength
@@ -698,7 +707,7 @@ enum VisualSteering {
         let unblocked = available.filter { !failedDirections.contains($0.2) }
         let candidates = unblocked.isEmpty ? available : unblocked
         if restrictToTerrain, let terrain=perception.terrain, world.count == 2 {
-            let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12) }
+            let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12*worldUnitScale) }
             if clear.contains(where: {$0.2 == preferred}) { return preferred }
             let unfailed=clear.filter { !failedDirections.contains($0.2) }
             if !unfailed.isEmpty { return unfailed.max { score($0)<score($1) }!.2 }

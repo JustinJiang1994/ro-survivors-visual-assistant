@@ -1082,11 +1082,12 @@ enum VisualQuestRoute {
         }
         return result
     }
-    static func target(_ markers:[VisualTarget],previous:VisualTarget?) -> VisualTarget? {
+    static func target(_ markers:[VisualTarget],previous:VisualTarget?,occlusionAge:Double = .infinity) -> VisualTarget? {
         let candidates=markers.filter {
             let dx=$0.x-0.5,dy=$0.y-0.56
             return hypot(dx,dy)>0.055 && hypot(dx,dy)<0.30
         }
+        if candidates.isEmpty {return occlusionAge>=0 && occlusionAge<1.6 ? previous : nil}
         return candidates.min { a,b in
             func score(_ p:VisualTarget)->Double {
                 let dx=p.x-0.5,dy=p.y-0.56

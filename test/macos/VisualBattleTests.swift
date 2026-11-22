@@ -57,6 +57,8 @@ import AppKit
   let questTarget=VisualQuestRoute.target(questMarkers,previous:nil)
   precondition(questTarget != nil && questTarget!.x<0.45 && questTarget!.y>0.65,"Recover from east room toward observed southwest arrow")
   precondition(VisualQuestRoute.target([],previous:questTarget)==nil,"Missing arrows cannot retain an unobserved movement target")
+  precondition(VisualQuestRoute.target([],previous:questTarget,occlusionAge:1.0) != nil,"A recently observed route can cross brief door occlusion")
+  precondition(VisualQuestRoute.target([],previous:questTarget,occlusionAge:1.6)==nil,"Occluded heading must expire rather than drive indefinitely")
   let stairsImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-stairs-arrow.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let stairsTarget=VisualQuestRoute.target(VisualQuestRoute.markers(stairsImage),previous:nil)
   precondition(stairsTarget != nil && stairsTarget!.y<0.5,"Partially occluded arrow at the stairs must remain a northward route target")

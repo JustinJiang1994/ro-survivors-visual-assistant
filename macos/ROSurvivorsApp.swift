@@ -24,6 +24,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var immediateConfirmed = false
     private var questMarkers: [VisualTarget] = []
     private var questPrevious: VisualTarget?
+    private var questSeenAt = Date.distantPast
     private var questMissingSince: Date?
     private var dialogueAt = Date.distantPast
     private var selectedStage = VisualStage.names[0]
@@ -757,7 +758,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     // Session counters and user settings persist; transient run state must not.
     // Use the same initialization for an explicit Start and every automatic loop.
     private func resetRunState() {
-        questMarkers=[];questPrevious=nil;questMissingSince=nil;dialogueAt = .distantPast
+        questMarkers=[];questPrevious=nil;questSeenAt = .distantPast;questMissingSince=nil;dialogueAt = .distantPast
         releaseMovement()
         runOrigin = "unknown"
         enteredBattle = false
@@ -977,7 +978,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             traceFlow("story continue: " + all)
         case .quest:
             enteredBattle=true;pickerSince=nil;lastAction="";actionAt=Date()
-            guard let target=VisualQuestRoute.target(questMarkers,previous:questPrevious) else {
+            let observedTarget=VisualQuestRoute.target(questMarkers,previous:questPrevious)
+            if observedTarget != nil {questSeenAt=Date()}
+            guard let target=observedTarget ?? VisualQuestRoute.target([],previous:questPrevious,occlusionAge:Date().timeIntervalSince(questSeenAt)) else {
                 releaseMovement()
                 if questMissingSince == nil {questMissingSince=Date()}
                 if Date().timeIntervalSince(questMissingSince!)>12 {stopRun("剧情路线箭头未确认，已停止移动")}

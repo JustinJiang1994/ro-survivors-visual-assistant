@@ -392,6 +392,8 @@ import AppKit
   shipEdge.terrain=VisualTerrain(width:5,height:5,costs:[Int](repeating:1,count:25),minX:0,maxY:400,stepX:80,stepY:80)
   let finalEdgeTurn=VisualSteering.choose(shipEdge,preferred:[13],world:[200,350],restrictToTerrain:true,worldUnitScale:2.04,patrolBoundary:102)
   precondition(!finalEdgeTurn.contains(13),"Final terrain pass must not restore an outward hazard exit merely because that segment is still traversable")
+  let beforeNarrowDeck=VisualSteering.choose(shipEdge,preferred:[13],world:[200,280],restrictToTerrain:true,worldUnitScale:2.04,patrolBoundary:51)
+  precondition(!beforeNarrowDeck.contains(13),"Ship turn must occur before the observed northern narrow passage, not only at the outer map wall")
   let start = Date(timeIntervalSince1970:0)
   corridor.threats = []
   let previousFailures: [Set<UInt16>] = [[2],[2,1],[2,13]]

@@ -173,6 +173,20 @@ enum VisualVictory {
     }
 }
 
+enum VisualPickerReadiness {
+    static func hasThreeCandidates(_ observations: [TextObservation]) -> Bool {
+        var columns=Set<Int>()
+        for item in observations where item.y>0.33 && item.y<0.58 {
+            let center=item.x+item.width/2
+            guard center>0.08 && center<0.94,
+                  item.text.range(of:"[\\u4E00-\\u9FFF]",options:.regularExpression) != nil,
+                  !["普通","優良","稀有","史詩","傳說","技能","新！"].contains(item.text) else {continue}
+            columns.insert(min(2,Int(center*3)))
+        }
+        return columns.count==3
+    }
+}
+
 enum MageCardPolicy {
     static func optionMatches(_ text: String, keyword: String) -> Bool {
         guard text.contains(keyword) else { return false }

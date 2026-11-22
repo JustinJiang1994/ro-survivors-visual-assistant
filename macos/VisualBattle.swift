@@ -717,7 +717,7 @@ enum VisualSteering {
                     let steps=[dx,-dy]
                     for axis in 0..<2 {
                         let outward=steps[axis] * (offsets[axis]>=0 ? 1.0 : -1.0)
-                        value -= max(0,outward)*min(4,max(0,abs(offsets[axis])-boundary)/(20*worldUnitScale)*4)
+                        value -= max(0,outward)*min(4,max(0,abs(offsets[axis])-boundary)/(10*worldUnitScale)*4)
                     }
                 }
                 let cx = 200-world[0], cy = world[1]-200

@@ -26,6 +26,10 @@ import Foundation
   precondition(north.1>0,"Second-floor search follows the observed north passage")
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  let partialPicker=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-partial-picker.json"))).observations
+  let completePicker=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-complete-picker.json"))).observations
+  precondition(!VisualPickerReadiness.hasThreeCandidates(partialPicker),"One visible card during animation must not trigger a premature choice")
+  precondition(VisualPickerReadiness.hasThreeCandidates(completePicker),"Three real visible candidate titles must permit normal policy selection")
   let garbledDeck=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-garbled-coordinates.json"))).observations
   precondition(VisualPosition.read(garbledDeck)==nil,"Real ship fixture has unreadable coordinate punctuation")
   precondition(VisualScene.classify(garbledDeck) == .battle,"Ship HUD must remain live without world OCR")

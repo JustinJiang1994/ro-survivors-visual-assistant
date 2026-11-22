@@ -34,6 +34,7 @@ enum VisualScene: String, Codable {
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
         if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }
         // Cinematic and fixed story equipment confirmations are not card picks.
+        if compact.contains("劇情道具") && compact.contains("冒險的裝備") && compact.contains("空白鍵") {return .dialogue}
         let dialoguePrompt=observations.contains {$0.x>0.70 && $0.y>0.10 && $0.y<0.18 && $0.text.contains("空白鍵")}
         let dialogueBody=observations.contains {$0.x>0.22 && $0.x<0.35 && $0.y>0.18 && $0.y<0.27 && $0.text.count>8}
         if (compact.contains("空白鍵") && (compact.contains("點擊") || compact.contains("繼續"))) || (dialoguePrompt && dialogueBody) { return .dialogue }

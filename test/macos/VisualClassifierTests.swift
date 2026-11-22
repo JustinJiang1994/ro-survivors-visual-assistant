@@ -15,6 +15,9 @@ import Foundation
   let shipQuestURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-quest-ocr.json")
   let shipQuest=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipQuestURL)).observations
   precondition(VisualScene.classify(shipQuest) == .quest,"Quest HUD must tolerate 輪 read as 精")
+  let shipEquipmentURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-equipment-ocr.json")
+  let shipEquipment=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipEquipmentURL)).observations
+  precondition(VisualScene.classify(shipEquipment) == .dialogue,"Story equipment is a confirmation even when click/continue OCR is corrupted")
   let sewerHUD=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL)).observations
   precondition(VisualPosition.read(sewerHUD)==nil,"Fixture must reproduce clipped coordinate failure")
   precondition(VisualScene.classify(sewerHUD) == .battle,"Sewer HUD remains battle when coordinates are clipped")

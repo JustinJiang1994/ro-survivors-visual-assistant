@@ -239,6 +239,19 @@ import AppKit
       "A different boss can drop a new chest at the confirmed-empty location of an earlier collected chest")
   precondition(reusedLocation.records[0].status == "collected" && !reusedLocation.records[1].pickerSeen,
       "Historical pickup proof must never transfer to the replacement chest")
+  var sameName = tracker
+  _ = sameName.observe(boss:nil,chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(26))
+  for tick in 30..<33 { _ = sameName.observe(boss:"日蝕",chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  for tick in 33..<37 { _ = sameName.observe(boss:nil,chests:[oldChest,newChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(sameName.records.count == 2 && sameName.records[0].encounterID != sameName.records[1].encounterID,
+      "Repeated generic or identical boss names must not reserve a collected location across encounters")
+  precondition(sameName.encounters.count == 2 && sameName.encounters[0].hudAbsentSince != nil,
+      "Every encounter must retain its HUD evidence independently of loot candidates")
+  var noDrop = VisualBossLootTracker()
+  for tick in 0..<3 { _ = noDrop.observe(boss:"头目",chests:[],world:[],price:nil,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  for tick in 3..<7 { _ = noDrop.observe(boss:nil,chests:[],world:[],price:nil,now:bossTestStart.addingTimeInterval(Double(tick))) }
+  precondition(noDrop.encounters.count == 1 && noDrop.records.isEmpty && noDrop.encounters[0].regionVisitedAt == nil,
+      "No detected chest or boss location must remain explicitly unverified")
   let finalChest = VisualTarget(x:0.93,y:0.24,pixels:12)
   for tick in 30..<33 { _ = tracker.observe(boss:"波利之王",chests:[oldChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }
   for tick in 33..<36 { _ = tracker.observe(boss:nil,chests:[oldChest,finalChest],world:[200,200],price:57,now:bossTestStart.addingTimeInterval(Double(tick))) }

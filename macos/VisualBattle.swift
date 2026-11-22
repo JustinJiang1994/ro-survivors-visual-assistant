@@ -984,7 +984,21 @@ struct VisualTerrain: Codable {
     }
 }
 
+// An encounter is retained even when no chest is detected. HUD disappearance
+// and reaching a location are observations, never proof of a kill or pickup.
+struct BossEncounterRecord: Codable {
+    let id: Int
+    var boss: String
+    let firstSeen: Date
+    var lastSeen: Date
+    var lastMarker: VisualTarget?
+    var markerSeenAt: Date?
+    var hudAbsentSince: Date?
+    var regionVisitedAt: Date?
+}
+
 struct BossLootRecord: Codable {
+    var encounterID: Int? = nil
     let boss: String
     let marker: VisualTarget
     let detectedAt: Date
@@ -999,6 +1013,8 @@ struct BossLootRecord: Codable {
 // location. A HUD dropout alone is not a kill or a successful pickup.
 struct VisualBossLootTracker {
     private(set) var records: [BossLootRecord] = []
+    private(set) var encounters: [BossEncounterRecord] = []
+    private var encounterID: Int?
     private var activeBoss: String?
     private var bossLocation: (Double,Double)?
     private var bossLocationSeenAt: Date?
@@ -1038,6 +1054,8 @@ struct VisualBossLootTracker {
         if let boss {
             if activeBoss == nil || (boss != "头目" && activeBoss != "头目" && activeBoss != boss) {
                 activeBoss = boss; baseline = []; bossFrames = 0
+                encounterID = encounters.count
+                encounters.append(BossEncounterRecord(id: encounters.count, boss: boss, firstSeen: now, lastSeen: now))
                 bossLocation = nil; bossLocationSeenAt = nil
                 for chest in recentMarkers.flatMap({ $0 }) + chests where !baseline.contains(where: { Self.same($0,chest) }) {
                     baseline.append(chest)
@@ -1045,6 +1063,16 @@ struct VisualBossLootTracker {
                 events.append("boss loot baseline: \(boss); \(chests.count) existing markers")
             }
             if activeBoss == "头目", boss != "头目" { activeBoss = boss }
+            if let id = encounterID {
+                encounters[id].boss = activeBoss ?? boss
+                encounters[id].lastSeen = now
+                encounters[id].hudAbsentSince = nil
+                encounters[id].regionVisitedAt = nil
+                if let location {
+                    encounters[id].lastMarker = location
+                    encounters[id].markerSeenAt = now
+                }
+            }
             if let location {
                 let p = VisualMap.world(location); bossLocation = (p.x,p.y); bossLocationSeenAt = now
             }
@@ -1056,9 +1084,21 @@ struct VisualBossLootTracker {
         guard let activeBoss, bossFrames >= 2 else { return events }
         absentFrames += 1
         if absentSince == nil { absentSince = now }
+        if absentFrames >= 3, let id = encounterID {
+            encounters[id].hudAbsentSince = absentSince
+            if let seen = encounters[id].markerSeenAt,
+               absentSince!.timeIntervalSince(seen) <= 5,
+               let marker = encounters[id].lastMarker, world.count == 2 {
+                let p = VisualMap.world(marker)
+                if hypot(p.x-world[0],p.y-world[1]) <= 4, encounters[id].regionVisitedAt == nil {
+                    encounters[id].regionVisitedAt = now
+                    events.append("boss last visible region visited: encounter \(id); pickup not yet verified")
+                }
+            }
+        }
         if absentFrames == 3 { events.append("boss HUD absent: \(activeBoss); watching for new chest markers") }
         guard now.timeIntervalSince(absentSince!) <= 20 else {
-            if !records.contains(where: { $0.boss == activeBoss && $0.detectedAt >= absentSince! }) {
+            if !records.contains(where: { $0.encounterID == encounterID }) {
                 events.append("boss loot unverified: \(activeBoss); no confirmed new marker after HUD disappeared")
             }
             self.activeBoss = nil; candidates = []; absentSince = nil
@@ -1074,7 +1114,7 @@ struct VisualBossLootTracker {
                 // A confirmed collected box cannot permanently reserve its
                 // location across different bosses. Keep pending/uncertain
                 // targets and this encounter's records deduplicated.
-                Self.same($0.marker,chest) && ($0.status != "collected" || $0.boss == activeBoss)
+                Self.same($0.marker,chest) && ($0.status != "collected" || $0.encounterID == encounterID)
             }
         }
         // A picker transition or the player arrow can briefly obscure a box.
@@ -1088,7 +1128,7 @@ struct VisualBossLootTracker {
         }
         for (marker,count,_) in candidates where count >= 2 && absentFrames >= 3
             && newMarkers.contains(where: { Self.same($0,marker) }) {
-            records.append(BossLootRecord(boss:activeBoss,marker:marker,detectedAt:now,priceBefore:price,sourceVerified:reliableLocation != nil))
+            records.append(BossLootRecord(encounterID:encounterID,boss:activeBoss,marker:marker,detectedAt:now,priceBefore:price,sourceVerified:reliableLocation != nil))
             let location = VisualMap.world(marker)
             events.append("boss loot target: \(activeBoss) new marker at \(Int(location.x)),\(Int(location.y)); pickup pending")
         }

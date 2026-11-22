@@ -1202,7 +1202,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "run-\(Int(Date().timeIntervalSince1970 * 1000)).json"
         if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
-        let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, bossLoot: bossLoot.records, date: ISO8601DateFormatter().string(from: Date()),
+        let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, bossLoot: bossLoot.records, bossEncounters: bossLoot.encounters, date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
                                codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
         do {
@@ -1439,6 +1439,7 @@ private struct RunRecord: Encodable {
     let stage: String
     let difficulty: [Int]
     let bossLoot: [BossLootRecord]
+    let bossEncounters: [BossEncounterRecord]
     let date: String
     let resultText: [String]
     let chosenCards: [String]

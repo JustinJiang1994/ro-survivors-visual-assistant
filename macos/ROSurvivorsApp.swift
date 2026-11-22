@@ -129,7 +129,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     private func navigationPosition(_ observations: [TextObservation]) -> String? {
-        guard selectedStage == "普隆德拉地下水道" else { return VisualPosition.read(observations) }
+        guard ["普隆德拉地下水道","失事輪"].contains(selectedStage) else { return VisualPosition.read(observations) }
         // Map-space units are internal navigation coordinates, not sewer HUD
         // world coordinates. Use the same transform for all map-based targets.
         guard let marker=perception.minimapPlayer else { return nil }
@@ -142,7 +142,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return
         }
         // Coordinates are read from rendered text, never game objects.
-        let dungeon = selectedStage == "普隆德拉地下水道"
+        let dungeon = ["普隆德拉地下水道","失事輪"].contains(selectedStage)
         let position = navigationPosition(observations)
         guard let position else { releaseMovement(); return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
@@ -1298,13 +1298,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 return
             }
             let wasLooting = self.victoryLoot
-            let dungeon = self.selectedStage == "普隆德拉地下水道"
+            let dungeon = ["普隆德拉地下水道","失事輪"].contains(self.selectedStage)
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
                 let scene = VisualScene.classify(observations)
                 let questMarkers = scene == .quest ? VisualQuestRoute.markers(cgImage) : []
                 let textRects = VisualOcclusion.battleRects(observations)
-                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon) : BattlePerception()
+                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon,shipDeck:self.selectedStage == "失事輪") : BattlePerception()
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing, self.sessionGeneration == generation else { return }

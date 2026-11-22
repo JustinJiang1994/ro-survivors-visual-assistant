@@ -62,6 +62,13 @@ import AppKit
   let stairsImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-stairs-arrow.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let stairsTarget=VisualQuestRoute.target(VisualQuestRoute.markers(stairsImage),previous:nil)
   precondition(stairsTarget != nil && stairsTarget!.y<0.5,"Partially occluded arrow at the stairs must remain a northward route target")
+  let deckImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-deck-battle.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let deck=VisualBattle.inspect(deckImage,dungeon:true,shipDeck:true)
+  precondition(deck.minimapPlayer != nil,"Ship player marker must supply map-space position")
+  let deckPoint=VisualMap.world(deck.minimapPlayer!)
+  precondition(deckPoint.x>300 && deckPoint.y>300,"Ship world 174,174 is a map edge, not the patrol center")
+  precondition(deck.terrain!.cost(world:[200,200])<99,"Tan ship deck center must remain traversable")
+  precondition(deck.terrain!.reachableGoal(from:[deckPoint.x,deckPoint.y],near:[200,200]) != nil,"Ship edge must have a route toward map center")
   let emptySewerImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("sewer-empty-floor.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let emptySewer=VisualBattle.inspect(emptySewerImage,dungeon:true)
   precondition(emptySewer.threats.allSatisfy { abs($0.x-0.495)<0.02 && abs($0.y-0.600)<0.02 },

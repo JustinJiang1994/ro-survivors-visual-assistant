@@ -287,7 +287,7 @@ enum VisualMapChestLid {
 }
 
 enum VisualBattle {
-    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false, dungeon: Bool = false) -> BattlePerception {
+    static func inspect(_ image: CGImage, excluding textRects: [CGRect] = [], bossHUD: Bool = false, lootPhase: Bool = false, dungeon: Bool = false, shipDeck: Bool = false) -> BattlePerception {
         let w = 460, h = Int(Double(image.height) / Double(image.width) * 460)
         var bytes = [UInt8](repeating: 0, count: w*h*4)
         let rendered = bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -355,7 +355,7 @@ enum VisualBattle {
             else if b > (dungeon ? 130 : 90) && b > r*(dungeon ? 135 : 105)/100 && b > g*(dungeon ? 125 : 115)/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
-        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon)
+        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon && !shipDeck)
         if lootPhase { result.groundChests = VisualGroundChest.detect(bytes: minimapBytes, width: w, height: h, excluding: textRects) }
         if bossHUD { result.minimapBoss = VisualBossMap.detect(image) }
         if bossHUD {

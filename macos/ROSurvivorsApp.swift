@@ -447,8 +447,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let x = coordinates[0], y = coordinates[1]
             let now = Date()
             positionTrail.append((now,x,y))
-            positionTrail.removeAll { now.timeIntervalSince($0.0) > 3.2 }
-            lowDisplacement = VisualMotion.isStalled(positionTrail, tolerance:dungeon ? 6 : 2)
+            positionTrail.removeAll { now.timeIntervalSince($0.0) > (dungeon ? 7 : 3.2) }
+            lowDisplacement = VisualMotion.isStalled(positionTrail, tolerance:dungeon ? 6 : 2) || (dungeon && VisualMotion.isTrapped(positionTrail))
             if !dungeon && ((x < 80 && key == 0) || (x > 320 && key == 2)) { key = y < 200 ? 13 : 1 }
             if !dungeon && ((y < 80 && key == 1) || (y > 320 && key == 13)) { key = x < 200 ? 2 : 0 }
         }
@@ -460,7 +460,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: preferred, world: world, keepNearCenter: !victoryLoot && !dungeon, excludingDirection: stalledDirection,
                 failedDirections: failedHeadings.map { $0.1 })
-            recoveryUntil = Date().addingTimeInterval(1)
+            // A caster can stand still for ~1.8 seconds before walking.
+            // Sewer recovery must outlast casting to produce measurable escape.
+            recoveryUntil = Date().addingTimeInterval(dungeon ? 3 : 1)
         }
         if Date() < recoveryUntil {
             // Re-evaluate every new frame: a recovery heading is not a lease

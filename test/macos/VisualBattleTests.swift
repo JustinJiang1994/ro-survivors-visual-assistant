@@ -325,6 +325,9 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),103,102)],tolerance:6), "Sewer arrow rotation jitter must not count as walking")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)],tolerance:6), "Actual sewer movement must clear the stall detector")
+  let oscillation=[(start,100.0,100.0),(start.addingTimeInterval(2),108.0,104.0),(start.addingTimeInterval(4),96.0,104.0),(start.addingTimeInterval(6.5),105.0,100.0)]
+  precondition(VisualMotion.isTrapped(oscillation), "Repeated small wall oscillations must trigger recovery even when endpoints move")
+  precondition(!VisualMotion.isTrapped(oscillation+[(start.addingTimeInterval(6.8),125.0,110.0)]), "Leaving the local corner must clear trapped detection")
   var lootRecovery = VisualLootRecovery()
   precondition(lootRecovery.allowsPursuit(retreating:false,critical:false,at:start))
   precondition(!lootRecovery.allowsPursuit(retreating:true,critical:false,at:start.addingTimeInterval(1)))

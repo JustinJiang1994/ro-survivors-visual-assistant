@@ -68,6 +68,7 @@ import AppKit
   let deckPoint=VisualMap.world(deck.minimapPlayer!)
   precondition(deckPoint.x>300 && deckPoint.y>300,"Ship world 174,174 is a map edge, not the patrol center")
   precondition(deck.terrain!.cost(world:[200,200])<99,"Tan ship deck center must remain traversable")
+  precondition(deck.terrain!.cost(world:[105,280])>=99,"Gray region beyond the manually verified ship railing must not be traversable floor")
   precondition(deck.terrain!.reachableGoal(from:[deckPoint.x,deckPoint.y],near:[200,200]) != nil,"Ship edge must have a route toward map center")
   precondition(deck.threats.contains {abs($0.x-0.359)<0.025 && abs($0.y-0.653)<0.025},"Dim translucent ship ghost must not disappear from threat input")
   let emptyDeckImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-empty-deck.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!

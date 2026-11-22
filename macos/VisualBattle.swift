@@ -365,7 +365,7 @@ enum VisualBattle {
             else if b > (dungeon ? 130 : 90) && b > r*(dungeon ? 135 : 105)/100 && b > g*(dungeon ? 125 : 115)/100 { mask[y*w+x] = 3 }
         }}
         var result = BattlePerception()
-        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon && !shipDeck)
+        result.terrain = VisualTerrain.sample(bytes: dungeon ? minimapBytes : bytes, width: w, height: h, dungeon:dungeon && !shipDeck,shipDeck:shipDeck)
         if lootPhase { result.groundChests = VisualGroundChest.detect(bytes: minimapBytes, width: w, height: h, excluding: textRects) }
         if bossHUD { result.minimapBoss = VisualBossMap.detect(image) }
         if bossHUD {
@@ -819,7 +819,7 @@ struct VisualTerrain: Codable {
     let stepX: Double
     let stepY: Double
 
-    static func sample(bytes: [UInt8], width w: Int, height h: Int, dungeon: Bool = false) -> VisualTerrain {
+    static func sample(bytes: [UInt8], width w: Int, height h: Int, dungeon: Bool = false, shipDeck: Bool = false) -> VisualTerrain {
         let n = 64, left = 0.825, top = 0.078, spanX = 0.15, spanY = 0.204
         var costs: [Int] = []
         for y in 0..<n { for x in 0..<n {
@@ -836,7 +836,11 @@ struct VisualTerrain: Codable {
             }}
             samples.sort()
             let light = samples[samples.count/2]
-            if dungeon {
+            if shipDeck {
+                let i=(py*w+px)*4,r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+                let deck=light>75 && r>g*112/100 && g>b*125/100
+                costs.append(markerSeen ? 7 : (deck ? 1 : 99))
+            } else if dungeon {
                 let i=(py*w+px)*4, r=Int(bytes[i]), g=Int(bytes[i+1]), b=Int(bytes[i+2])
                 // Sewer floor is dim grey; the black void and green exterior
                 // are not corridors. Outdoor brightness costs reject this floor.
@@ -847,7 +851,7 @@ struct VisualTerrain: Codable {
                 costs.append(marker ? 7 : (light >= 35 && max(r,max(g,b))-min(r,min(g,b)) <= 28 ? 1 : 99))
             } else { costs.append(light < 70 ? 99 : 1+max(0,(190-light)/25)) }
         }}
-        if dungeon {
+        if dungeon || shipDeck {
             let raw=costs
             for y in 0..<n { for x in 0..<n where raw[y*n+x]<99 {
                 var clearance=3

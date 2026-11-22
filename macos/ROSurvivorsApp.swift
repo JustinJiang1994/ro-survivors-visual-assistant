@@ -66,6 +66,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var enteredBattle = false
     private var resultSaved = false
     private var pickerSince: Date?
+    private var pickerOCRRecovery=false
     private var movementKeys = MovementKeyState()
     private var releaseWork: DispatchWorkItem?
     private var movementLease = 0
@@ -966,6 +967,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         guard runActive else { return }
         let all = observations.map(\.text).joined(separator: " ")
         if scene != .battle && scene != .quest { releaseMovement() }
+        if scene != .picker {pickerOCRRecovery=false}
         if scene != .menu { menuUnclearSince = nil }
         if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
         switch scene {
@@ -1132,7 +1134,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     if ["生命", "VIT", "回復"].contains(choice) { pendingFoundation.insert("vitality") }
                 }
             } else if Date().timeIntervalSince(pickerSince) > 8 {
-                stopRun("选卡不在已验证名单内")
+                if !pickerOCRRecovery {
+                    pickerOCRRecovery=true
+                    self.pickerSince=Date()
+                    window?.orderFrontRegardless()
+                    window?.makeFirstResponder(webView)
+                    webView.needsDisplay=true
+                    traceFlow("picker OCR incomplete: refocus once and reread visible cards")
+                } else {stopRun("选卡重识别后仍无法确认候选")}
             }
         case .result:
             // A stopped/relaunched helper may resume on the statistics screen.

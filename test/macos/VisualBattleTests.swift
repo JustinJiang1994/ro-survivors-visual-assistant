@@ -389,6 +389,9 @@ import AppKit
   shipEdge.threats=[VisualTarget(x:0.5,y:0.61,pixels:100)]
   let turnAlongEdge=VisualSteering.choose(shipEdge,preferred:[13],world:[200,350],worldUnitScale:2.04,patrolBoundary:102)
   precondition(!turnAlongEdge.contains(13) && !turnAlongEdge.contains(1),"Ship retreat near the upper end wall should turn sideways, not continue outward or reverse into pursuers")
+  shipEdge.terrain=VisualTerrain(width:5,height:5,costs:[Int](repeating:1,count:25),minX:0,maxY:400,stepX:80,stepY:80)
+  let finalEdgeTurn=VisualSteering.choose(shipEdge,preferred:[13],world:[200,350],restrictToTerrain:true,worldUnitScale:2.04,patrolBoundary:102)
+  precondition(!finalEdgeTurn.contains(13),"Final terrain pass must not restore an outward hazard exit merely because that segment is still traversable")
   let start = Date(timeIntervalSince1970:0)
   corridor.threats = []
   let previousFailures: [Set<UInt16>] = [[2],[2,1],[2,13]]

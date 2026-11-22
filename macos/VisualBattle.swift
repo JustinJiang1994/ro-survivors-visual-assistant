@@ -740,7 +740,7 @@ enum VisualSteering {
         let candidates = contactDanger || unblocked.isEmpty ? available : unblocked
         if restrictToTerrain, let terrain=perception.terrain, world.count == 2 {
             let clear = candidates.filter { terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12*worldUnitScale) }
-            if clear.contains(where: {$0.2 == preferred}) { return preferred }
+            if patrolBoundary == nil && clear.contains(where: {$0.2 == preferred}) { return preferred }
             let unfailed=contactDanger ? clear : clear.filter { !failedDirections.contains($0.2) }
             if !unfailed.isEmpty { return unfailed.max { score($0)<score($1) }!.2 }
             // An icon can obscure all nearby floor. Do not re-score and undo

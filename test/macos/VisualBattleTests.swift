@@ -66,6 +66,12 @@ import AppKit
   let temple=VisualBattle.inspect(templeImage,dungeon:true,temple:true)
   precondition(temple.drops.isEmpty,"Blue temple masonry must not attract experience pickup")
   precondition(temple.minimapPlayer != nil,"Temple player arrow must be located")
+  let templeDropImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("temple-experience.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let templeDrops=VisualBattle.inspect(templeDropImage,dungeon:true,temple:true).drops
+  precondition(templeDrops.contains {abs($0.x-360.0/920)<0.01 && abs($0.y-218.0/617)<0.01},"Keep left temple experience gem")
+  precondition(templeDrops.contains {abs($0.x-576.0/920)<0.01 && abs($0.y-231.0/617)<0.01},"Keep right temple experience gem")
+  precondition(!templeDrops.contains {hypot($0.x-0.5,$0.y-0.56)<0.05},"Player effects must not become nearby pickup targets")
+
   let templeFloor=VisualMap.world(VisualTarget(x:810.0/920,y:110.0/617,pixels:0))
   let templeWall=VisualMap.world(VisualTarget(x:792.0/920,y:140.0/617,pixels:0))
   precondition(temple.terrain!.cost(world:[templeFloor.x,templeFloor.y])<99,"Grey temple corridor must be traversable")

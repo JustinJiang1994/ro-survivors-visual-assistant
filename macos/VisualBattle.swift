@@ -333,6 +333,7 @@ enum VisualBattle {
             else if g > 150 && g > r*14/10 && g > b*12/10 { mask[y*w+x] = 1 }
             else if dungeon && bossHUD && g>65 && g>r*12/10 && g>b*112/100 { mask[y*w+x] = 13 }
             else if r > 170 && g > 145 && b < 100 && g > b*2 { mask[y*w+x] = 10 }
+            else if temple && g>95 && b>140 && b>g*135/100 && g>r*103/100 {mask[y*w+x]=17}
             else if !temple && b > 130 && b > r*16/10 && b > g*13/10 { mask[y*w+x] = 8 }
             else if shipDeck && r>110 && r>g*17/10 && r>b*15/10 {mask[y*w+x]=15}
             else if r > 190 && r > g*17/10 && g > 75 && g < 180 && b < g*75/100 { mask[y*w+x] = 2 }
@@ -422,10 +423,10 @@ enum VisualBattle {
                 let width=xs.max()!-xs.min()!+1,height=ys.max()!-ys.min()!+1
                 if width>=4 && height>=5 && n*8>=width*height {result.threats.append(target)}
             }
-            if kind == 17 && n>=6 && n<=40 {
+            if kind == 17 && n >= (temple ? 3 : 6) && n<=40 {
                 let xs=queue.map {$0%w},ys=queue.map {$0/w}
                 let width=xs.max()!-xs.min()!+1,height=ys.max()!-ys.min()!+1
-                if width>=2 && height>=2 && width<=8 && height<=9 {result.drops.append(target)}
+                if width>=2 && height>=2 && width<=8 && height<=9 && (!temple || hypot(target.x-0.5,target.y-0.56)>0.05) {result.drops.append(target)}
             }
             if kind == 16 && n>=20 && n<700 && target.y<0.80 {
                 let xs=queue.map {$0%w},ys=queue.map {$0/w}

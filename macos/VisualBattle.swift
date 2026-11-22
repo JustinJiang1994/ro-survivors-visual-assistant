@@ -1044,3 +1044,57 @@ struct VisualBossLootTracker {
         return ["boss loot chest interaction: \(records[i].boss); awaiting price and marker confirmation"]
     }
 }
+
+// Blue route chevrons in story maps; never used in ordinary survival combat.
+enum VisualQuestRoute {
+    static func markers(_ image: CGImage) -> [VisualTarget] {
+        let w=460,h=Int(Double(image.height)/Double(image.width)*460)
+        var bytes=[UInt8](repeating:0,count:w*h*4)
+        let rendered=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx=CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {return false}
+            ctx.interpolationQuality = .high
+            ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h));return true
+        }
+        guard rendered else {return []}
+        var mask=[Bool](repeating:false,count:w*h)
+        for y in 0..<h { for x in 0..<w {
+            let nx=Double(x)/Double(w),ny=Double(y)/Double(h)
+            guard ny>0.17 && ny<0.80 && nx>0.25 && nx<0.80 else {continue}
+            let i=(y*w+x)*4,r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+            mask[y*w+x]=b>65 && b>r*125/100 && b>g*107/100 && g>r*105/100
+        }}
+        var result:[VisualTarget]=[]
+        for start in mask.indices where mask[start] {
+            var queue=[start],cursor=0;mask[start]=false
+            while cursor<queue.count {
+                let p=queue[cursor];cursor+=1
+                for dy in -1...1 {for dx in -1...1 {
+                    let x=p%w+dx,y=p/w+dy
+                    guard x>=0 && x<w && y>=0 && y<h else {continue}
+                    let q=y*w+x
+                    if mask[q] {mask[q]=false;queue.append(q)}
+                }}
+            }
+            let xs=queue.map{$0%w},ys=queue.map{$0/w}
+            let width=xs.max()!-xs.min()!+1,height=ys.max()!-ys.min()!+1
+            guard queue.count>=10 && queue.count<=180 && width>=5 && width<=18 && height>=4 && height<=16 else {continue}
+            result.append(VisualTarget(x:Double(xs.reduce(0,+))/Double(queue.count*w),y:Double(ys.reduce(0,+))/Double(queue.count*h),pixels:queue.count))
+        }
+        return result
+    }
+    static func target(_ markers:[VisualTarget],previous:VisualTarget?) -> VisualTarget? {
+        let candidates=markers.filter {
+            let dx=$0.x-0.5,dy=$0.y-0.56
+            return hypot(dx,dy)>0.055 && hypot(dx,dy)<0.30 && !(abs(dx)<0.04 && dy<0 && dy > -0.17)
+        }
+        return candidates.min { a,b in
+            func score(_ p:VisualTarget)->Double {
+                let dx=p.x-0.5,dy=p.y-0.56
+                var score=hypot(dx,dy)
+                if let previous,dx*(previous.x-0.5)+dy*(previous.y-0.56)<0 {score+=0.12}
+                return score
+            }
+            return score(a)<score(b)
+        }
+    }
+}

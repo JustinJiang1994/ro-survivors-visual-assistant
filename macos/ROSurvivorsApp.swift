@@ -22,6 +22,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var difficultySince: Date?
     private var difficultyActionAt = Date.distantPast
     private var immediateConfirmed = false
+    private var questMarkers: [VisualTarget] = []
+    private var questPrevious: VisualTarget?
+    private var questMissingSince: Date?
+    private var dialogueAt = Date.distantPast
     private var selectedStage = VisualStage.names[0]
     private var stageConfirmed = false
     private var sessionGeneration = 0
@@ -753,6 +757,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     // Session counters and user settings persist; transient run state must not.
     // Use the same initialization for an explicit Start and every automatic loop.
     private func resetRunState() {
+        questMarkers=[];questPrevious=nil;questMissingSince=nil;dialogueAt = .distantPast
         releaseMovement()
         runOrigin = "unknown"
         enteredBattle = false
@@ -958,10 +963,42 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private func advanceRun(scene: VisualScene, observations: [TextObservation]) {
         guard runActive else { return }
         let all = observations.map(\.text).joined(separator: " ")
-        if scene != .battle { releaseMovement() }
+        if scene != .battle && scene != .quest { releaseMovement() }
         if scene != .menu { menuUnclearSince = nil }
         if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
         switch scene {
+        case .dialogue:
+            questPrevious=nil
+            actionAt=Date()
+            guard Date().timeIntervalSince(dialogueAt)>1.0 else {return}
+            window?.makeFirstResponder(webView)
+            sendKey(49,down:true);sendKey(49,down:false)
+            dialogueAt=Date()
+            traceFlow("story continue: " + all)
+        case .quest:
+            enteredBattle=true;pickerSince=nil;lastAction="";actionAt=Date()
+            guard let target=VisualQuestRoute.target(questMarkers,previous:questPrevious) else {
+                releaseMovement()
+                if questMissingSince == nil {questMissingSince=Date()}
+                if Date().timeIntervalSince(questMissingSince!)>12 {stopRun("剧情路线箭头未确认，已停止移动")}
+                return
+            }
+            questMissingSince=nil;questPrevious=target
+            var keys=Set<CGKeyCode>()
+            if abs(target.x-0.5)>0.025 {keys.insert(target.x>0.5 ? 2 : 0)}
+            if abs(target.y-0.56)>0.035 {keys.insert(target.y>0.56 ? 1 : 13)}
+            window?.makeFirstResponder(webView)
+            let changes=movementKeys.update(to:keys)
+            for key in changes.up {sendKey(key,down:false)}
+            for key in changes.down {sendKey(key,down:true)}
+            movementReason="剧情路线箭头";lastMovementKey=keys.sorted().first ?? 0
+            movementLease+=1
+            let lease=movementLease
+            let work=DispatchWorkItem {[weak self] in
+                guard let self,self.movementLease==lease else {return};self.releaseMovement()
+            }
+            releaseWork=work
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.8,execute:work)
         case .maintenance:
             stopRun("服务器维护中；本次中断不计入完整局，恢复后可重新启动")
         case .queue:
@@ -1144,7 +1181,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     private func sendKey(_ key: CGKeyCode, down: Bool) {
         guard let window else { return }
-        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3", 7: "x"]
+        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3", 7: "x", 49: " "]
         guard let event = NSEvent.keyEvent(with: down ? .keyDown : .keyUp,
             location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: chars[key] ?? "",
@@ -1248,6 +1285,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
                 let scene = VisualScene.classify(observations)
+                let questMarkers = scene == .quest ? VisualQuestRoute.markers(cgImage) : []
                 let textRects = VisualOcclusion.battleRects(observations)
                 let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon) : BattlePerception()
                 DispatchQueue.main.async {
@@ -1293,6 +1331,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     }
                     self.latestFrame = cgImage
                     self.perception = perception
+                    self.questMarkers = questMarkers
                     if let player = perception.player { self.lastPlayer = player; self.playerSeenAt = Date() }
                     else if scene == .battle && Date().timeIntervalSince(self.playerSeenAt) < 8 {
                         self.perception.player = self.lastPlayer

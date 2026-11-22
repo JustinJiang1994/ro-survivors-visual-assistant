@@ -158,6 +158,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if dungeon, let p=perception.terrain?.reachableGoal(from:world,near:[goal.0,goal.1]) {return (p[0],p[1])}
             return goal
         }
+        // In sewer navigation space the map center is meaningful, but a
+        // straight pull can cross walls. Return via a reachable path waypoint.
+        let dungeonReturnPoint: [Double]? = {
+            guard dungeon, world.count==2, let terrain=perception.terrain,
+                  let center=terrain.reachableGoal(from:world,near:[200,200]) else {return nil}
+            return terrain.waypoint(from:world,to:center)
+        }()
+        let keepNearNavigationCenter = !victoryLoot && (!dungeon || dungeonReturnPoint != nil)
         var key: CGKeyCode = 2
         if world.count == 2 {
             if hypot(corners[patrolCorner].0-world[0],corners[patrolCorner].1-world[1]) < 4 {
@@ -432,7 +440,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return hypot(target.x-world[0],target.y-world[1]) < 12
         } == true
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
-            keepNearCenter: !victoryLoot && !dungeon, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion)
+            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -458,8 +466,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             failedHeadings.removeAll { Date().timeIntervalSince($0.0) > 12 }
             if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: preferred, world: world, keepNearCenter: !victoryLoot && !dungeon, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.map { $0.1 })
+                preferred: preferred, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
+                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint)
             // A caster can stand still for ~1.8 seconds before walking.
             // Sewer recovery must outlast casting to produce measurable escape.
             recoveryUntil = Date().addingTimeInterval(dungeon ? 3 : 1)
@@ -468,8 +476,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // Re-evaluate every new frame: a recovery heading is not a lease
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
-                preferred: recoveryDirection, world: world, keepNearCenter: !victoryLoot && !dungeon, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 })
+                preferred: recoveryDirection, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
+                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint)
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {
                 key = primary

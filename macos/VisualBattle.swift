@@ -607,7 +607,7 @@ enum VisualSteering {
         }
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
-    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false) -> Set<UInt16> {
+    static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false, returnPoint: [Double]? = nil) -> Set<UInt16> {
         guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
@@ -663,7 +663,9 @@ enum VisualSteering {
                     // Contact escape still outranks returning toward the center.
                     let contact = threats.contains { hypot($0.x-player.x,($0.y+0.02-player.y)*0.67) < 0.10 }
                     let strength = min(2.4,(distance-45)/18) * (contact ? 0.25 : 1)
-                    value += (dx*cx+dy*cy)/distance * strength
+                    let rx = returnPoint.map {$0[0]-world[0]} ?? cx
+                    let ry = returnPoint.map {world[1]-$0[1]} ?? cy
+                    value += (dx*rx+dy*ry)/max(1,hypot(rx,ry)) * strength
                 }
             }
             return value

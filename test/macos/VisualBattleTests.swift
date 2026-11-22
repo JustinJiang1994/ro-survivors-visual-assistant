@@ -352,6 +352,9 @@ import AppKit
   wallCosts[22]=99
   let sealed = VisualTerrain(width:5,height:5,costs:wallCosts,minX:0,maxY:5,stepX:1,stepY:1)
   precondition(sealed.route(from:[0.5,4.5],to:[4.5,4.5]) == nil, "Unreachable goals must not produce a straight-line fallback path")
+  var routedReturn = BattlePerception()
+  routedReturn.player=VisualTarget(x:0.5,y:0.55,pixels:40)
+  precondition(VisualSteering.choose(routedReturn,preferred:[2],world:[100,300],returnPoint:[100,320]) == [13], "Outer-map return must follow the corridor waypoint even when it initially goes away from the center")
   var masked = BattlePerception()
   masked.player = VisualTarget(x:0.5,y:0.55,pixels:40)
   masked.terrain = VisualTerrain(width:5,height:5,costs:[Int](repeating:99,count:25),minX:0,maxY:5,stepX:1,stepY:1)

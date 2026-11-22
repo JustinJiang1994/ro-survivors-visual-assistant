@@ -1027,6 +1027,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .expiredRun:
             act("确认遗留局已结束", observations: observations) { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "OK" }
         case .resume:
+            guard let savedStage = VisualStage.recognizedName(in: all) else {
+                stopRun("无法确认续局地图，未继续旧存档"); return
+            }
+            guard savedStage == selectedStage else {
+                stopRun("续局地图\(savedStage)与所选\(selectedStage)不符，请舍弃旧局或切换目标地图"); return
+            }
             runOrigin = VisualResume.originAfterPrompt(current: runOrigin, resultSaved: resultSaved)
             act("继续未完成的一局", observations: observations) { VisualResume.isContinueButton($0) }
         case .notice:
@@ -1075,8 +1081,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 else { status.stringValue = "等待选关画面完整显示" }
             }
         case .battle:
-            if let header=observations.first(where: {$0.x>0.8 && $0.y>0.9}),
-               let actual=VisualStage.names.first(where: {header.text.contains($0)}), actual != selectedStage {
+            if let actual=observations.filter({$0.x>0.8 && $0.y>0.9})
+                .compactMap({VisualStage.recognizedName(in:$0.text)}).first, actual != selectedStage {
                 stopRun("当前地图\(actual)与所选\(selectedStage)不符，请返回选关；未继续操作")
                 return
             }

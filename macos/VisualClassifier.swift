@@ -336,6 +336,10 @@ enum VisualWallet {
 // A stage name in the left list does not prove it is the active detail panel.
 enum VisualStage {
     static let names = ["普隆德拉原野", "普隆德拉地下水道", "失事輪", "柏伊亞嵐島", "斐揚森林", "斐揚洞穴", "普隆德拉城"]
+    static func recognizedName(in text: String) -> String? {
+        let normalized = text.replacingOccurrences(of: "失事精", with: "失事輪")
+        return names.sorted { $0.count > $1.count }.first { normalized.contains($0) }
+    }
     static func isUnavailable(_ observations: [TextObservation], name: String) -> Bool {
         observations.contains { $0.text.contains(name) && ($0.text.contains("未解鎖") || $0.text.contains("即將推出")) }
     }

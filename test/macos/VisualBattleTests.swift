@@ -78,6 +78,10 @@ import AppKit
   precondition(VisualBattle.inspect(emptyDeckImage,dungeon:true,shipDeck:true).hazards.isEmpty,"Wood deck must not create red hazards")
   precondition(swarm.threats.contains {abs($0.x-0.364)<0.025 && abs($0.y-0.328)<0.025},"Distant ghost remains visible in a crowded ship scene")
   precondition(!swarm.threats.contains {abs($0.x-0.382)<0.02 && abs($0.y-0.219)<0.02},"Sparse spell ring must not become a filled ghost sprite")
+  let pirateImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-dark-pirates.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let pirates=VisualBattle.inspect(pirateImage,dungeon:true,shipDeck:true)
+  precondition(pirates.threats.contains {abs($0.x-0.260)<0.025 && abs($0.y-0.523)<0.025},"Dark pirate pack left of player must be detected")
+  precondition(pirates.threats.contains {abs($0.x-0.722)<0.025 && abs($0.y-0.549)<0.025},"Isolated dark pirate on right must be detected")
   var calibration=BattlePerception()
   calibration.player=VisualTarget(x:0.5,y:0.56,pixels:10)
   for distance in [30.0,60.0,100.0] {

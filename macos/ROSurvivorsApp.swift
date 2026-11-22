@@ -1043,6 +1043,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 menuUnclearSince = nil
                 if VisualStage.isUnavailable(observations, name: selectedStage) {
                     stopRun("\(selectedStage)尚未解锁或尚未开放")
+                } else if VisualStage.isSelected(observations, name: selectedStage),
+                          all.contains("通關劇情"), observations.contains(where: {$0.text == "劇情"}) {
+                    act("进入解锁剧情", observations:observations) {$0 == "劇情"}
                 } else if VisualStage.isSelected(observations, name: selectedStage) {
                     stageConfirmed = true
                     act("出發", observations: observations) { $0 == "出發" }
@@ -1057,6 +1060,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 else { status.stringValue = "等待选关画面完整显示" }
             }
         case .battle:
+            if let header=observations.first(where: {$0.x>0.8 && $0.y>0.9}),
+               let actual=VisualStage.names.first(where: {header.text.contains($0)}), actual != selectedStage {
+                stopRun("当前地图\(actual)与所选\(selectedStage)不符，请返回选关；未继续操作")
+                return
+            }
             let bossLabels = observations.filter { $0.x > 0.25 && $0.x < 0.75 && $0.y > 0.76 && $0.y < 0.86 }
             let bossName: String? = ["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { name in bossLabels.contains { $0.text.contains(name) } }
                 ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)

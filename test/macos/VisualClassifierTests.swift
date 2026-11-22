@@ -9,6 +9,9 @@ import Foundation
   precondition(VisualScene.classify([obs("空白鍵")]) == .unknown)
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  let shipDialogueURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-dialogue-ocr.json")
+  let shipDialogue=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipDialogueURL)).observations
+  precondition(VisualScene.classify(shipDialogue) == .dialogue,"Spatial space-key prompt with dialogue must tolerate 點擊 misread as 點聲")
   let sewerHUD=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL)).observations
   precondition(VisualPosition.read(sewerHUD)==nil,"Fixture must reproduce clipped coordinate failure")
   precondition(VisualScene.classify(sewerHUD) == .battle,"Sewer HUD remains battle when coordinates are clipped")

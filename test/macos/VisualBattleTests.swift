@@ -62,6 +62,10 @@ import AppKit
   let stairsImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("ship-stairs-arrow.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let stairsTarget=VisualQuestRoute.target(VisualQuestRoute.markers(stairsImage),previous:nil)
   precondition(stairsTarget != nil && stairsTarget!.y<0.5,"Partially occluded arrow at the stairs must remain a northward route target")
+  let templeArrowImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("temple-arrow-false-magnet.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let templeArrow=VisualBattle.inspect(templeArrowImage,dungeon:true,temple:true)
+  precondition(templeArrow.minimapPlayer != nil && abs(templeArrow.minimapPlayer!.x-0.923)<0.01,"Temple player beside white wall is not a magnet")
+  precondition(templeArrow.magnets.isEmpty,"Faint mauve wall pixels cannot become magnet poles")
   let templeImage=NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("temple-blue-wall.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let temple=VisualBattle.inspect(templeImage,dungeon:true,temple:true)
   precondition(temple.drops.isEmpty,"Blue temple masonry must not attract experience pickup")

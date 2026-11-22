@@ -525,7 +525,7 @@ enum VisualBattle {
                     for xx in max(0,xs.min()!-2)...min(w-1,xs.max()!+2) {
                         let i=(yy*w+xx)*4
                         let r=Int(minimapBytes[i]),g=Int(minimapBytes[i+1]),b=Int(minimapBytes[i+2])
-                        if b > 130 && b > g*104/100 && b > r*95/100 && r > g*102/100 { bluePoles += 1 }
+                        if b > 160 && b > g*104/100 && b > r*95/100 && r > g*102/100 { bluePoles += 1 }
                     }
                 }
                 if bluePoles >= 2 {

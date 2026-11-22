@@ -26,6 +26,10 @@ import Foundation
   precondition(north.1>0,"Second-floor search follows the observed north passage")
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  let garbledDeck=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-garbled-coordinates.json"))).observations
+  precondition(VisualPosition.read(garbledDeck)==nil,"Real ship fixture has unreadable coordinate punctuation")
+  precondition(VisualScene.classify(garbledDeck) == .battle,"Ship HUD must remain live without world OCR")
+  precondition(VisualScene.classify(garbledDeck.filter {!$0.text.contains(":")}) != .battle,"Ship HUD fallback requires a live timer")
   let shipDialogueURL=sewerURL.deletingLastPathComponent().appendingPathComponent("ship-dialogue-ocr.json")
   let shipDialogue=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:shipDialogueURL)).observations
   precondition(VisualScene.classify(shipDialogue) == .dialogue,"Spatial space-key prompt with dialogue must tolerate 點擊 misread as 點聲")

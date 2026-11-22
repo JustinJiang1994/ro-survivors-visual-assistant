@@ -64,6 +64,11 @@ enum VisualScene: String, Codable {
         // Use independent HUD landmarks without fabricating missing digits.
         let sewerHealth = observations.contains { $0.x>0.1 && $0.x<0.35 && $0.y>0.89 && $0.y<0.94 && $0.text.range(of:#"\d+\s*[/ ]\s*\d+"#,options:.regularExpression) != nil }
         let sewerProgress = observations.contains { $0.x<0.4 && $0.y>0.85 && $0.text.range(of:#"\d+(?:\.\d+)?%"#,options:.regularExpression) != nil }
+        // Ship navigation uses a rendered minimap marker, so garbled world
+        // coordinate punctuation must not suspend movement during live combat.
+        if sewerHealth || sewerProgress,
+           observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("甲板")}),
+           observations.contains(where: {$0.x>0.4 && $0.x<0.6 && $0.y>0.9 && $0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression) != nil}) {return .battle}
         if chestHUD, sewerHealth || sewerProgress,
            observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("地下水道")}),
            observations.contains(where: {$0.x>0.4 && $0.x<0.6 && $0.y>0.9 && $0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression) != nil}) {return .battle}

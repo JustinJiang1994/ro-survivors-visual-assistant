@@ -19,6 +19,7 @@ struct BattlePerception: Codable {
     // translated from raw screen coordinates by this per-frame offset.
     var minimapNavigationOffset: [Double]?
     var minimapPlayerFromHUD: Bool?
+    var moonBell: VisualTarget?
     mutating func anchorScrollingMap(world: [Double], scale: Double) {
         guard world.count == 2, let player = minimapPlayer else {
             minimapPlayer = nil; terrain = nil; return
@@ -1246,5 +1247,93 @@ enum VisualQuestRoute {
             }
             return score(a)<score(b)
         }
+    }
+}
+
+// Moonlight Flower's gold rim encloses a neutral/green patch during the red
+// full-screen warning. Fit the partially HUD-occluded ellipse in rendered pixels.
+enum VisualMoonBell {
+    static func detect(_ image: CGImage) -> VisualTarget? {
+        let w=460, h=Int(Double(image.height)*460/Double(image.width))
+        var bytes=[UInt8](repeating:0,count:w*h*4)
+        let rendered=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx=CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h)); return true
+        }
+        guard rendered else { return nil }
+        func eligible(_ x:Int,_ y:Int)->Bool {
+            guard x>0 && x<w-1 && y>0 && y<h-1 else { return false }
+            // Exclude player HUD, timer, minimap, skills and boss health bar.
+            if y<44 && (x<162 || (x>178 && x<282)) { return false }
+            if x>372 && y<100 { return false }
+            if y>250 && x>155 && x<310 { return false }
+            if y>55 && y<78 && x>118 && x<342 { return false }
+            return true
+        }
+        func gold(_ x:Int,_ y:Int)->Double {
+            guard eligible(x,y) else { return 0 }
+            let i=(y*w+x)*4, r=Double(bytes[i]),g=Double(bytes[i+1]),b=Double(bytes[i+2])
+            return r>50 && g>42 && r>g*1.04 && r<g*1.4 && g>b*1.25 ? 1:0
+        }
+        let angles=(0..<72).map { a -> (Double,Double) in
+            let angle=Double(a)*Double.pi/36; return (cos(angle),sin(angle))
+        }
+        var best=(0.0,0,0,0,0)
+        for radius in stride(from:48,through:82,by:4) {
+            for cy in stride(from:-80,to:h-20,by:4) {
+                for cx in stride(from:20,to:w-20,by:4) {
+                    var hits=0.0, visible=0
+                    for (cosine,sine) in angles {
+                        let x=Double(cx)+Double(radius)*cosine
+                        let y=Double(cy)+Double(radius)*0.60*sine
+                        guard eligible(Int(x),Int(y)) else { continue }
+                        visible+=1
+                        var match=0.0
+                        for dr in [-2.0,0,2] {
+                            match=max(match,gold(Int(x+dr*cosine),Int(y+dr*0.60*sine)))
+                        }
+                        hits+=match
+                    }
+                    guard visible>=12 && hits/Double(visible)>best.0 else { continue }
+                    var inside=0, neutral=0
+                    for dy in stride(from:-radius/2,through:radius/2,by:6) {
+                        for dx in stride(from:-radius/2,through:radius/2,by:6) {
+                            let x=cx+dx,y=cy+dy
+                            guard eligible(x,y) else { continue }
+                            let i=(y*w+x)*4; inside+=1
+                            if Double(bytes[i+1])>=Double(bytes[i])*0.95 { neutral+=1 }
+                        }
+                    }
+                    if inside>=3 && Double(neutral)/Double(inside)>0.65 {
+                        best=(hits/Double(visible),cx,cy,radius,visible)
+                    }
+                }
+            }
+        }
+        guard best.0 >= 0.8 else { return nil }
+        return VisualTarget(x:Double(best.1)/Double(w),y:Double(best.2)/Double(h),pixels:best.4)
+    }
+}
+
+struct VisualMoonBellShelter {
+    private var until = Date.distantPast
+    private(set) var destination: [Double]?
+    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date) -> Set<UInt16>? {
+        if prompt && now > until { until=now.addingTimeInterval(10.5); destination=nil }
+        guard now <= until else { destination=nil; return nil }
+        guard world.count == 2 else { return nil }
+        if destination == nil, let marker, let player {
+            // Calibrated camera displacement in consecutive cave HUD frames.
+            destination=[world[0]+(marker.x-player.x)/(48.0/1840.0),
+                         world[1]-(marker.y-player.y)/(32.0/1234.0)]
+        }
+        guard let destination else { return nil }
+        let dx=destination[0]-world[0],dy=destination[1]-world[1]
+        var keys=Set<UInt16>()
+        if abs(dx)>1.5 { keys.insert(dx>0 ? 2:0) }
+        if abs(dy)>1.5 { keys.insert(dy>0 ? 13:1) }
+        return keys // Empty explicitly holds inside the bell, never resumes patrol.
     }
 }

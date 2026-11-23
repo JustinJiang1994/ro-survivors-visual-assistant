@@ -50,6 +50,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lastMVPRegion: (Double,Double)?
     private var finalBossRegion = VisualBossRegion()
     private var caveLocalizer = VisualFixedMapLocalizer()
+    private var moonBellShelter = VisualMoonBellShelter()
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var lobbyRecoverySince: Date?
     private var lobbyRecoverySteps = 0
@@ -548,6 +549,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 movementReason="下水道最终通道约束："+movementReason
             }
         }
+        if selectedStage == "斐揚洞穴", !victoryLoot {
+            let hud=(VisualPosition.read(observations) ?? "").trimmingCharacters(in:CharacterSet(charactersIn:"()"))
+                .split(separator:",").compactMap {Double($0)}
+            let prompt=observations.contains { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") }
+            if let shelter=moonBellShelter.update(prompt:prompt,marker:perception.moonBell,
+                player:perception.player,world:hud,at:Date()) {
+                recoveryUntil = .distantPast
+                positionTrail.removeAll(); stationaryFrames=0
+                movementReason="月之钟机制：前往金色安全圈并停留"
+                if shelter.isEmpty { releaseMovement(); return }
+                let ordered=shelter.sorted(); key=ordered[0]; secondary=ordered.count>1 ? ordered[1]:nil
+                plannedPrimary=key
+            }
+        }
         if key != lastMovementKey { directionUntil = Date().addingTimeInterval(1.2) }
         lastMovementKey = key
         movementStep += 1
@@ -784,6 +799,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lastMVPRegion = nil
         finalBossRegion = VisualBossRegion()
         caveLocalizer = VisualFixedMapLocalizer()
+        moonBellShelter = VisualMoonBellShelter()
         movementStep = 0
         patrolCorner = 0
         lastPosition = nil
@@ -1361,7 +1377,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let scene = VisualScene.classify(observations)
                 let questMarkers = scene == .quest ? VisualQuestRoute.markers(cgImage) : []
                 let textRects = VisualOcclusion.battleRects(observations)
-                let perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon,shipDeck:self.selectedStage == "失事輪",temple:self.selectedStage == "柏伊亞嵐島") : BattlePerception()
+                var perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon,shipDeck:self.selectedStage == "失事輪",temple:self.selectedStage == "柏伊亞嵐島") : BattlePerception()
+                if scene == .battle, self.selectedStage == "斐揚洞穴",
+                   observations.contains(where: { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") }) {
+                    perception.moonBell = VisualMoonBell.detect(cgImage)
+                }
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing, self.sessionGeneration == generation else { return }

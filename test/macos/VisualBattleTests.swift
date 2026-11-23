@@ -22,6 +22,22 @@ import AppKit
   unknownAnchor.anchorScrollingMap(world:[],scale:1.35)
   precondition(unknownAnchor.minimapPlayer == nil,"Unknown HUD anchor must not invent a stable navigation position")
   let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
+  func bellFrame(_ name:String) -> CGImage {
+    NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent(name+".png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  }
+  let bell=VisualMoonBell.detect(bellFrame("cave-moon-bell"))!
+  precondition(abs(bell.x-0.35)<0.03 && bell.y<0.10,"Visible partial gold ring must lead northwest, not to the orange ground light")
+  precondition(VisualMoonBell.detect(bellFrame("cave-bell-forming")) == nil,"Early orange illumination must not masquerade as the still faint gold safety rim")
+  precondition(VisualMoonBell.detect(bellFrame("cave-bell-offscreen")) == nil,"Do not invent a safe circle after it leaves the screen")
+  var shelter=VisualMoonBellShelter()
+  let bellTime=Date(timeIntervalSince1970:5000)
+  let foot=VisualTarget(x:0.5,y:0.5568,pixels:44)
+  precondition(shelter.update(prompt:false,marker:bell,player:foot,world:[174,234],at:bellTime)==nil)
+  precondition(shelter.update(prompt:true,marker:bell,player:foot,world:[174,234],at:bellTime)==[0,13])
+  let destination=shelter.destination!
+  precondition(abs(destination[0]-168)<2 && abs(destination[1]-253)<2)
+  precondition(shelter.update(prompt:false,marker:nil,player:foot,world:destination,at:bellTime.addingTimeInterval(8))==[],"Hold shelter through the observed lethal pulse even after the prompt disappears")
+  precondition(shelter.update(prompt:false,marker:nil,player:foot,world:destination,at:bellTime.addingTimeInterval(11))==nil,"Normal navigation resumes after the bounded mechanism window")
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")

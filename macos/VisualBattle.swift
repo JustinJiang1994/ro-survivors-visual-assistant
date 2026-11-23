@@ -54,6 +54,7 @@ struct BattlePerception: Codable {
     var groundChests: [VisualTarget] = []
     var minimapBoss: VisualTarget?
     var minimapPlayer: VisualTarget?
+    var minimapPlayerCandidates: [VisualTarget] = []
     var chests: [VisualTarget] = []
     var magnets: [VisualTarget] = []
 }
@@ -101,22 +102,36 @@ enum VisualBossMap {
 // the visible HUD rather than releasing movement in the middle of a boss attack.
 struct VisualFixedMapLocalizer {
     private var samples: [(Date,Double,Double)] = []
-    mutating func resolve(marker: VisualTarget?, world: [Double], at now: Date) -> VisualTarget? {
+    mutating func resolve(marker: VisualTarget?, world: [Double], at now: Date,
+                          alternatives: [VisualTarget] = []) -> VisualTarget? {
         guard world.count == 2 else { return marker }
         samples.removeAll { now.timeIntervalSince($0.0) > 15 }
-        if let marker {
-            let p = VisualMap.world(marker)
-            samples.append((now,p.x-world[0]*1.25,p.y-world[1]*1.25))
-            if samples.count > 12 { samples.removeFirst() }
-            return marker
-        }
-        guard samples.count >= 3 else { return nil }
         let xs=samples.map {$0.1}.sorted(), ys=samples.map {$0.2}.sorted()
-        let x=xs[xs.count/2],y=ys[ys.count/2]
-        guard xs.last!-xs.first! < 8, ys.last!-ys.first! < 8 else { return nil }
-        let px=world[0]*1.25+x,py=world[1]*1.25+y
+        let calibrated=samples.count>=3 && xs.last!-xs.first!<8 && ys.last!-ys.first!<8
+        let offset=calibrated ? [xs[xs.count/2],ys[ys.count/2]] : nil
+        var selected=marker
+        if let offset {
+            let expected=[world[0]*1.25+offset[0],world[1]*1.25+offset[1]]
+            let candidates=alternatives + (marker.map {[$0]} ?? [])
+            selected=candidates.filter {
+                let p=VisualMap.world($0)
+                return hypot(p.x-expected[0],p.y-expected[1])<8
+            }.min {
+                let a=VisualMap.world($0),b=VisualMap.world($1)
+                return hypot(a.x-expected[0],a.y-expected[1])<hypot(b.x-expected[0],b.y-expected[1])
+            }
+        }
+        if let selected {
+            let p=VisualMap.world(selected)
+            samples.append((now,p.x-world[0]*1.25,p.y-world[1]*1.25))
+            if samples.count>12 { samples.removeFirst() }
+            return selected
+        }
+        guard let offset else { return nil }
+        let px=world[0]*1.25+offset[0],py=world[1]*1.25+offset[1]
         return VisualTarget(x:(px+1846.4293)/2275.4708,y:(493.4274-py)/1561.5654,pixels:0)
     }
+
 }
 
 struct VisualBossRegion {
@@ -566,6 +581,7 @@ enum VisualBattle {
             }
             else if kind == 4 && n >= 5 && n < 60 { result.chests.append(target) }
             else if kind == 5 && n >= 5 && n < 60 {
+                result.minimapPlayerCandidates.append(target)
                 // Arrow rotation can put dark ground at its centroid. A magnet
                 // has blue poles around the red body; the player arrow does not.
                 let xs = queue.map { $0 % w }, ys = queue.map { $0 / w }
@@ -1320,9 +1336,13 @@ enum VisualMoonBell {
 struct VisualMoonBellShelter {
     private var until = Date.distantPast
     private(set) var destination: [Double]?
+    func isActive(at now: Date) -> Bool { now <= until }
     mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date) -> Set<UInt16>? {
         if prompt && now > until { until=now.addingTimeInterval(10.5); destination=nil }
         guard now <= until else { destination=nil; return nil }
+        // A visible circle extends the hold; do not leave merely because the
+        // initial warning timer elapsed. Allow two seconds of visual occlusion.
+        if marker != nil { until=max(until,now.addingTimeInterval(2)) }
         guard world.count == 2 else { return nil }
         if destination == nil, let marker, let player {
             // Calibrated camera displacement in consecutive cave HUD frames.

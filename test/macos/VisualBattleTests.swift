@@ -38,6 +38,11 @@ import AppKit
   precondition(abs(destination[0]-168)<2 && abs(destination[1]-253)<2)
   precondition(shelter.update(prompt:false,marker:nil,player:foot,world:destination,at:bellTime.addingTimeInterval(8))==[],"Hold shelter through the observed lethal pulse even after the prompt disappears")
   precondition(shelter.update(prompt:false,marker:nil,player:foot,world:destination,at:bellTime.addingTimeInterval(11))==nil,"Normal navigation resumes after the bounded mechanism window")
+  var extendedShelter=VisualMoonBellShelter()
+  _ = extendedShelter.update(prompt:true,marker:bell,player:foot,world:[174,234],at:bellTime)
+  _ = extendedShelter.update(prompt:false,marker:bell,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(10))
+  precondition(extendedShelter.update(prompt:false,marker:bell,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(11))==[],"Visible circle must keep shelter active after the initial window")
+  precondition(extendedShelter.update(prompt:false,marker:nil,player:foot,world:[168,253],at:bellTime.addingTimeInterval(14))==nil,"Leave only after the circle observation grace ends")
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")
@@ -50,6 +55,9 @@ import AppKit
   precondition(fallback != nil,"Magnet overlap must retain calibrated HUD navigation")
   let moved = caveLocator.resolve(marker:nil,world:[156,230],at:locTime.addingTimeInterval(4))!
   precondition(abs(VisualMap.world(moved).y-VisualMap.world(fallback!).y-8.75)<0.001,"HUD fallback must track real movement rather than hold a stale arrow")
+  let wrongArrow=VisualBattle.inspect(bellFrame("cave-magnet-false-player"))
+  let corrected=caveLocator.resolve(marker:wrongArrow.minimapPlayer,world:[145,111],at:locTime.addingTimeInterval(4.5),alternatives:wrongArrow.minimapPlayerCandidates)!
+  precondition(corrected.y>0.22 && corrected.pixels>0,"Reject the northern magnet and locate the actual southern player using calibrated HUD consistency")
   precondition(caveLocator.resolve(marker:nil,world:[],at:locTime.addingTimeInterval(5)) == nil,"No HUD and no arrow must remain unknown")
   precondition(caveLocator.resolve(marker:nil,world:[156,230],at:locTime.addingTimeInterval(20)) == nil,"Expired calibration must not navigate blindly")
   let caveEdgeImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-north-edge-pursuit.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!

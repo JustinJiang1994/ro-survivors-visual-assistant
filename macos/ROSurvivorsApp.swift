@@ -1371,6 +1371,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 return
             }
             let wasLooting = self.victoryLoot
+            let bellActive = self.moonBellShelter.isActive(at:Date())
             let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島"].contains(self.selectedStage)
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
@@ -1379,7 +1380,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let textRects = VisualOcclusion.battleRects(observations)
                 var perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon,shipDeck:self.selectedStage == "失事輪",temple:self.selectedStage == "柏伊亞嵐島") : BattlePerception()
                 if scene == .battle, self.selectedStage == "斐揚洞穴",
-                   observations.contains(where: { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") }) {
+                   (bellActive || observations.contains(where: { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") })) {
                     perception.moonBell = VisualMoonBell.detect(cgImage)
                 }
                 DispatchQueue.main.async {
@@ -1436,8 +1437,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             .trimmingCharacters(in:CharacterSet(charactersIn:"()"))
                             .split(separator:",").compactMap {Double($0)}
                         let raw = self.perception.minimapPlayer
-                        self.perception.minimapPlayer = self.caveLocalizer.resolve(marker:raw,world:world,at:Date())
-                        self.perception.minimapPlayerFromHUD = raw == nil && self.perception.minimapPlayer != nil
+                        self.perception.minimapPlayer = self.caveLocalizer.resolve(marker:raw,world:world,at:Date(),alternatives:self.perception.minimapPlayerCandidates)
+                        self.perception.minimapPlayerFromHUD = self.perception.minimapPlayer != nil && (raw?.x != self.perception.minimapPlayer?.x || raw?.y != self.perception.minimapPlayer?.y)
                     }
                     self.questMarkers = questMarkers
                     if let player = perception.player { self.lastPlayer = player; self.playerSeenAt = Date() }

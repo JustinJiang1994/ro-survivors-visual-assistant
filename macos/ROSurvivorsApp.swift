@@ -683,7 +683,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     func windowDidResize(_ notification: Notification) {
-        if runActive { stopRun("窗口尺寸已改变；重新开始将恢复视觉校准尺寸") }
+        if runActive && Date()>surfaceRecoveryUntil { stopRun("窗口尺寸已改变；重新开始将恢复视觉校准尺寸") }
     }
 
     func windowWillMiniaturize(_ notification: Notification) { stopRun("窗口已最小化") }

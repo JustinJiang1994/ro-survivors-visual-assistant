@@ -66,6 +66,13 @@ import AppKit
   _ = arrivalShelter.update(prompt:true,marker:VisualTarget(x:0.34,y:0.75,pixels:59),player:foot,world:[176,219],at:bellTime)
   precondition(arrivalShelter.update(prompt:false,marker:insideBell,player:foot,world:[170,213],at:bellTime.addingTimeInterval(1))==[],"Actual arrival frame must stop immediately instead of following the stale first target through the circle")
   precondition(arrivalShelter.update(prompt:false,marker:nil,player:foot,world:[170,213],at:bellTime.addingTimeInterval(2))==[],"A brief rim occlusion must preserve the stopped position")
+  precondition(VisualMoonBell.shelterPrompt("鐘開啟了！快躲到下面"),"Reopened bell after the seal adds must reactivate shelter")
+  precondition(!VisualMoonBell.shelterPrompt("鐘被封印了！在20秒內擊殺 狂暴月夜貓"))
+  let reopenedBell=VisualMoonBell.detect(bellFrame("cave-bell-reopened"))!
+  precondition(abs(reopenedBell.x-0.13)<0.04 && abs(reopenedBell.y-0.29)<0.05,"Reopened shelter is visibly northwest in the fatal second-phase frame")
+  precondition(arrivalShelter.update(prompt:false,marker:bell,player:foot,world:[170,213],at:bellTime.addingTimeInterval(3))==[],"Once safely inside, a fit jumping onto the bell body must not move the player out")
+  precondition(arrivalShelter.update(prompt:false,marker:nil,player:foot,world:[170,213],at:bellTime.addingTimeInterval(4),sealed:true)==nil,"Sealed bell releases the hold so the summoned boss can be fought")
+  precondition(arrivalShelter.update(prompt:true,marker:reopenedBell,player:foot,world:[119,226],at:bellTime.addingTimeInterval(5))==[0,13],"Reopened bell starts a new seek-and-hold cycle")
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")

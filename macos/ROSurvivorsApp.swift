@@ -557,9 +557,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if selectedStage == "斐揚洞穴", !victoryLoot {
             let hud=(VisualPosition.read(observations) ?? "").trimmingCharacters(in:CharacterSet(charactersIn:"()"))
                 .split(separator:",").compactMap {Double($0)}
-            let prompt=observations.contains { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") }
+            let prompt=observations.contains { VisualMoonBell.shelterPrompt($0.text) }
             if let shelter=moonBellShelter.update(prompt:prompt,marker:perception.moonBell,
-                player:perception.player,world:hud,at:Date()) {
+                player:perception.player,world:hud,at:Date(),sealed:observations.contains {VisualMoonBell.sealedPrompt($0.text)}) {
                 recoveryUntil = .distantPast
                 positionTrail.removeAll(); stationaryFrames=0
                 movementReason="月之钟机制：前往金色安全圈并停留"
@@ -1451,7 +1451,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let textRects = VisualOcclusion.battleRects(observations)
                 var perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon,shipDeck:self.selectedStage == "失事輪",temple:self.selectedStage == "柏伊亞嵐島") : BattlePerception()
                 if scene == .battle, self.selectedStage == "斐揚洞穴",
-                   (bellActive || observations.contains(where: { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") })) {
+                   (bellActive || observations.contains(where: { VisualMoonBell.shelterPrompt($0.text) })) {
                     perception.moonBell = VisualMoonBell.detect(cgImage)
                 }
                 let surfacePixels = scene == .battle && !bellActive ? VisualBattleSurfaceWatchdog.sample(cgImage) : []

@@ -1271,6 +1271,12 @@ enum VisualQuestRoute {
 // centers outside the viewport. Night lighting leaves shelter ground mildly
 // warm; distinguish it from the much stronger red wash outside the circle.
 enum VisualMoonBell {
+    static func shelterPrompt(_ text:String)->Bool {
+        let text=text.filter {!$0.isWhitespace}
+        return text.contains("躲到鐘下") || text.contains("月之鐘") || text.contains("鐘開啟了") || text.contains("快躲到下面")
+    }
+    static func sealedPrompt(_ text:String)->Bool { text.contains("鐘被封印") }
+
     static func detect(_ image: CGImage) -> VisualTarget? {
         let w=460, h=Int(Double(image.height)*460/Double(image.width))
         var bytes=[UInt8](repeating:0,count:w*h*4)
@@ -1299,22 +1305,23 @@ enum VisualMoonBell {
             let angle=Double(a)*Double.pi/36; return (cos(angle),sin(angle))
         }
         var best=(0.0,0,0,0,0)
+        for aspect in [0.60,0.72] {
         for radius in stride(from:48,through:110,by:4) {
             for cy in stride(from:-80,to:h+80,by:4) {
                 for cx in stride(from:-100,to:w+100,by:4) {
                     var hits=0.0, visible=0
                     for (cosine,sine) in angles {
                         let x=Double(cx)+Double(radius)*cosine
-                        let y=Double(cy)+Double(radius)*0.60*sine
+                        let y=Double(cy)+Double(radius)*aspect*sine
                         guard eligible(Int(x),Int(y)) else { continue }
                         visible+=1
                         var match=0.0
                         for dr in [-2.0,0,2] {
-                            match=max(match,gold(Int(x+dr*cosine),Int(y+dr*0.60*sine)))
+                            match=max(match,gold(Int(x+dr*cosine),Int(y+dr*aspect*sine)))
                         }
                         hits+=match
                     }
-                    guard visible>=12 && hits/Double(visible)>best.0 else { continue }
+                    guard visible>=12 && hits/Double(visible)>=0.8 && hits/Double(visible)*(0.7+0.3*Double(visible)/72)>best.0*(0.7+0.3*Double(best.4)/72) else { continue }
                     var inside=0, neutral=0
                     for dy in stride(from:-radius/2,through:radius/2,by:6) {
                         for dx in stride(from:-radius/2,through:radius/2,by:6) {
@@ -1330,6 +1337,7 @@ enum VisualMoonBell {
                 }
             }
         }
+        }
         guard best.0 >= 0.8 else { return nil }
         return VisualTarget(x:Double(best.1)/Double(w),y:Double(best.2)/Double(h),pixels:best.4)
     }
@@ -1338,20 +1346,22 @@ enum VisualMoonBell {
 struct VisualMoonBellShelter {
     private var until = Date.distantPast
     private(set) var destination: [Double]?
+    private var settled=false
     func isActive(at now: Date) -> Bool { now <= until }
-    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date) -> Set<UInt16>? {
-        if prompt && now > until { until=now.addingTimeInterval(10.5); destination=nil }
+    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false) -> Set<UInt16>? {
+        if sealed { self=Self(); return nil }
+        if prompt && now > until { until=now.addingTimeInterval(10.5); destination=nil;settled=false }
         guard now <= until else { destination=nil; return nil }
         // A visible circle extends the hold; do not leave merely because the
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
         if marker != nil { until=max(until,now.addingTimeInterval(2)) }
         guard world.count == 2 else { return nil }
-        if let marker, let player {
+        if !settled, let marker, let player {
             // Close the loop on the current image, not the first projected
             // coordinate: perspective and partial rim fits can shift it.
             let screenDX=marker.x-player.x, screenDY=marker.y-player.y
             if hypot(screenDX/0.075,screenDY/0.065)<1 {
-                destination=world
+                destination=world;settled=true
                 return [] // Safely inside the inner ellipse: release immediately.
             }
             // Keep a short occlusion fallback in HUD space; every sighting

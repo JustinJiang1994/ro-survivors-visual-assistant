@@ -1267,7 +1267,9 @@ enum VisualQuestRoute {
 }
 
 // Moonlight Flower's gold rim encloses a neutral/green patch during the red
-// full-screen warning. Fit the partially HUD-occluded ellipse in rendered pixels.
+// full-screen warning. Fit HUD-occluded and edge-clipped ellipses, including
+// centers outside the viewport. Night lighting leaves shelter ground mildly
+// warm; distinguish it from the much stronger red wash outside the circle.
 enum VisualMoonBell {
     static func detect(_ image: CGImage) -> VisualTarget? {
         let w=460, h=Int(Double(image.height)*460/Double(image.width))
@@ -1297,9 +1299,9 @@ enum VisualMoonBell {
             let angle=Double(a)*Double.pi/36; return (cos(angle),sin(angle))
         }
         var best=(0.0,0,0,0,0)
-        for radius in stride(from:48,through:82,by:4) {
-            for cy in stride(from:-80,to:h-20,by:4) {
-                for cx in stride(from:20,to:w-20,by:4) {
+        for radius in stride(from:48,through:110,by:4) {
+            for cy in stride(from:-80,to:h+80,by:4) {
+                for cx in stride(from:-100,to:w+100,by:4) {
                     var hits=0.0, visible=0
                     for (cosine,sine) in angles {
                         let x=Double(cx)+Double(radius)*cosine
@@ -1319,7 +1321,7 @@ enum VisualMoonBell {
                             let x=cx+dx,y=cy+dy
                             guard eligible(x,y) else { continue }
                             let i=(y*w+x)*4; inside+=1
-                            if Double(bytes[i+1])>=Double(bytes[i])*0.95 { neutral+=1 }
+                            if Double(bytes[i+1])>=Double(bytes[i])*0.80 { neutral+=1 }
                         }
                     }
                     if inside>=3 && Double(neutral)/Double(inside)>0.65 {

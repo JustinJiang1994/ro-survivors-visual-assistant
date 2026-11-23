@@ -29,6 +29,13 @@ import AppKit
   precondition(abs(bell.x-0.35)<0.03 && bell.y<0.10,"Visible partial gold ring must lead northwest, not to the orange ground light")
   precondition(VisualMoonBell.detect(bellFrame("cave-bell-forming")) == nil,"Early orange illumination must not masquerade as the still faint gold safety rim")
   precondition(VisualMoonBell.detect(bellFrame("cave-bell-offscreen")) == nil,"Do not invent a safe circle after it leaves the screen")
+  for name in ["cave-bell-left-edge","cave-bell-left-clipped"] {
+    let leftBell=VisualMoonBell.detect(bellFrame(name))!
+    precondition(leftBell.x<0.06 && abs(leftBell.y-0.60)<0.06,"Dim, edge-clipped yellow shelter must be found to the left")
+    var leftShelter=VisualMoonBellShelter()
+    let keys=leftShelter.update(prompt:true,marker:leftBell,player:VisualTarget(x:0.5,y:0.5568,pixels:44),world:[147,232],at:Date())!
+    precondition(keys.contains(0) && !keys.contains(2),"Actual failure frame must override retreat and move left into shelter")
+  }
   var shelter=VisualMoonBellShelter()
   let bellTime=Date(timeIntervalSince1970:5000)
   let foot=VisualTarget(x:0.5,y:0.5568,pixels:44)

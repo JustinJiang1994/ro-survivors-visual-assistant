@@ -1273,7 +1273,7 @@ enum VisualQuestRoute {
 enum VisualMoonBell {
     static func shelterPrompt(_ text:String)->Bool {
         let text=text.filter {!$0.isWhitespace}
-        return text.contains("躲到鐘下") || text.contains("月之鐘") || text.contains("鐘開啟了") || text.contains("快躲到下面")
+        return text.contains("躲到鐘下") || text.contains("月之鐘") || text.contains("鐘開啟了") || text.contains("躲到下面")
     }
     static func sealedPrompt(_ text:String)->Bool { text.contains("鐘被封印") }
 
@@ -1347,11 +1347,36 @@ struct VisualMoonBellShelter {
     private var until = Date.distantPast
     private(set) var destination: [Double]?
     private var settled=false
+    private var lastShelter: [Double]?
+    private var previousWorld: ([Double], Date)?
+    static func movementDuration(distance: Double) -> Double {
+        // A full lease travels about seven HUD units, wider than the safe core.
+        return distance < 6 ? max(0.12, distance / 7 * 0.65) : 1.2
+    }
     func isActive(at now: Date) -> Bool { now <= until }
     mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false) -> Set<UInt16>? {
-        if sealed { self=Self(); return nil }
-        if prompt && now > until { until=now.addingTimeInterval(10.5); destination=nil;settled=false }
-        guard now <= until else { destination=nil; return nil }
+        if sealed { until = .distantPast; destination=nil; settled=false }
+        if prompt && !sealed && now > until {
+            until=now.addingTimeInterval(10.5); destination=lastShelter; settled=false
+        }
+        guard world.count == 2 else { return now <= until ? [] : nil }
+        // Reject one-frame dropped digits such as y=246 becoming y=26.
+        if let (previous, time)=previousWorld, now.timeIntervalSince(time)<3,
+           hypot(world[0]-previous[0],world[1]-previous[1])>30 { return [] }
+        previousWorld=(world,now)
+        guard now <= until else {
+            destination=nil
+            // The next pulse reuses the same bell. Keep its vicinity while
+            // fighting the seal adds, so reopening is reachable in a few seconds.
+            if let lastShelter, hypot(lastShelter[0]-world[0],lastShelter[1]-world[1])>10 {
+                var keys=Set<UInt16>()
+                let dx=lastShelter[0]-world[0],dy=lastShelter[1]-world[1]
+                if abs(dx)>3 { keys.insert(dx>0 ? 2:0) }
+                if abs(dy)>3 { keys.insert(dy>0 ? 13:1) }
+                return keys
+            }
+            return nil
+        }
         // A visible circle extends the hold; do not leave merely because the
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
         if marker != nil { until=max(until,now.addingTimeInterval(2)) }
@@ -1361,13 +1386,14 @@ struct VisualMoonBellShelter {
             // coordinate: perspective and partial rim fits can shift it.
             let screenDX=marker.x-player.x, screenDY=marker.y-player.y
             if hypot(screenDX/0.075,screenDY/0.065)<1 {
-                destination=world;settled=true
+                destination=world;lastShelter=world;settled=true
                 return [] // Safely inside the inner ellipse: release immediately.
             }
             // Keep a short occlusion fallback in HUD space; every sighting
             // refreshes it so the player cannot walk through the visible bell.
             destination=[world[0]+(marker.x-player.x)/(48.0/1840.0),
                          world[1]-(marker.y-player.y)/(32.0/1234.0)]
+            lastShelter=destination
         }
         // The warning precedes the visible gold rim. Yielding to ordinary
         // hazard retreat here carries the player away before the circle forms.

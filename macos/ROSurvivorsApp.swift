@@ -151,6 +151,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         return "(\(Int(p.x.rounded())),\(Int(p.y.rounded())))"
     }
     private func moveFromFrame(_ observations: [TextObservation]) {
+        var movementHoldDuration=1.2
         guard let window, window.isVisible, !window.isMiniaturized else {
             stopRun("移动需要游戏窗口保持显示")
             return
@@ -568,12 +569,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 player:perception.player,world:hud,at:Date(),sealed:observations.contains {VisualMoonBell.sealedPrompt($0.text)}) {
                 recoveryUntil = .distantPast
                 positionTrail.removeAll(); stationaryFrames=0
-                movementReason="月之钟机制：前往金色安全圈并停留"
+                movementReason=moonBellShelter.isActive(at:Date()) ? "月之钟机制：前往金色安全圈并停留" : "月之钟机制：封印阶段保持钟附近"
                 if shelter.isEmpty {
                     movementReason=moonBellShelter.destination == nil
                         ? "月之钟机制：等待安全圈显现，暂停普通避险"
                         : "月之钟机制：到达停留点，释放移动并等待"
                     releaseMovement(); return
+                }
+                if moonBellShelter.isActive(at:Date()), let target=moonBellShelter.destination, hud.count==2 {
+                    movementHoldDuration=VisualMoonBellShelter.movementDuration(distance:hypot(target[0]-hud[0],target[1]-hud[1]))
                 }
                 let ordered=shelter.sorted(); key=ordered[0]; secondary=ordered.count>1 ? ordered[1]:nil
                 plannedPrimary=key
@@ -597,7 +601,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             self.releaseMovement()
         }
         releaseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + movementHoldDuration, execute: work)
     }
 
     private static func audioScript(_ muted: Bool) -> WKUserScript? {

@@ -41,7 +41,7 @@ enum VisualScene: String, Codable {
         if (compact.contains("空白鍵") && (compact.contains("點擊") || compact.contains("繼續"))) || (dialoguePrompt && dialogueBody) { return .dialogue }
         if observations.contains(where: {$0.x<0.25 && $0.y>0.60 && $0.y<0.85 && $0.text.contains("任務")}),
            observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失")}) { return .quest }
-        if text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
+        if VisualStage.isSelectionPanel(observations) || text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
         if compact.contains("返回普隆德拉") && compact.contains("裝備分數") && (compact.contains("職業") || compact.contains("天賦點數")) { return .characterPanel }
         // The modal can lose its title and one glyph per label to OCR.
         // Its verified five-row structure still masks the plaza behind it.
@@ -339,6 +339,11 @@ enum VisualStage {
     static func recognizedName(in text: String) -> String? {
         let normalized = text.replacingOccurrences(of: "婓揚森林", with: "斐揚森林").replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
         return names.sorted { $0.count > $1.count }.first { normalized.contains($0) }
+    }
+    static func isSelectionPanel(_ observations: [TextObservation]) -> Bool {
+        let text = observations.map(\.text).joined(separator:" ")
+        return text.contains("遠征") && text.contains("裝備分數") && text.contains("頭目") &&
+            observations.contains { recognizedName(in:$0.text) != nil }
     }
     static func isUnavailable(_ observations: [TextObservation], name: String) -> Bool {
         observations.contains { $0.text.contains(name) && ($0.text.contains("未解鎖") || $0.text.contains("即將推出")) }

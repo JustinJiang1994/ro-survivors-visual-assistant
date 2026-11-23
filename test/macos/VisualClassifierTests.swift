@@ -31,6 +31,9 @@ import Foundation
     precondition(VisualScene.classify(frame) == .battle,"Temple live HUD survives observed title/HP OCR substitutions")
     precondition(VisualScene.classify(frame.filter {$0.text.range(of:#"\d{2}:\d{2}"#,options:.regularExpression)==nil}) != .battle,"Temple fallback still requires timer")
   }
+  let completedStory=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("completed-story-stage-menu.json"))).observations
+  precondition(VisualScene.classify(completedStory) == .menu,"A completed story panel without departure button remains a stage-selection menu")
+  precondition(!VisualStage.isSelected(completedStory,name:"斐揚洞穴"),"Offscreen target stage must not inherit the visible story selection")
   let templeResume=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("temple-resume.json"))).observations
   precondition(VisualScene.classify(templeResume) == .resume,"Real temple resume modal cannot expose the lobby behind it")
   let partialPicker=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-partial-picker.json"))).observations

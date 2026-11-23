@@ -130,7 +130,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     private func navigationPosition(_ observations: [TextObservation]) -> String? {
-        guard ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林"].contains(selectedStage) else { return VisualPosition.read(observations) }
+        guard ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"].contains(selectedStage) else { return VisualPosition.read(observations) }
         // Map-space units are internal navigation coordinates, not sewer HUD
         // world coordinates. Use the same transform for all map-based targets.
         guard let marker=perception.minimapPlayer else { return nil }
@@ -143,7 +143,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return
         }
         // Coordinates are read from rendered text, never game objects.
-        let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林"].contains(selectedStage)
+        let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"].contains(selectedStage)
         let position = navigationPosition(observations)
         guard let position else { releaseMovement(); return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
@@ -162,7 +162,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let retreatTarget = victoryLoot ? nil : damageRetreat.observe(health: health, world: world, at: Date())
         // Measured from three ship HUD/minimap pairs: one game-world
         // unit spans about 2.04 navigation units on this smaller map.
-        let navigationScale = selectedStage == "失事輪" ? 2.04 : (selectedStage == "斐揚森林" ? 1.35 : 1.0)
+        let navigationScale = selectedStage == "失事輪" ? 2.04 : (selectedStage == "斐揚森林" ? 1.35 : (selectedStage == "斐揚洞穴" ? 1.25 : 1.0))
         let radius=18*navigationScale
         let desiredCorners: [(Double,Double)] = [(200+radius,200+radius),(200+radius,200-radius),(200-radius,200-radius),(200-radius,200+radius)]
         let corners = desiredCorners.map { goal -> (Double,Double) in
@@ -1059,7 +1059,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 guard applyDifficulty(observations) else { return }
                 runOrigin = "fresh"
                 act("前往野外", observations: observations) { $0.contains("前往野外") || $0.contains("前征野外") }
-            } else if all.contains(selectedStage) && all.contains("出發") {
+            } else if VisualStage.isSelectionPanel(observations) || (all.contains(selectedStage) && all.contains("出發")) {
+                if !all.contains(selectedStage) {
+                    if menuUnclearSince == nil { menuUnclearSince = Date() }
+                    if Date().timeIntervalSince(menuUnclearSince!) > 12 { stopRun("滚动选关列表后仍未找到目标地图"); return }
+                    if Date().timeIntervalSince(actionAt) > 1.5 {
+                        scrollStageList(down: (VisualStage.names.firstIndex(of:selectedStage) ?? 0) >= 5)
+                        actionAt = Date()
+                    }
+                    return
+                }
                 menuUnclearSince = nil
                 if VisualStage.isUnavailable(observations, name: selectedStage) {
                     stopRun("\(selectedStage)尚未解锁或尚未开放")
@@ -1213,6 +1222,28 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             stopRun("结算记录保存失败：\(error.localizedDescription)")
             return false
         }
+    }
+
+    private func scrollStageList(down: Bool) {
+        guard let window else { return }
+        // Drag the observed left-list scrollbar, not a wheel event whose
+        // windowless coordinates WebKit can route to the right detail pane.
+        func point(_ y:Double) -> CGPoint {
+            webView.convert(CGPoint(x:webView.bounds.width*0.345,
+                y:webView.bounds.height*(webView.isFlipped ? y : 1-y)),to:nil)
+        }
+        let start = down ? 0.35 : 0.70, end = down ? 0.76 : 0.25
+        for (kind,y) in [(NSEvent.EventType.leftMouseDown,start),(.leftMouseDragged,end),(.leftMouseUp,end)] {
+            guard let event = NSEvent.mouseEvent(with:kind,location:point(y),modifierFlags:[],
+                timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,
+                context:nil,eventNumber:0,clickCount:1,pressure:kind == .leftMouseUp ? 0 : 1) else { continue }
+            switch kind {
+            case .leftMouseDown: webView.mouseDown(with:event)
+            case .leftMouseDragged: webView.mouseDragged(with:event)
+            default: webView.mouseUp(with:event)
+            }
+        }
+        traceFlow("scroll stage list: \(down ? "down" : "up")")
     }
 
     private func sendKey(_ key: CGKeyCode, down: Bool) {

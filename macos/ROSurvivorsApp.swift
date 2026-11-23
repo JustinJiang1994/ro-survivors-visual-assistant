@@ -122,9 +122,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     @objc private func toggleMute(_ sender: NSButton) {
         isMuted = sender.state == .on
         UserDefaults.standard.set(isMuted, forKey: "gameWindowMuted")
-        // Public WebKit API covers HTML media and Web Audio in this view only.
-        // Suspend audio playback, never the game's animation or visual loop.
-        webView.setAllMediaPlaybackSuspended(isMuted, completionHandler: nil)
+        // Change output gain, not playback state. Suspending Web Audio can
+        // leave a game's awaited resume promise pending and freeze rendering.
+        webView.configuration.userContentController.removeAllUserScripts()
+        if let script = Self.audioScript(isMuted) {
+            webView.configuration.userContentController.addUserScript(script)
+        }
+        webView.evaluateJavaScript("window.__roVisualMute.setMuted(\(isMuted ? "true" : "false"))") { [weak self] _, error in
+            if let error { self?.status.stringValue = "静音更新失败：\(error.localizedDescription)" }
+        }
         window?.makeFirstResponder(webView)
     }
 
@@ -594,9 +600,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
+    private static func audioScript(_ muted: Bool) -> WKUserScript? {
+        guard let url = Bundle.main.url(forResource: "WindowAudio", withExtension: "js"),
+              let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return WKUserScript(source: source + "\nwindow.__roVisualMute.setMuted(\(muted ? "true" : "false"));",
+                            injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+
     init() {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        if let script = Self.audioScript(UserDefaults.standard.bool(forKey: "gameWindowMuted")) {
+            configuration.userContentController.addUserScript(script)
+        }
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         if #available(macOS 14.0, *) { configuration.preferences.inactiveSchedulingPolicy = .none }
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -628,7 +644,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         accessory.view = titleControls
         accessory.layoutAttribute = .right
         window.addTitlebarAccessoryViewController(accessory)
-        if isMuted { webView.setAllMediaPlaybackSuspended(true, completionHandler: nil) }
+
 
 
         webView.navigationDelegate = self

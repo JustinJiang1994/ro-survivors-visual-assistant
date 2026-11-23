@@ -2,6 +2,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$root/dist/module-cache"
+(cd "$root" && node test/window-audio.cjs)
 swiftc -module-cache-path "$root/dist/module-cache" "$root/macos/VisualClassifier.swift" "$root/test/macos/VisualClassifierTests.swift" -o "$root/dist/visual-tests"
 "$root/dist/visual-tests"
 swiftc -module-cache-path "$root/dist/module-cache" "$root/macos/VisualBattle.swift" "$root/test/macos/VisualBattleTests.swift" -o "$root/dist/battle-tests"

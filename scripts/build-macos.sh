@@ -21,6 +21,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-{ git -C "$root" rev-parse HEAD; shasum -a 256 "$root"/macos/*.swift "$root"/scripts/*.sh; } > "$bundle/Contents/Resources/build-version.txt"
+{ git -C "$root" rev-parse HEAD; shasum -a 256 "$root"/macos/*.swift "$root"/macos/*.js "$root"/scripts/*.sh; } > "$bundle/Contents/Resources/build-version.txt"
+cp "$root/macos/WindowAudio.js" "$bundle/Contents/Resources/WindowAudio.js"
 codesign --force --deep --sign - "$bundle"
 echo "$bundle"

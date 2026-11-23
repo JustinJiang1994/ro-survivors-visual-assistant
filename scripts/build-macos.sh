@@ -5,7 +5,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 bundle="$root/dist/ROSurvivorsVisual.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 mkdir -p "$root/dist/module-cache"
-CLANG_MODULE_CACHE_PATH="$root/dist/module-cache" swiftc -module-cache-path "$root/dist/module-cache" -O -framework AppKit -framework WebKit -framework Vision "$root/macos/VisualClassifier.swift" "$root/macos/VisualBattle.swift" "$root/macos/ROSurvivorsApp.swift" -o "$bundle/Contents/MacOS/ROSurvivors"
+CLANG_MODULE_CACHE_PATH="$root/dist/module-cache" swiftc -module-cache-path "$root/dist/module-cache" -O -framework AppKit -framework WebKit -framework Vision -framework ScreenCaptureKit "$root/macos/VisualClassifier.swift" "$root/macos/VisualBattle.swift" "$root/macos/ROSurvivorsApp.swift" -o "$bundle/Contents/MacOS/ROSurvivors"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

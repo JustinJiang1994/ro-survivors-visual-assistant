@@ -1400,7 +1400,7 @@ struct VisualBattleSurfaceWatchdog {
                         }
                     }
                 }
-                stable[tile]=Double(difference)/2304 < 3
+                stable[tile]=Double(difference)/2304 < 6
             }
         }
         guard stable.filter({$0}).count>=14 && [5,6,9,10].allSatisfy({stable[$0]}) else {

@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Vision
 import WebKit
+import ScreenCaptureKit
 
 private let gameURL = URL(string: "https://ro-survivors.com/")!
 
@@ -1260,7 +1261,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
+            let decision = ["captureBackend": "ScreenCaptureKit-own-window", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if scene == .battle {
                 try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)
@@ -1341,8 +1342,37 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         return true
     }
 
+    // Capture this application's own composed window instead of asking WebKit
+    // to snapshot its canvas. No other applications or desktop content are read.
+    private func captureGameFrame(_ completion: @escaping (NSImage?, Error?) -> Void) {
+        guard #available(macOS 14.4, *), let window else {
+            completion(nil,NSError(domain:"ROCapture",code:1,userInfo:[NSLocalizedDescriptionKey:"窗口采集需要 macOS 14.4 或更新版本"]));return
+        }
+        let windowID=CGWindowID(window.windowNumber)
+        let scale=window.backingScaleFactor
+        let frameSize=window.frame.size
+        let viewRect=webView.convert(webView.bounds,to:nil)
+        let crop=CGRect(x:viewRect.minX*scale,y:(frameSize.height-viewRect.maxY)*scale,
+                        width:viewRect.width*scale,height:viewRect.height*scale)
+        SCShareableContent.getCurrentProcessShareableContent { content,error in
+            guard let target=content?.windows.first(where: {$0.windowID==windowID}) else {
+                DispatchQueue.main.async {completion(nil,error ?? NSError(domain:"ROCapture",code:2,userInfo:[NSLocalizedDescriptionKey:"未取得本应用的窗口画面"]))};return
+            }
+            let filter=SCContentFilter(desktopIndependentWindow:target)
+            let config=SCStreamConfiguration()
+            config.width=Int(frameSize.width*scale);config.height=Int(frameSize.height*scale)
+            config.ignoreShadowsSingleWindow=true;config.showsCursor=false
+            SCScreenshotManager.captureImage(contentFilter:filter,configuration:config) { image,error in
+                let game=image?.cropping(to:crop)
+                DispatchQueue.main.async {
+                    completion(game.map {NSImage(cgImage:$0,size:viewRect.size)},error)
+                }
+            }
+        }
+    }
+
     @objc private func testVisualClick() {
-        webView.takeSnapshot(with: nil) { [weak self] image, _ in
+        captureGameFrame { [weak self] image, _ in
             guard let self, let image,
                   let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
             let observations = VisualOCR.inspect(cgImage)
@@ -1358,7 +1388,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     @objc private func saveSample() {
         let groundTruth = ["title", "lobby", "battle", "picker", "result", "menu"][sampleLabel.indexOfSelectedItem]
-        webView.takeSnapshot(with: nil) { [weak self] image, error in
+        captureGameFrame { [weak self] image, error in
             guard let self, let image,
                   let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
                   let png = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) else {
@@ -1401,7 +1431,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         pending = true
         let frameStartedAt = Date()
         let generation = sessionGeneration
-        webView.takeSnapshot(with: nil) { [weak self] image, error in
+        captureGameFrame { [weak self] image, error in
             guard let self else { return }
             guard self.observing, self.sessionGeneration == generation else { self.pending = false; return }
             guard let image,

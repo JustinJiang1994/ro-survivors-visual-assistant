@@ -33,6 +33,9 @@ import AppKit
   precondition(!surfaceWatch.observe(frozenB,at:surfaceTime.addingTimeInterval(5)),"A short static interval alone must not refresh the game")
   precondition(surfaceWatch.observe(frozenB,at:surfaceTime.addingTimeInterval(9)),"Real frozen battlefield must be caught despite changed HUD timer and kills")
   precondition(!surfaceWatch.observe(VisualBattleSurfaceWatchdog.sample(bellFrame("cave-moon-bell")),at:surfaceTime.addingTimeInterval(10)),"A changed world must clear the frozen-layer timer")
+  var bossSurfaceWatch=VisualBattleSurfaceWatchdog()
+  _ = bossSurfaceWatch.observe(VisualBattleSurfaceWatchdog.sample(bellFrame("cave-frozen-boss-a")),at:surfaceTime)
+  precondition(bossSurfaceWatch.observe(VisualBattleSurfaceWatchdog.sample(bellFrame("cave-frozen-boss-b")),at:surfaceTime.addingTimeInterval(9)),"Faint lighting effects over a frozen boss must not hide a stalled world layer")
   let bell=VisualMoonBell.detect(bellFrame("cave-moon-bell"))!
   precondition(abs(bell.x-0.35)<0.03 && bell.y<0.10,"Visible partial gold ring must lead northwest, not to the orange ground light")
   precondition(VisualMoonBell.detect(bellFrame("cave-bell-forming")) == nil,"Early orange illumination must not masquerade as the still faint gold safety rim")

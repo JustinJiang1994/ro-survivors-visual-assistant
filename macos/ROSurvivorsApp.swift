@@ -42,6 +42,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var flowEvents: [String] = []
     private var flowLogURL: URL?
     private var lastSurfaceRecovery = Date.distantPast
+    private var surfaceRecoveryUntil = Date.distantPast
     private var lastBattlePixels: Data?
     private var battlePixelsChangedAt = Date()
     private var bossLoot = VisualBossLootTracker()
@@ -589,6 +590,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        if #available(macOS 14.0, *) { configuration.preferences.inactiveSchedulingPolicy = .none }
         webView = WKWebView(frame: .zero, configuration: configuration)
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 650),
@@ -887,7 +889,6 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         difficultyButton.isEnabled = true
         runButton.isEnabled = true
         stopButton.isEnabled = false
-        if #available(macOS 14.0, *) { webView.configuration.preferences.inactiveSchedulingPolicy = .suspend }
         if let activity = runActivity { ProcessInfo.processInfo.endActivity(activity); runActivity = nil }
         releaseMovement()
         runButton.title = "开始"
@@ -903,6 +904,22 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         } catch { status.stringValue = "流程日志保存失败：\(error.localizedDescription)" }
     }
 
+    private func recoverSurface() {
+        guard let window, Date()>surfaceRecoveryUntil else { return }
+        releaseMovement()
+        window.orderFrontRegardless()
+        let size=window.contentRect(forFrameRect:window.frame).size
+        surfaceRecoveryUntil=Date().addingTimeInterval(0.4)
+        // A bounded native resize invalidates WebKit's stale compositor surface.
+        // Restore the calibrated viewport before accepting another observation.
+        window.setContentSize(NSSize(width:size.width+1,height:size.height))
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.08) { [weak self] in
+            guard let self else { return }
+            self.window?.setContentSize(size)
+            self.webView.needsDisplay=true
+        }
+    }
+
     private func act(_ name: String, observations: [TextObservation], match: (String) -> Bool) {
         guard runActive else { return }
         // A selected card animates out before battle resumes. OCR names may
@@ -913,8 +930,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if actionAttempts >= 3 {
                 if !actionRecoveryUsed {
                     releaseMovement()
-                    window?.orderFrontRegardless()
-                    webView.needsDisplay = true
+                    recoverSurface()
                     actionRecoveryUsed = true
                     actionAttempts = 0
                     actionAt = Date()
@@ -1220,7 +1236,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             releaseMovement()
             // Login can show only the website header for >12 seconds while
             // the character list loads. Wait without sending speculative input.
-            let loading=lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新"
+            let loading=lastAction.isEmpty || lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新"
+            if loading && Date().timeIntervalSince(actionAt)>5 && Date().timeIntervalSince(lastSurfaceRecovery)>10 {
+                lastSurfaceRecovery=Date(); recoverSurface()
+                traceFlow("automatic loading surface redraw")
+            }
             if Date().timeIntervalSince(actionAt) > (loading ? 45:12) {
                 stopRun("未能识别游戏页面，请检查加载或登录状态")
             }
@@ -1373,7 +1393,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     private func inspectFrame() {
-        guard observing, !pending, webView.url?.host == gameURL.host else { return }
+        guard observing, !pending, Date()>surfaceRecoveryUntil, webView.url?.host == gameURL.host else { return }
         pending = true
         let frameStartedAt = Date()
         let generation = sessionGeneration
@@ -1402,7 +1422,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 }
                 DispatchQueue.main.async {
                     self.pending = false
-                    guard self.observing, self.sessionGeneration == generation else { return }
+                    guard self.observing, self.sessionGeneration == generation, Date()>self.surfaceRecoveryUntil else { return }
                     self.frameLatency = Date().timeIntervalSince(frameStartedAt)
                     self.frameGap = Date().timeIntervalSince(self.previousFrameAt)
                     self.previousFrameAt = Date()
@@ -1423,8 +1443,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                                 // AppKit orderFront normally stays behind another app.
                                 // This public API restores normal-level visibility even
                                 // while inactive, without pinning or changing key focus.
-                                self.window?.orderFrontRegardless()
-                                self.webView.needsDisplay = true
+                                self.recoverSurface()
                                 self.lastSurfaceRecovery = now
                                 self.traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic stale-frame window recovery: \(scene.rawValue); active=\(NSApp.isActive); visible=\(self.window?.occlusionState.contains(.visible) ?? false)")
                             }

@@ -1346,8 +1346,16 @@ struct VisualMoonBellShelter {
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
         if marker != nil { until=max(until,now.addingTimeInterval(2)) }
         guard world.count == 2 else { return nil }
-        if destination == nil, let marker, let player {
-            // Calibrated camera displacement in consecutive cave HUD frames.
+        if let marker, let player {
+            // Close the loop on the current image, not the first projected
+            // coordinate: perspective and partial rim fits can shift it.
+            let screenDX=marker.x-player.x, screenDY=marker.y-player.y
+            if hypot(screenDX/0.075,screenDY/0.065)<1 {
+                destination=world
+                return [] // Safely inside the inner ellipse: release immediately.
+            }
+            // Keep a short occlusion fallback in HUD space; every sighting
+            // refreshes it so the player cannot walk through the visible bell.
             destination=[world[0]+(marker.x-player.x)/(48.0/1840.0),
                          world[1]-(marker.y-player.y)/(32.0/1234.0)]
         }

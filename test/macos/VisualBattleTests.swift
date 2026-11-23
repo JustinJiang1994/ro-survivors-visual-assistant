@@ -47,9 +47,14 @@ import AppKit
   precondition(shelter.update(prompt:false,marker:nil,player:foot,world:destination,at:bellTime.addingTimeInterval(11))==nil,"Normal navigation resumes after the bounded mechanism window")
   var extendedShelter=VisualMoonBellShelter()
   _ = extendedShelter.update(prompt:true,marker:bell,player:foot,world:[174,234],at:bellTime)
-  _ = extendedShelter.update(prompt:false,marker:bell,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(10))
-  precondition(extendedShelter.update(prompt:false,marker:bell,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(11))==[],"Visible circle must keep shelter active after the initial window")
+  _ = extendedShelter.update(prompt:false,marker:foot,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(10))
+  precondition(extendedShelter.update(prompt:false,marker:foot,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(11))==[],"Visible circle must keep shelter active after the initial window")
   precondition(extendedShelter.update(prompt:false,marker:nil,player:foot,world:[168,253],at:bellTime.addingTimeInterval(14))==nil,"Leave only after the circle observation grace ends")
+  let insideBell=VisualMoonBell.detect(bellFrame("cave-bell-player-inside"))!
+  var arrivalShelter=VisualMoonBellShelter()
+  _ = arrivalShelter.update(prompt:true,marker:VisualTarget(x:0.34,y:0.75,pixels:59),player:foot,world:[176,219],at:bellTime)
+  precondition(arrivalShelter.update(prompt:false,marker:insideBell,player:foot,world:[170,213],at:bellTime.addingTimeInterval(1))==[],"Actual arrival frame must stop immediately instead of following the stale first target through the circle")
+  precondition(arrivalShelter.update(prompt:false,marker:nil,player:foot,world:[170,213],at:bellTime.addingTimeInterval(2))==[],"A brief rim occlusion must preserve the stopped position")
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")

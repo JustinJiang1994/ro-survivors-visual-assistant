@@ -560,7 +560,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 recoveryUntil = .distantPast
                 positionTrail.removeAll(); stationaryFrames=0
                 movementReason="月之钟机制：前往金色安全圈并停留"
-                if shelter.isEmpty { releaseMovement(); return }
+                if shelter.isEmpty { movementReason="月之钟机制：已入黄色安全圈，释放移动并等待"; releaseMovement(); return }
                 let ordered=shelter.sorted(); key=ordered[0]; secondary=ordered.count>1 ? ordered[1]:nil
                 plannedPrimary=key
             }
@@ -1256,7 +1256,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
+            let decision = ["pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if scene == .battle {
                 try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)

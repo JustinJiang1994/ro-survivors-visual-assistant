@@ -22,6 +22,11 @@ import AppKit
   unknownAnchor.anchorScrollingMap(world:[],scale:1.35)
   precondition(unknownAnchor.minimapPlayer == nil,"Unknown HUD anchor must not invent a stable navigation position")
   let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
+  let caveEdgeImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-north-edge-pursuit.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let caveEdge = VisualBattle.inspect(caveEdgeImage)
+  let cavePosition = VisualMap.world(caveEdge.minimapPlayer!)
+  let caveTurn = VisualSteering.choose(caveEdge,preferred:[13],world:[cavePosition.x,cavePosition.y],keepNearCenter:false,worldUnitScale:1.25,patrolBoundary:87.5)
+  precondition(!caveTurn.contains(13),"Cave boss retreat must turn before the north boundary traps the player")
   let samplingImage = NSImage(contentsOf:samplingURL)!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   func interpolationVariant(_ enabled: Bool) -> CGImage {
     CGImage(width:samplingImage.width,height:samplingImage.height,bitsPerComponent:samplingImage.bitsPerComponent,

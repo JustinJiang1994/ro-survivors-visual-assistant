@@ -163,6 +163,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Measured from three ship HUD/minimap pairs: one game-world
         // unit spans about 2.04 navigation units on this smaller map.
         let navigationScale = selectedStage == "失事輪" ? 2.04 : (selectedStage == "斐揚森林" ? 1.35 : (selectedStage == "斐揚洞穴" ? 1.25 : 1.0))
+        // Cave pursuit at y≈280 reached the north wall and forced a turn
+        // back through the boss pack. Begin a lateral turn before that edge.
+        let patrolBoundary: Double? = victoryLoot ? nil :
+            (selectedStage == "斐揚洞穴" ? 70*navigationScale :
+             (["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil))
         let radius=18*navigationScale
         let desiredCorners: [(Double,Double)] = [(200+radius,200+radius),(200+radius,200-radius),(200-radius,200-radius),(200-radius,200+radius)]
         let corners = desiredCorners.map { goal -> (Double,Double) in
@@ -451,7 +456,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             return hypot(target.x-world[0],target.y-world[1]) < 12
         } == true
         let steered = VisualSteering.choose(perception, preferred: preferred, world: world,
-            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:!victoryLoot && ["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil)
+            keepNearCenter: keepNearNavigationCenter, avoidVisualOcclusion: !closeVictoryChest && !approachingBossRegion, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:patrolBoundary)
         if steered != preferred {
             let ordered = steered.sorted()
             key = ordered[0]
@@ -478,7 +483,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if !stalledDirection.isEmpty { failedHeadings.append((Date(),stalledDirection)) }
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: preferred, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:!victoryLoot && ["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil)
+                failedDirections: failedHeadings.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:patrolBoundary)
             // A caster can stand still for ~1.8 seconds before walking.
             // Sewer recovery must outlast casting to produce measurable escape.
             recoveryUntil = Date().addingTimeInterval(dungeon ? 3 : 1)
@@ -488,7 +493,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // to keep walking into newly arrived enemies for a full second.
             recoveryDirection = VisualSteering.choose(perception,
                 preferred: recoveryDirection, world: world, keepNearCenter: keepNearNavigationCenter, excludingDirection: stalledDirection,
-                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:!victoryLoot && ["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil)
+                failedDirections: failedHeadings.filter { Date().timeIntervalSince($0.0) <= 12 }.map { $0.1 }, returnPoint:dungeonReturnPoint,worldUnitScale:navigationScale,patrolBoundary:patrolBoundary)
             let ordered = recoveryDirection.sorted()
             if let primary = ordered.first {
                 key = primary
@@ -534,7 +539,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 keepNearCenter:false,
                 excludingDirection:Date()<recoveryUntil ? stalledDirection : [],
                 failedDirections:failedHeadings.filter {Date().timeIntervalSince($0.0)<=12}.map {$0.1},
-                restrictToTerrain:true,worldUnitScale:navigationScale,patrolBoundary:!victoryLoot && ["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil)
+                restrictToTerrain:true,worldUnitScale:navigationScale,patrolBoundary:patrolBoundary)
             if constrained != proposed {
                 let ordered=constrained.sorted()
                 key=ordered[0]; secondary=ordered.count>1 ? ordered[1] : nil

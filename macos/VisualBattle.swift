@@ -18,6 +18,7 @@ struct BattlePerception: Codable {
     // Non-nil means minimap targets are normalized navigation coordinates,
     // translated from raw screen coordinates by this per-frame offset.
     var minimapNavigationOffset: [Double]?
+    var minimapPlayerFromHUD: Bool?
     mutating func anchorScrollingMap(world: [Double], scale: Double) {
         guard world.count == 2, let player = minimapPlayer else {
             minimapPlayer = nil; terrain = nil; return
@@ -94,6 +95,29 @@ enum VisualBossMap {
         return found.count == 1 ? found[0] : nil
     }
 }
+// Fixed cave minimap only: learn translation from independent HUD/arrow pairs.
+// A magnet can cover the arrow; recent calibration then preserves motion using
+// the visible HUD rather than releasing movement in the middle of a boss attack.
+struct VisualFixedMapLocalizer {
+    private var samples: [(Date,Double,Double)] = []
+    mutating func resolve(marker: VisualTarget?, world: [Double], at now: Date) -> VisualTarget? {
+        guard world.count == 2 else { return marker }
+        samples.removeAll { now.timeIntervalSince($0.0) > 15 }
+        if let marker {
+            let p = VisualMap.world(marker)
+            samples.append((now,p.x-world[0]*1.25,p.y-world[1]*1.25))
+            if samples.count > 12 { samples.removeFirst() }
+            return marker
+        }
+        guard samples.count >= 3 else { return nil }
+        let xs=samples.map {$0.1}.sorted(), ys=samples.map {$0.2}.sorted()
+        let x=xs[xs.count/2],y=ys[ys.count/2]
+        guard xs.last!-xs.first! < 8, ys.last!-ys.first! < 8 else { return nil }
+        let px=world[0]*1.25+x,py=world[1]*1.25+y
+        return VisualTarget(x:(px+1846.4293)/2275.4708,y:(493.4274-py)/1561.5654,pixels:0)
+    }
+}
+
 struct VisualBossRegion {
     private(set) var location: (Double,Double)?
     private var seenAt: Date?

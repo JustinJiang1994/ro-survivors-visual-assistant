@@ -49,6 +49,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var chestsBeforeMVP: [VisualTarget]?
     private var lastMVPRegion: (Double,Double)?
     private var finalBossRegion = VisualBossRegion()
+    private var caveLocalizer = VisualFixedMapLocalizer()
     private let buildVersion = (try? String(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/build-version.txt"), encoding: .utf8)) ?? "unknown"
     private var lobbyRecoverySince: Date?
     private var lobbyRecoverySteps = 0
@@ -145,7 +146,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Coordinates are read from rendered text, never game objects.
         let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"].contains(selectedStage)
         let position = navigationPosition(observations)
-        guard let position else { releaseMovement(); return }
+        guard let position else { releaseMovement(); movementReason = "定位暂缺：未取得可靠角色坐标"; return }
         if position == lastPosition { stationaryFrames += 1 } else { stationaryFrames = 0 }
         lastPosition = position
         if stationaryFrames >= 40 { stopRun("多次换向后仍未确认移动") ; return }
@@ -782,6 +783,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         chestsBeforeMVP = nil
         lastMVPRegion = nil
         finalBossRegion = VisualBossRegion()
+        caveLocalizer = VisualFixedMapLocalizer()
         movementStep = 0
         patrolCorner = 0
         lastPosition = nil
@@ -1408,6 +1410,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             .trimmingCharacters(in:CharacterSet(charactersIn:"()"))
                             .split(separator:",").compactMap {Double($0)}
                         self.perception.anchorScrollingMap(world:world,scale:1.35)
+                    }
+                    if self.selectedStage == "斐揚洞穴", scene == .battle {
+                        let world = (VisualPosition.read(observations) ?? "")
+                            .trimmingCharacters(in:CharacterSet(charactersIn:"()"))
+                            .split(separator:",").compactMap {Double($0)}
+                        let raw = self.perception.minimapPlayer
+                        self.perception.minimapPlayer = self.caveLocalizer.resolve(marker:raw,world:world,at:Date())
+                        self.perception.minimapPlayerFromHUD = raw == nil && self.perception.minimapPlayer != nil
                     }
                     self.questMarkers = questMarkers
                     if let player = perception.player { self.lastPlayer = player; self.playerSeenAt = Date() }

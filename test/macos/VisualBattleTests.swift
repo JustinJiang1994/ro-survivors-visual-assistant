@@ -22,6 +22,20 @@ import AppKit
   unknownAnchor.anchorScrollingMap(world:[],scale:1.35)
   precondition(unknownAnchor.minimapPlayer == nil,"Unknown HUD anchor must not invent a stable navigation position")
   let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
+  let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+  let caveMagnet = VisualBattle.inspect(caveMagnetImage)
+  precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")
+  var caveLocator = VisualFixedMapLocalizer()
+  let locTime=Date(timeIntervalSince1970:2000)
+  for tick in 0..<3 {
+      _ = caveLocator.resolve(marker:VisualTarget(x:0.8984189723320158,y:0.1679456906729634,pixels:11),world:[160,186],at:locTime.addingTimeInterval(Double(tick)))
+  }
+  let fallback = caveLocator.resolve(marker:caveMagnet.minimapPlayer,world:[156,223],at:locTime.addingTimeInterval(3))
+  precondition(fallback != nil,"Magnet overlap must retain calibrated HUD navigation")
+  let moved = caveLocator.resolve(marker:nil,world:[156,230],at:locTime.addingTimeInterval(4))!
+  precondition(abs(VisualMap.world(moved).y-VisualMap.world(fallback!).y-8.75)<0.001,"HUD fallback must track real movement rather than hold a stale arrow")
+  precondition(caveLocator.resolve(marker:nil,world:[],at:locTime.addingTimeInterval(5)) == nil,"No HUD and no arrow must remain unknown")
+  precondition(caveLocator.resolve(marker:nil,world:[156,230],at:locTime.addingTimeInterval(20)) == nil,"Expired calibration must not navigate blindly")
   let caveEdgeImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-north-edge-pursuit.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveEdge = VisualBattle.inspect(caveEdgeImage)
   let cavePosition = VisualMap.world(caveEdge.minimapPlayer!)

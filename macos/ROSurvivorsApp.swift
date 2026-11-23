@@ -956,7 +956,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         let sent: Bool
         if name.hasPrefix("选卡 ") {
-            if let latestFrame { captureEvidence(latestFrame, scene: .picker, observations: observations) }
+            if let latestFrame, !captureEvidence(latestFrame, scene: .picker, observations: observations) { return }
             // The picker visibly documents 1–3. Use its OCR column to select
             // locally without relying on inactive-window mouse acceptance.
             let center = target.x + target.width / 2
@@ -1257,30 +1257,52 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
     }
 
-    private func captureEvidence(_ image: CGImage, scene: VisualScene, observations: [TextObservation]) {
+    @discardableResult
+    private func captureEvidence(_ image: CGImage, scene: VisualScene, observations: [TextObservation]) -> Bool {
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "frame-\(Int(Date().timeIntervalSince1970 * 1000))-\(scene.rawValue)"
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let disk = try FileManager.default.attributesOfFileSystem(forPath: directory.path)
+            guard let freeBytes = (disk[.systemFreeSize] as? NSNumber)?.int64Value else {
+                throw NSError(domain: "EvidenceStorage", code: 1, userInfo: [NSLocalizedDescriptionKey: "无法确认可用磁盘空间"])
+            }
+            // Keep room for the game and OS. Result evidence remains mandatory;
+            // ordinary diagnostic PNGs are optional below the reserve threshold.
+            guard freeBytes >= 2 * 1024 * 1024 * 1024 else {
+                stopRun("磁盘可用空间不足 2 GB；已停止，避免写满磁盘")
+                return false
+            }
+            let writePNG = scene == .result || freeBytes >= 20 * 1024 * 1024 * 1024
             let metadata = SampleRecord(label: "unreviewed", predicted: scene.rawValue,
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["captureBackend": "ScreenCaptureKit-own-window", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
+            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": "ScreenCaptureKit-own-window", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if scene == .battle {
                 try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)
             }
-            if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+            if writePNG {
+                guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+                    throw NSError(domain: "EvidenceStorage", code: 2, userInfo: [NSLocalizedDescriptionKey: "截图编码失败"])
+                }
                 try png.write(to: directory.appendingPathComponent(name + ".png"), options: .atomic)
             }
-        } catch { status.stringValue = "证据保存失败：\(error.localizedDescription)" }
+            return true
+        } catch {
+            stopRun("证据保存失败：\(error.localizedDescription)")
+            return false
+        }
     }
 
     private func saveResult(_ observations: [TextObservation]) -> Bool {
         let directory = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("visual-samples", isDirectory: true)
         let name = "run-\(Int(Date().timeIntervalSince1970 * 1000)).json"
-        if let latestFrame { captureEvidence(latestFrame, scene: .result, observations: observations) }
+        guard let latestFrame, captureEvidence(latestFrame, scene: .result, observations: observations) else {
+            stopRun("结算截图未保存，已停止；保留当前结算供恢复")
+            return false
+        }
         let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, bossLoot: bossLoot.records, bossEncounters: bossLoot.encounters, date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
                                codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
@@ -1472,7 +1494,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     else if self.runActive, self.battleSurfaceWatchdog.observe(surfacePixels,at:Date()) {
                         self.releaseMovement()
                         self.movementReason="战场图层停更：停止使用旧画面"
-                        self.captureEvidence(cgImage,scene:scene,observations:observations)
+                        guard self.captureEvidence(cgImage,scene:scene,observations:observations) else { return }
                         guard self.battleSurfaceReloads<2 else {
                             self.stopRun("战场图层重复冻结，已停止；计时器更新不代表战场正常"); return
                         }
@@ -1547,7 +1569,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     // resolution; ordinary combat keeps the five-second cadence.
                     let finalBoss = observations.contains { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }
                     let lootEvidence = self.victoryLoot || VisualVictory.isLootPhase(observations)
-                    let captureInterval: Double = lootEvidence || self.bossLoot.trackingTransition ? 0.4 : (finalBoss || VisualBoss.isPresent(observations) ? 1 : 5)
+                    let captureInterval: Double = scene != .battle ? 30 : (lootEvidence || self.bossLoot.trackingTransition ? 0.4 : (finalBoss || VisualBoss.isPresent(observations) ? 1 : 5))
                     let shouldCapture = self.runActive && (Date().timeIntervalSince(self.lastCapture) >= captureInterval || (scene != .battle && scene != self.lastEvidenceScene))
                     self.lastEvidenceScene = scene
                     self.advanceRun(scene: scene, observations: observations)

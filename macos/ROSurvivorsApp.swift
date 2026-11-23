@@ -43,6 +43,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var flowLogURL: URL?
     private var lastSurfaceRecovery = Date.distantPast
     private var surfaceRecoveryUntil = Date.distantPast
+    private var battleSurfaceWatchdog = VisualBattleSurfaceWatchdog()
+    private var battleSurfaceReloads = 0
     private var lastBattlePixels: Data?
     private var battlePixelsChangedAt = Date()
     private var bossLoot = VisualBossLootTracker()
@@ -833,6 +835,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         directionUntil = .distantPast
         lastMovementSecondaryKey = nil
         lastMovementKey = 2
+        battleSurfaceWatchdog = VisualBattleSurfaceWatchdog()
         lastBattlePixels = nil
         battlePixelsChangedAt = Date()
         lastAction = ""
@@ -871,6 +874,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         runActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
             reason: "RO visual battle validation")
         completedRuns = 0
+        battleSurfaceReloads = 0
         resetRunState()
         runButton.title = "运行中"
         if !observing { toggleObservation() }
@@ -1420,6 +1424,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                    (bellActive || observations.contains(where: { $0.text.contains("躲到鐘下") || $0.text.contains("月之鐘") })) {
                     perception.moonBell = VisualMoonBell.detect(cgImage)
                 }
+                let surfacePixels = scene == .battle && !bellActive ? VisualBattleSurfaceWatchdog.sample(cgImage) : []
                 DispatchQueue.main.async {
                     self.pending = false
                     guard self.observing, self.sessionGeneration == generation, Date()>self.surfaceRecoveryUntil else { return }
@@ -1428,6 +1433,25 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     self.previousFrameAt = Date()
                     guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
+                    if scene != .battle || bellActive { self.battleSurfaceWatchdog = VisualBattleSurfaceWatchdog() }
+                    else if self.runActive, self.battleSurfaceWatchdog.observe(surfacePixels,at:Date()) {
+                        self.releaseMovement()
+                        self.movementReason="战场图层停更：停止使用旧画面"
+                        self.captureEvidence(cgImage,scene:scene,observations:observations)
+                        guard self.battleSurfaceReloads<2 else {
+                            self.stopRun("战场图层重复冻结，已停止；计时器更新不代表战场正常"); return
+                        }
+                        self.battleSurfaceReloads+=1
+                        self.traceFlow("battlefield layer frozen despite HUD updates: reload and resume; attempt \(self.battleSurfaceReloads)")
+                        self.battleSurfaceWatchdog = VisualBattleSurfaceWatchdog()
+                        self.enteredBattle=false
+                        self.runOrigin="resumed"
+                        self.lastAction="大厅页面刷新";self.actionAt=Date();self.actionAttempts=0
+                        self.sessionGeneration+=1
+                        self.webView.reload()
+                        self.status.stringValue="战场图层停更 · 已释放按键，重载并恢复续局"
+                        return
+                    }
                     // Static menus use act()'s bounded retry/recovery instead. A
                     // pixel watchdog there blocks its own two-second retry timer.
                     if self.runActive, scene.requiresChangingFrames, let pixels = cgImage.dataProvider?.data as Data? {

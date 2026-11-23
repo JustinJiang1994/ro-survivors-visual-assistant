@@ -25,6 +25,14 @@ import AppKit
   func bellFrame(_ name:String) -> CGImage {
     NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent(name+".png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   }
+  var surfaceWatch=VisualBattleSurfaceWatchdog()
+  let surfaceTime=Date(timeIntervalSince1970:7000)
+  let frozenA=VisualBattleSurfaceWatchdog.sample(bellFrame("cave-frozen-world-a"))
+  let frozenB=VisualBattleSurfaceWatchdog.sample(bellFrame("cave-frozen-world-b"))
+  precondition(!surfaceWatch.observe(frozenA,at:surfaceTime))
+  precondition(!surfaceWatch.observe(frozenB,at:surfaceTime.addingTimeInterval(5)),"A short static interval alone must not refresh the game")
+  precondition(surfaceWatch.observe(frozenB,at:surfaceTime.addingTimeInterval(9)),"Real frozen battlefield must be caught despite changed HUD timer and kills")
+  precondition(!surfaceWatch.observe(VisualBattleSurfaceWatchdog.sample(bellFrame("cave-moon-bell")),at:surfaceTime.addingTimeInterval(10)),"A changed world must clear the frozen-layer timer")
   let bell=VisualMoonBell.detect(bellFrame("cave-moon-bell"))!
   precondition(abs(bell.x-0.35)<0.03 && bell.y<0.10,"Visible partial gold ring must lead northwest, not to the orange ground light")
   precondition(VisualMoonBell.detect(bellFrame("cave-bell-forming")) == nil,"Early orange illumination must not masquerade as the still faint gold safety rim")

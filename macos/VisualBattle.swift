@@ -1367,3 +1367,45 @@ struct VisualMoonBellShelter {
         return keys // Empty explicitly holds inside the bell, never resumes patrol.
     }
 }
+
+// HUD timers and minimap markers can keep updating over a frozen world layer.
+// Compare only the battlefield, tolerating small lighting/compositing noise.
+struct VisualBattleSurfaceWatchdog {
+    private var reference: [UInt8] = []
+    private var unchangedSince: Date?
+    static func sample(_ image: CGImage) -> [UInt8] {
+        let rect=CGRect(x:Double(image.width)*0.2,y:Double(image.height)*0.32,
+                        width:Double(image.width)*0.6,height:Double(image.height)*0.45)
+        guard let crop=image.cropping(to:rect) else {return []}
+        var bytes=[UInt8](repeating:0,count:128*96*4)
+        let ok=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx=CGContext(data:raw.baseAddress,width:128,height:96,bitsPerComponent:8,
+                bytesPerRow:128*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {return false}
+            ctx.draw(crop,in:CGRect(x:0,y:0,width:128,height:96));return true
+        }
+        return ok ? bytes : []
+    }
+    mutating func observe(_ pixels: [UInt8], at now: Date) -> Bool {
+        guard pixels.count==128*96*4 else {self=Self();return false}
+        var stable=[Bool](repeating:false,count:16)
+        if reference.count==pixels.count {
+            for tile in 0..<16 {
+                var difference=0
+                for y in (tile/4*24)..<(tile/4*24+24) {
+                    for x in (tile%4*32)..<(tile%4*32+32) {
+                        for channel in 0..<3 {
+                            let i=(y*128+x)*4+channel
+                            difference += abs(Int(reference[i])-Int(pixels[i]))
+                        }
+                    }
+                }
+                stable[tile]=Double(difference)/2304 < 3
+            }
+        }
+        guard stable.filter({$0}).count>=14 && [5,6,9,10].allSatisfy({stable[$0]}) else {
+            reference=pixels; unchangedSince=now; return false
+        }
+        return unchangedSince.map {now.timeIntervalSince($0)>=8} ?? false
+    }
+}

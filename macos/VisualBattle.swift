@@ -1355,7 +1355,7 @@ struct VisualMoonBellShelter {
         // A visible circle extends the hold; do not leave merely because the
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
         if marker != nil { until=max(until,now.addingTimeInterval(2)) }
-        guard world.count == 2 else { return nil }
+        guard world.count == 2 else { return [] }
         if !settled, let marker, let player {
             // Close the loop on the current image, not the first projected
             // coordinate: perspective and partial rim fits can shift it.
@@ -1369,7 +1369,9 @@ struct VisualMoonBellShelter {
             destination=[world[0]+(marker.x-player.x)/(48.0/1840.0),
                          world[1]-(marker.y-player.y)/(32.0/1234.0)]
         }
-        guard let destination else { return nil }
+        // The warning precedes the visible gold rim. Yielding to ordinary
+        // hazard retreat here carries the player away before the circle forms.
+        guard let destination else { return [] }
         let dx=destination[0]-world[0],dy=destination[1]-world[1]
         var keys=Set<UInt16>()
         if abs(dx)>1.5 { keys.insert(dx>0 ? 2:0) }

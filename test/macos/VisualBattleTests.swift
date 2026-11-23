@@ -47,6 +47,11 @@ import AppKit
     let keys=leftShelter.update(prompt:true,marker:leftBell,player:VisualTarget(x:0.5,y:0.5568,pixels:44),world:[147,232],at:Date())!
     precondition(keys.contains(0) && !keys.contains(2),"Actual failure frame must override retreat and move left into shelter")
   }
+  var formingShelter=VisualMoonBellShelter()
+  let formingTime=Date(timeIntervalSince1970:4000)
+  precondition(formingShelter.update(prompt:true,marker:nil,player:nil,world:[],at:formingTime)==[],"A warning must release retreat keys even before HUD and gold rim are available")
+  precondition(formingShelter.destination == nil,"Waiting for a circle is not proof of reaching safety")
+  precondition(formingShelter.update(prompt:false,marker:bell,player:VisualTarget(x:0.5,y:0.5568,pixels:44),world:[174,234],at:formingTime.addingTimeInterval(2))==[0,13],"Acquire the forming circle without an intervening ordinary retreat")
   var shelter=VisualMoonBellShelter()
   let bellTime=Date(timeIntervalSince1970:5000)
   let foot=VisualTarget(x:0.5,y:0.5568,pixels:44)

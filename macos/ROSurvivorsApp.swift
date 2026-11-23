@@ -55,6 +55,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lobbyRecoverySince: Date?
     private var lobbyRecoverySteps = 0
     private var lobbyReentries = 0
+    private var lobbyRefreshes = 0
     private var menuUnclearSince: Date?
     private var completedRuns = 0
     private var chosenCards: [String] = []
@@ -840,6 +841,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lobbyRecoverySince = nil
         lobbyRecoverySteps = 0
         lobbyReentries = 0
+        lobbyRefreshes = 0
         menuUnclearSince = nil
         stageConfirmed = false
         resetDifficulty()
@@ -960,7 +962,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Only fresh observed homing steps count. Frozen frames and modal
         // loading time must not exhaust the navigation budget.
         if lobbyRecoverySteps > 40 {
-            guard lobbyReentries < 1 else { stopRun("大厅归位及重新进入后仍未找到队长"); return }
+            if lobbyReentries >= 1 {
+                guard lobbyRefreshes < 1 else { stopRun("大厅重新进入及页面刷新后仍未找到队长"); return }
+                lobbyRefreshes += 1
+                lobbyRecoverySteps=0; lobbyRecoverySince=nil
+                releaseMovement(); actionAt=now; lastAction="大厅页面刷新"
+                traceFlow("automatic lobby page reload after failed reentry")
+                webView.reload()
+                status.stringValue="大厅归位失败 · 刷新页面重新进入"
+                return
+            }
             lobbyReentries += 1
             traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic lobby reentry")
             lobbyRecoverySince = nil
@@ -1206,7 +1217,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 act(all.contains("角色選擇") ? "角色開始遊戲" : "帳號開始遊戲", observations: observations) { $0.contains("開始遊戲") }
             } else if Date().timeIntervalSince(actionAt) > 20 { stopRun("需要登录或选择角色") }
         case .unknown:
-            if Date().timeIntervalSince(actionAt) > 12 { stopRun("请手动进入角色大厅") }
+            releaseMovement()
+            // Login can show only the website header for >12 seconds while
+            // the character list loads. Wait without sending speculative input.
+            let loading=lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新"
+            if Date().timeIntervalSince(actionAt) > (loading ? 45:12) {
+                stopRun("未能识别游戏页面，请检查加载或登录状态")
+            }
         }
     }
 

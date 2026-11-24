@@ -32,6 +32,7 @@ enum VisualScene: String, Codable {
         if text.contains("選擇大廳") && text.contains("單人大廳") { return .lobby }
         if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
+        if compact.contains("選擇你的神祇") { return .picker }
         if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }
         if compact.contains("獎勵") && compact.contains("劇情通關") && compact.contains("完成後") {return .storyReward}
         // Cinematic and fixed story equipment confirmations are not card picks.

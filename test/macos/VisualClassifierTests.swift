@@ -26,6 +26,10 @@ import Foundation
   precondition(north.1>0,"Second-floor search follows the observed north passage")
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  let deityFrame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("cave-deity-picker.json"))).observations
+  precondition(VisualScene.classify(deityFrame) == .picker,"Maintenance update deity selector must not become an unknown loading surface")
+  precondition(VisualPickerReadiness.hasThreeCandidates(deityFrame),"Observed wrapped four-card deity picker must be ready without its clipped bottom prompt")
+  precondition(MageCardPolicy.choose(deityFrame)=="冰箭術","Deity selection preserves the existing ice build")
   for name in ["temple-truncated-title.json","temple-double-slash-hp.json"] {
     let frame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent(name))).observations
     precondition(VisualScene.classify(frame) == .battle,"Temple live HUD survives observed title/HP OCR substitutions")

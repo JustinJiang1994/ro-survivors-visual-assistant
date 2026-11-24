@@ -756,6 +756,28 @@ enum VisualSteering {
                 if swept < 0.06 && end < initial { value -= (0.06-swept)*100 }
                 value -= 0.012/max(0.025,end)
             }
+            // The final steering pass must not undo a ground-hazard exit in
+            // favor of an attractive loot target or bright patch of terrain.
+            for hazard in perception.hazards {
+                let left=hazard.x-0.015, right=hazard.x+hazard.width+0.015
+                let top=(hazard.y-0.015)*0.67, bottom=(hazard.y+hazard.height+0.015)*0.67
+                func clearance(_ x:Double,_ y:Double)->Double {
+                    if x>=left && x<=right && y>=top && y<=bottom {
+                        return -min(x-left,right-x,y-top,bottom-y)
+                    }
+                    return hypot(max(left-x,0,x-right),max(top-y,0,y-bottom))
+                }
+                let start=clearance(player.x,player.y*0.67)
+                let end=clearance(player.x+dx*0.065,player.y*0.67+dy*0.065)
+                if start<0 {
+                    value += max(-0.1,min(0.1,end-start))*40
+                } else {
+                    let crosses=[0.02,0.04,0.065].contains {
+                        clearance(player.x+dx*$0,player.y*0.67+dy*$0)<0
+                    }
+                    if crosses { value -= 5 }
+                }
+            }
             // Once outside contact range, more distance is not inherently
             // better: rewarding it indefinitely starves ranged kills of XP
             // pickup and overwhelms the intended route with perpetual fleeing.

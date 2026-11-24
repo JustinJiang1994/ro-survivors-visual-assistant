@@ -497,6 +497,19 @@ import AppKit
   precondition(turn.up == [13] && turn.down == [1], "Diagonal turn releases old axis")
   let stop = input.update(to: [])
   precondition(stop.up == [1,2] && input.pressed.isEmpty, "Stop releases both keys")
+  var groundHazard=BattlePerception()
+  groundHazard.player=VisualTarget(x:0.5,y:0.56,pixels:20)
+  groundHazard.hazards=[VisualHazard(x:0.52,y:0.50,width:0.07,height:0.12)]
+  precondition(!VisualSteering.choose(groundHazard,preferred:[2],world:[200,200]).contains(2),"Final steering must not enter a detected ground hazard toward loot")
+  groundHazard.hazards=[VisualHazard(x:0.48,y:0.52,width:0.10,height:0.10)]
+  let overlapExit=VisualSteering.choose(groundHazard,preferred:[2],world:[200,200])
+  let exitX=(overlapExit.contains(2) ? 1.0 : 0)-(overlapExit.contains(0) ? 1.0 : 0)
+  let exitY=(overlapExit.contains(1) ? 1.0 : 0)-(overlapExit.contains(13) ? 1.0 : 0)
+  let exitLength=max(1,hypot(exitX,exitY))
+  let nextX=0.5+exitX/exitLength*0.065, nextY=0.56+exitY/exitLength*0.065/0.67
+  precondition(nextX<0.465 || nextX>0.595 || nextY<0.505 || nextY>0.635,"Already-overlapping player must leave the padded hazard rather than deepen the overlap")
+  groundHazard.hazards=[]
+  precondition(VisualSteering.choose(groundHazard,preferred:[2],world:[200,200])==[2],"Cleared ground hazard must not permanently suppress the pickup goal")
   var corridor = BattlePerception()
   corridor.player = VisualTarget(x:0.5,y:0.56,pixels:20)
   corridor.threats = [VisualTarget(x:0.555,y:0.54,pixels:100)]

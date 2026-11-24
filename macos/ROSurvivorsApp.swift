@@ -566,7 +566,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 .split(separator:",").compactMap {Double($0)}
             let prompt=observations.contains { VisualMoonBell.shelterPrompt($0.text) }
             if let shelter=moonBellShelter.update(prompt:prompt,marker:perception.moonBell,
-                player:perception.player,world:hud,at:Date(),sealed:observations.contains {VisualMoonBell.sealedPrompt($0.text)}) {
+                player:perception.player,world:hud,at:Date(),sealed:observations.contains {VisualMoonBell.sealedPrompt($0.text)},
+                warningVisible:perception.moonBellWarningVisible ?? true) {
                 recoveryUntil = .distantPast
                 positionTrail.removeAll(); stationaryFrames=0
                 movementReason=moonBellShelter.isActive(at:Date()) ? "月之钟机制：前往金色安全圈并停留" : "月之钟机制：封印阶段保持钟附近"
@@ -1247,11 +1248,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             // Save it as resumed evidence; never count it as a fresh full run.
             if !enteredBattle { enteredBattle=true; runOrigin="resumed" }
             // Victory's timed loot phase is not the statistics screen.
-            guard all.contains("返回角色") else { return }
+            let deferredLoot = all.contains("伺服器沒有回應") && all.contains("戰利品")
+            guard all.contains("返回角色") || (deferredLoot && all.contains("離開")) else { return }
             if all.contains("正在分配") || all.contains("分配戰利品") { return }
             if !resultSaved {
                 guard saveResult(observations) else { return }
                 resultSaved = true
+            }
+            if deferredLoot {
+                stopRun("服务器未响应；结算已保存，战利品待服务器下次登录补发")
+                return
             }
             act("返回角色", observations: observations) { $0.contains("返回角色") }
         case .paused:
@@ -1500,6 +1506,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 if scene == .battle, self.selectedStage == "斐揚洞穴",
                    (bellActive || observations.contains(where: { VisualMoonBell.shelterPrompt($0.text) })) {
                     perception.moonBell = VisualMoonBell.detect(cgImage)
+                    perception.moonBellWarningVisible = VisualMoonBell.warningVisible(cgImage)
                 }
                 let surfacePixels = scene == .battle && !bellActive ? VisualBattleSurfaceWatchdog.sample(cgImage) : []
                 DispatchQueue.main.async {

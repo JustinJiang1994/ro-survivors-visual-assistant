@@ -87,6 +87,12 @@ import AppKit
   precondition(boundedBell.destination == [158,246])
   precondition(boundedBell.update(prompt:false,marker:nil,player:foot,world:[172,232],at:bellTime.addingTimeInterval(4),sealed:true)==[0,13],"Seal adds must not pull the player far from the known bell")
   precondition(boundedBell.update(prompt:true,marker:nil,player:foot,world:[168,236],at:bellTime.addingTimeInterval(6))==[0,13],"Occluded reopened circle uses the previous shelter anchor")
+  precondition(VisualMoonBell.warningVisible(bellFrame("cave-bell-last-visible")),"Last visible bell still has the global red pulse warning")
+  precondition(!VisualMoonBell.warningVisible(bellFrame("cave-bell-ended-hazards")),"Local red attack circles after the bell ends must not count as a global warning")
+  var endingBell=VisualMoonBellShelter()
+  _ = endingBell.update(prompt:true,marker:foot,player:foot,world:[181,223],at:bellTime)
+  precondition(endingBell.update(prompt:false,marker:nil,player:foot,world:[181,223],at:bellTime.addingTimeInterval(8),warningVisible:true)==[],"Rim occlusion while the global pulse remains must preserve shelter")
+  precondition(endingBell.update(prompt:false,marker:nil,player:foot,world:[181,223],at:bellTime.addingTimeInterval(9),warningVisible:false)==nil,"After both circle and global warning end, immediately permit ground-hazard escape")
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")

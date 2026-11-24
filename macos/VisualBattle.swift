@@ -20,6 +20,7 @@ struct BattlePerception: Codable {
     var minimapNavigationOffset: [Double]?
     var minimapPlayerFromHUD: Bool?
     var moonBell: VisualTarget?
+    var moonBellWarningVisible: Bool?
     mutating func anchorScrollingMap(world: [Double], scale: Double) {
         guard world.count == 2, let player = minimapPlayer else {
             minimapPlayer = nil; terrain = nil; return
@@ -1299,6 +1300,28 @@ enum VisualMoonBell {
     }
     static func sealedPrompt(_ text:String)->Bool { text.contains("鐘被封印") }
 
+    static func warningVisible(_ image: CGImage) -> Bool {
+        let w=92, h=62
+        var bytes=[UInt8](repeating:0,count:w*h*4)
+        let rendered=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx=CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h)); return true
+        }
+        guard rendered else { return true }
+        // Sample both outer ground strips, away from the central safe circle,
+        // HUD and local attack effects. A missing rim alone can be occlusion.
+        var red=0, total=0
+        for y in 20..<48 { for x in Array(7..<22)+Array(73..<86) {
+            let i=(y*w+x)*4
+            let r=Double(bytes[i]), g=Double(bytes[i+1]), b=Double(bytes[i+2])
+            total+=1
+            if r>35 && r>g*1.4 && r>b*1.2 { red+=1 }
+        }}
+        return Double(red)/Double(total)>0.45
+    }
+
     static func detect(_ image: CGImage) -> VisualTarget? {
         let w=460, h=Int(Double(image.height)*460/Double(image.width))
         var bytes=[UInt8](repeating:0,count:w*h*4)
@@ -1376,7 +1399,10 @@ struct VisualMoonBellShelter {
         return distance < 6 ? max(0.12, distance / 7 * 0.65) : 1.2
     }
     func isActive(at now: Date) -> Bool { now <= until }
-    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false) -> Set<UInt16>? {
+    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false, warningVisible: Bool = true) -> Set<UInt16>? {
+        if settled && marker == nil && !prompt && !warningVisible {
+            until = .distantPast; destination=nil; settled=false
+        }
         if sealed { until = .distantPast; destination=nil; settled=false }
         if prompt && !sealed && now > until {
             until=now.addingTimeInterval(10.5); destination=lastShelter; settled=false

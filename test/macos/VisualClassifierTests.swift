@@ -11,6 +11,17 @@ import Foundation
   struct AuditFrame:Decodable { let observations:[TextObservation] }
   let auditFrame=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/cave-stats-interrupted-chest.json")))
   precondition(VisualStatsAudit.interruptedByPicker(auditFrame.observations),"Real 8:16 chest must defer stats audit instead of stopping")
+  var unknownRecovery=VisualUnknownRecovery()
+  let unknownTime=Date(timeIntervalSince1970:10000)
+  precondition(!unknownRecovery.observe(at:unknownTime,loading:false).stop,"First unknown frame cannot inherit an old action timeout")
+  precondition(unknownRecovery.observe(at:unknownTime.addingTimeInterval(3),loading:false).redraw,"Unknown battle attempts bounded redraw")
+  precondition(!unknownRecovery.observe(at:unknownTime.addingTimeInterval(4),loading:false).redraw,"Do not repeatedly resize while waiting")
+  precondition(!unknownRecovery.observe(at:unknownTime.addingTimeInterval(24),loading:false).stop)
+  precondition(unknownRecovery.observe(at:unknownTime.addingTimeInterval(25),loading:false).stop,"Persistent failure still stops safely")
+  unknownRecovery.reset()
+  precondition(!unknownRecovery.observe(at:unknownTime.addingTimeInterval(100),loading:true).stop,"Recognized frame resets consecutive-failure timeout")
+  precondition(!unknownRecovery.observe(at:unknownTime.addingTimeInterval(125),loading:true).stop,"Login retains longer grace")
+  precondition(unknownRecovery.observe(at:unknownTime.addingTimeInterval(145),loading:true).stop)
   var readiness=VisualFarmReadiness()
   let readinessTime=Date(timeIntervalSince1970:100)
   for i in 0...44 {readiness.observe(health:0.9,at:readinessTime.addingTimeInterval(Double(i)))}

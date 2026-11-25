@@ -121,6 +121,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lobbyReentries = 0
     private var lobbyRefreshes = 0
     private var menuUnclearSince: Date?
+    private var unknownRecovery=VisualUnknownRecovery()
     private var completedRuns = 0
     private var chosenCards: [String] = []
     private var lastPickerSignature=""
@@ -970,6 +971,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lobbyReentries = 0
         lobbyRefreshes = 0
         menuUnclearSince = nil
+        unknownRecovery.reset()
         stageConfirmed = false
         resetDifficulty()
         traceFlow("per-run state reset: patrol, movement leases, recovery, player, loot, selection and departure")
@@ -1162,6 +1164,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if scene != .battle && scene != .quest { releaseMovement() }
         if scene != .picker {pickerOCRRecovery=false}
         if scene != .menu { menuUnclearSince = nil }
+        if scene != .unknown { unknownRecovery.reset() }
         if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
         switch scene {
         case .storyReward:
@@ -1425,15 +1428,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             } else if Date().timeIntervalSince(actionAt) > 20 { stopRun("需要登录或选择角色") }
         case .unknown:
             releaseMovement()
-            // Login can show only the website header for >12 seconds while
-            // the character list loads. Wait without sending speculative input.
             let loading=lastAction.isEmpty || lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新" || lastAction=="前往野外"
-            if loading && Date().timeIntervalSince(actionAt)>5 && Date().timeIntervalSince(lastSurfaceRecovery)>10 {
+            let recovery=unknownRecovery.observe(at:Date(),loading:loading)
+            if recovery.redraw {
                 lastSurfaceRecovery=Date(); recoverSurface()
-                traceFlow("automatic loading surface redraw")
+                traceFlow("automatic unknown-scene surface redraw; movement released")
             }
-            if Date().timeIntervalSince(actionAt) > (loading ? 45:12) {
-                stopRun("未能识别游戏页面，请检查加载或登录状态")
+            if recovery.stop {
+                stopRun("连续无法识别游戏页面，重绘恢复未成功")
             }
         }
     }

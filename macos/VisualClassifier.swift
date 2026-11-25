@@ -227,6 +227,20 @@ enum VisualTreasureRate {
 
 // These are chest controls, not skill-upgrade rerolls. All targets come from
 // visible OCR columns; bounded attempts also cover disabled/unreadable counts.
+// Measure consecutive unknown observations, never time since an unrelated click.
+struct VisualUnknownRecovery {
+    private var since:Date?
+    private var redrawn=false
+    mutating func reset() { since=nil; redrawn=false }
+    mutating func observe(at now:Date,loading:Bool)->(redraw:Bool,stop:Bool) {
+        if since == nil { since=now }
+        let elapsed=now.timeIntervalSince(since!)
+        let redraw=elapsed>=3 && !redrawn
+        if redraw {redrawn=true}
+        return (redraw,elapsed>=(loading ? 45:25))
+    }
+}
+
 // User policy: stable health alone enables treasure. Count observed combat
 // time; paused card menus and long capture gaps cannot establish stability.
 struct VisualFarmReadiness {

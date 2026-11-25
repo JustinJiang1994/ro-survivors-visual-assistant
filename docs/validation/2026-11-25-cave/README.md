@@ -31,3 +31,5 @@
 d631784增加只含本进程目标窗口的持续SCStream（12fps、queueDepth3、无音频），e063848再使用WebKit快照优先处理HTML菜单。两者直接工具启动仍复现黑色大厅和缺失续局弹窗，故不能声称采集改动本身解决停更。WebKit GPU诊断出现大量IPC mach错误与Invalid display，但非沙盒system_profiler证实内置显示器Online；这些日志不证明显示器断开，也未验证与应用进程的一一关联。
 
 保持e063848二进制不变，关闭后通过Finder进入精确dist目录并双击应用，04:08:17重新开始对照。此次1秒进入账号、2秒进入角色，自动识别续局/过期旧局，完成选关及五项100%出征；属性审计18%，随后战斗图像完整且继续推进。证据flow-1795579697545.json和frame-1795579740602-battle.png。启动方式/进程环境是新线索，尚不能证明因果或永久修复。后续更新优先通过Finder打开同一路径，避免重复直接工具启动失败环境。当前为新开局，未到月之钟与结算。官方API参考：https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-in-macos 。
+
+Finder启动同版本继续至4:31，Lv15、410/410、628击杀，未再出现停更事件。首个头目HUD消失后发现新箱(178,224)，日志包含target、chest interaction、candidate collected，04:13:23实际选卡尋寶。这里只证明该候选箱的拾取链路，不证明全部头目掉落；最近属性审计仍为选寻宝前18%，等待下次审计。脚本保持自动运行。

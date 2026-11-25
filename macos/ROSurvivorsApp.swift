@@ -359,6 +359,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 chestSearchIndex = 0
                 chestSearchStepAt = Date()
             }
+            if urgent, pursueMapLoot, affordableChest {
+                let candidates=(perception.chests+bossLoot.pending).sorted {a,b in
+                    if chestRank(a) != chestRank(b) {return chestRank(a)<chestRank(b)}
+                    let x=VisualMap.world(a),y=VisualMap.world(b)
+                    return hypot(x.x-world[0],x.y-world[1])<hypot(y.x-world[0],y.y-world[1])
+                }
+                if let safe=VisualSteering.safeChestRoute(perception,preferred:rememberedChest,candidates:candidates,
+                    health:health,retreating:retreatTarget != nil),
+                   rememberedChest.map({hypot($0.x-safe.x,$0.y-safe.y)>0.0001}) ?? true {
+                    rememberedChest=safe;chestSeenAt=Date()
+                    chestApproach=VisualChestApproach();chestSearchIndex=0;chestSearchStepAt=Date()
+                    traceFlow("chest route: blocked remembered target replaced by safe visible alternative")
+                }
+            }
             let chestIsSafeEscape=rememberedChest.map {VisualSteering.safeChestEscape(perception,target:$0,health:health,retreating:retreatTarget != nil)} ?? false
             let pursuingChest = (!urgent || chestIsSafeEscape) && pursueMapLoot && VisualLootPriority.pursueChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
                 && VisualLootPriority.canApproachChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)

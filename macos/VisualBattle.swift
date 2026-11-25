@@ -692,6 +692,12 @@ struct MovementKeyState {
 // This keeps a loot goal from directing movement through a nearby monster,
 // and biases open-space escape away from map borders.
 enum VisualSteering {
+    // Candidates arrive in boss-priority/distance order. Keep a safe target,
+    // but do not let one blocked remembered marker starve every other chest.
+    static func safeChestRoute(_ perception:BattlePerception,preferred:VisualTarget?,candidates:[VisualTarget],health:Double?,retreating:Bool)->VisualTarget? {
+        if let preferred,safeChestEscape(perception,target:preferred,health:health,retreating:retreating) {return preferred}
+        return candidates.first {safeChestEscape(perception,target:$0,health:health,retreating:retreating)}
+    }
     static func safeChestEscape(_ perception:BattlePerception,target:VisualTarget,health:Double?,retreating:Bool)->Bool {
         guard !retreating,let health,health>=0.85,let player=perception.player,let marker=perception.minimapPlayer else {return false}
         let vx=(target.x-marker.x)*2275.4708,vy=(target.y-marker.y)*1561.5654

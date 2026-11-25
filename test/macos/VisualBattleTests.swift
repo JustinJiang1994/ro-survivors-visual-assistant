@@ -32,6 +32,15 @@ import AppKit
   chestEscape.threats=[]
   precondition(!VisualSteering.safeChestEscape(chestEscape,target:eastChest,health:0.4,retreating:false),"Low health retains survival priority")
   precondition(!VisualSteering.safeChestEscape(chestEscape,target:eastChest,health:1,retreating:true),"Chest cannot cancel a measured damage retreat")
+  let alternativeURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/cave-blocked-chest-alternative.json")
+  let alternatives=try! JSONDecoder().decode(BattlePerception.self,from:Data(contentsOf:alternativeURL))
+  let blockedChest=VisualTarget(x:0.8853260869565217,y:0.15153970826580226,pixels:0)
+  precondition(!VisualSteering.safeChestEscape(alternatives,target:blockedChest,health:1,retreating:false),"Real remembered target is blocked")
+  let alternative=VisualSteering.safeChestRoute(alternatives,preferred:blockedChest,candidates:alternatives.chests,health:1,retreating:false)!
+  precondition(VisualSteering.safeChestEscape(alternatives,target:alternative,health:1,retreating:false),"Real alternative chest provides a safe escape route")
+  precondition(VisualSteering.safeChestRoute(alternatives,preferred:alternative,candidates:[],health:1,retreating:false)?.x==alternative.x,"Do not churn a safe existing target")
+  precondition(VisualSteering.safeChestRoute(alternatives,preferred:blockedChest,candidates:alternatives.chests,health:0.4,retreating:false)==nil,"No low-health pursuit")
+  precondition(VisualSteering.safeChestRoute(alternatives,preferred:blockedChest,candidates:alternatives.chests,health:1,retreating:true)==nil,"No alternative cancels damage retreat")
   let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
   func bellFrame(_ name:String) -> CGImage {
     NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent(name+".png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!

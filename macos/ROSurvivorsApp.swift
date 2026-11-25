@@ -1446,10 +1446,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let filter=SCContentFilter(desktopIndependentWindow:target)
             let config=SCStreamConfiguration()
             config.width=Int(frameSize.width*scale);config.height=Int(frameSize.height*scale)
+            // Independent-window capture can otherwise leave a smaller backing
+            // surface in the upper-left of a large output buffer after resizing.
+            config.scalesToFit=true
+            config.ignoreGlobalClipSingleWindow=true
             config.ignoreShadowsSingleWindow=true;config.showsCursor=false
             SCScreenshotManager.captureImage(contentFilter:filter,configuration:config) { image,error in
                 let game=image?.cropping(to:crop)
                 DispatchQueue.main.async {
+                    guard window.frame.size == frameSize,
+                          self.webView.convert(self.webView.bounds,to:nil) == viewRect else {
+                        completion(nil,NSError(domain:"ROCapture",code:3,userInfo:[NSLocalizedDescriptionKey:"窗口尺寸变化，丢弃旧尺寸截图并重试"]))
+                        return
+                    }
                     completion(game.map {NSImage(cgImage:$0,size:viewRect.size)},error)
                 }
             }

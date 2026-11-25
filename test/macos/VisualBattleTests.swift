@@ -594,6 +594,7 @@ import AppKit
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.8),100,100)]), "Ordinary casting pause must not trigger recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),101,100)]), "Sustained blocked movement still triggers recovery")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)]), "Progressing movement is not stalled")
+  precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(1.3),120,100),(start.addingTimeInterval(2.7),101,100)],tolerance:6),"Kiting out and back must not become a false blocked-heading recovery")
   precondition(VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),103,102)],tolerance:6), "Sewer arrow rotation jitter must not count as walking")
   precondition(!VisualMotion.isStalled([(start,100,100),(start.addingTimeInterval(2.7),110,100)],tolerance:6), "Actual sewer movement must clear the stall detector")
   let oscillation=[(start,100.0,100.0),(start.addingTimeInterval(2),108.0,104.0),(start.addingTimeInterval(4),96.0,104.0),(start.addingTimeInterval(6.5),105.0,100.0)]

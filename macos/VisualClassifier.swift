@@ -238,9 +238,8 @@ struct VisualTreasureTools {
             observations.filter {$0.text.hasPrefix(name) && !$0.text.hasPrefix("重抽全部") && $0.y<card.y && abs(($0.x+$0.width/2)-(card.x+card.width/2))<0.115}
                 .min {abs(($0.x+$0.width/2)-(card.x+card.width/2))<abs(($1.x+$1.width/2)-(card.x+card.width/2))}
         }
-        func containsTreasure(_ s:String)->Bool {s.contains("尋寶") || s.contains("掉寶率")}
         var action:(String,TextObservation)?
-        if let treasure=cards.first(where:{containsTreasure($0.text)}) {
+        if let treasure=MageCardPolicy.bestTreasureTarget(cards) {
             if !focused,let button=control("專注",near:treasure) {focused=true;action=("专注寻宝",button)}
         } else {
             let junk=cards.first { item in
@@ -261,6 +260,21 @@ struct VisualTreasureTools {
 }
 
 enum MageCardPolicy {
+    static func bestTreasureTarget(_ observations: [TextObservation]) -> TextObservation? {
+        let candidates=observations.filter {$0.y<0.74 && $0.confidence>=0.25 && ($0.text.contains("尋寶") || $0.text.contains("掉寶率"))}
+        let pattern=#"\+\s*([0-9]+(?:\.[0-9]+)?)\s*%\s*(?:→\s*[0-9]+(?:\.[0-9]+)?\s*%\s*)?(?:尋寶率|掉寶率)"#
+        let regex=try! NSRegularExpression(pattern:pattern)
+        func gain(_ item:TextObservation)->Double {
+            let s=item.text as NSString
+            guard let match=regex.firstMatch(in:item.text,range:NSRange(location:0,length:s.length)) else {return -1}
+            return Double(s.substring(with:match.range(at:1))) ?? -1
+        }
+        // Keep OCR order as a deterministic fallback if numeric text is missing.
+        return candidates.enumerated().max { a,b in
+            let x=gain(a.element),y=gain(b.element)
+            return x==y ? a.offset>b.offset : x<y
+        }?.element
+    }
     static func optionMatches(_ text: String, keyword: String) -> Bool {
         guard text.contains(keyword) else { return false }
         if keyword == "詠唱", text.range(of: #"詠唱\s*[0-9]+(?:\.[0-9]+)?"#, options: .regularExpression) != nil { return false }

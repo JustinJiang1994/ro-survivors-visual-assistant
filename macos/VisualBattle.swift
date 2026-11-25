@@ -859,7 +859,10 @@ enum VisualMotion {
     static func isStalled(_ trail: [(Date,Double,Double)], tolerance: Double = 2) -> Bool {
         guard let first = trail.first, let last = trail.last,
               last.0.timeIntervalSince(first.0) >= 2.4 else { return false }
-        return hypot(last.1-first.1,last.2-first.2) < tolerance
+        // Returning near an earlier position is not immobility. Kiting can
+        // reverse direction while making substantial progress between endpoints.
+        let xs=trail.map {$0.1},ys=trail.map {$0.2}
+        return hypot(xs.max()!-xs.min()!,ys.max()!-ys.min()!) < tolerance
     }
 }
 

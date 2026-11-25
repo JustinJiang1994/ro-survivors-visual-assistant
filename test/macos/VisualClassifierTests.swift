@@ -2,6 +2,12 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  let lowerGain=TextObservation(text:"+7% → 138% 尋寶率",confidence:1,x:0.2,y:0.3,width:0.15,height:0.02)
+  let higherGain=TextObservation(text:"+17% → 105% 尋寶率",confidence:1,x:0.7,y:0.3,width:0.15,height:0.02)
+  precondition(MageCardPolicy.bestTreasureTarget([lowerGain,higherGain])?.x==0.7,"Compare added treasure rate, not resulting total or OCR order")
+  precondition(MageCardPolicy.bestTreasureTarget([obs("+99% 金幣"),obs("+8% 尋寶率")])?.text=="+8% 尋寶率","Gold rate is not treasure rate")
+  precondition(MageCardPolicy.bestTreasureTarget([obs("+36% 經驗值 +10% 尋寶率"),higherGain])?.x==0.7,"Do not compare experience increase as treasure")
+
   precondition(VisualScene.classify([obs("離線"),obs("沒有連線到伺服器就無法開始關卡。請檢查你的網路連線後再試一次。"),obs("遠征"),obs("出發"),obs("OK")]) == .offline,"Offline departure modal must outrank the underlying stage selector")
   precondition(VisualScene.classify([obs("你死了"),obs("伺服器沒有回應：你的戰利品會在你重新進入時放進你的帳號。"),obs("離開")]) == .result,"Deferred loot result still needs saving before stopping")
   precondition(VisualScene.classify([obs("Lain 空白鍵 / 點擊")]) == .dialogue)

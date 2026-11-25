@@ -1025,7 +1025,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
     }
 
-    private func act(_ name: String, observations: [TextObservation], match: (String) -> Bool) {
+    private func act(_ name: String, observations: [TextObservation], preferredTarget: TextObservation? = nil, match: (String) -> Bool) {
         guard runActive else { return }
         // A selected card animates out before battle resumes. OCR names may
         // change during that animation; do not send another column key then.
@@ -1045,7 +1045,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 return
             }
         } else { actionAttempts = 0; actionRecoveryUsed = false }
-        guard let target = observations.first(where: { $0.confidence >= 0.25 && (!name.hasPrefix("选卡 ") || $0.y < 0.74) && match($0.text) }) else {
+        guard let target = preferredTarget ?? observations.first(where: { $0.confidence >= 0.25 && (!name.hasPrefix("选卡 ") || $0.y < 0.74) && match($0.text) }) else {
             if Date().timeIntervalSince(actionAt) > 20 { stopRun("持续无法定位 \(name)") }
             return
         }
@@ -1349,7 +1349,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality"), favorTreasure:true) {
                 let previous = lastAction
-                act("选卡 \(choice)", observations: observations) { MageCardPolicy.optionMatches($0, keyword: choice) }
+                let treasureTarget = ["尋寶","掉寶率"].contains(choice) ? MageCardPolicy.bestTreasureTarget(observations) : nil
+                act("选卡 \(choice)", observations: observations, preferredTarget:treasureTarget) { MageCardPolicy.optionMatches($0, keyword: choice) }
                 if previous != lastAction {
                     chosenCards.append(choice)
                     if choice == "護甲" { pendingFoundation.insert("armor") }

@@ -21,6 +21,17 @@ import AppKit
   unknownAnchor.minimapPlayer = VisualTarget(x:0.91,y:0.19,pixels:9)
   unknownAnchor.anchorScrollingMap(world:[],scale:1.35)
   precondition(unknownAnchor.minimapPlayer == nil,"Unknown HUD anchor must not invent a stable navigation position")
+  var chestEscape=BattlePerception()
+  chestEscape.player=VisualTarget(x:0.5,y:0.55,pixels:20)
+  chestEscape.minimapPlayer=VisualTarget(x:0.90,y:0.15,pixels:8)
+  let eastChest=VisualTarget(x:0.92,y:0.15,pixels:10)
+  chestEscape.threats=[VisualTarget(x:0.41,y:0.53,pixels:20)]
+  precondition(VisualSteering.safeChestEscape(chestEscape,target:eastChest,health:1,retreating:false),"Enemy behind player must not prevent escaping toward a chest")
+  chestEscape.threats=[VisualTarget(x:0.59,y:0.53,pixels:20)]
+  precondition(!VisualSteering.safeChestEscape(chestEscape,target:eastChest,health:1,retreating:false),"Cannot cross enemies to open a chest")
+  chestEscape.threats=[]
+  precondition(!VisualSteering.safeChestEscape(chestEscape,target:eastChest,health:0.4,retreating:false),"Low health retains survival priority")
+  precondition(!VisualSteering.safeChestEscape(chestEscape,target:eastChest,health:1,retreating:true),"Chest cannot cancel a measured damage retreat")
   let samplingURL = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/minimap-chest-sampling.png")
   func bellFrame(_ name:String) -> CGImage {
     NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent(name+".png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!

@@ -123,7 +123,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var menuUnclearSince: Date?
     private var completedRuns = 0
     private var chosenCards: [String] = []
+    private var lastPickerSignature=""
     private var treasureTools=VisualTreasureTools()
+    private var farmReadiness=VisualFarmReadiness()
     private var survivalFoundation = Set<String>()
     private var pendingFoundation = Set<String>()
     private var treasureAuditAt = Date.distantPast
@@ -356,7 +358,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 chestSearchIndex = 0
                 chestSearchStepAt = Date()
             }
-            let pursuingChest = !urgent && pursueMapLoot && VisualLootPriority.pursueChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
+            let chestIsSafeEscape=rememberedChest.map {VisualSteering.safeChestEscape(perception,target:$0,health:health,retreating:retreatTarget != nil)} ?? false
+            let pursuingChest = (!urgent || chestIsSafeEscape) && pursueMapLoot && VisualLootPriority.pursueChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
                 && VisualLootPriority.canApproachChest(victory: victoryLoot, hasLooseDrops: !perception.drops.isEmpty, affordable: affordableChest)
             let chestDistance = rememberedChest.map { chest -> Double in
                 let target = VisualMap.world(chest)
@@ -897,7 +900,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         treasureAuditAt = .distantPast; statsClosedAt = .distantPast
         statsAuditPendingUntil = nil
         statsScrollAt = .distantPast
+        lastPickerSignature=""
         treasureTools=VisualTreasureTools()
+        farmReadiness=VisualFarmReadiness()
         victoryLoot = false
         groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
@@ -1030,6 +1035,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // A selected card animates out before battle resumes. OCR names may
         // change during that animation; do not send another column key then.
         if name.hasPrefix("选卡 "), lastAction.hasPrefix("选卡 "), Date().timeIntervalSince(actionAt) < 1.2 { return }
+        if name.hasPrefix("选卡 ") {
+            let signature=observations.filter {$0.y>0.18 && $0.y<0.74}.map(\.text).sorted().joined(separator:"|")
+            if signature != lastPickerSignature {
+                // Consecutive chests can legitimately select the same keyword.
+                // Retry limits belong to one visible set of cards, not its label.
+                actionAttempts=0;actionRecoveryUsed=false;lastPickerSignature=signature
+            }
+        }
         if lastAction == name {
             guard Date().timeIntervalSince(actionAt) > 2 else { return }
             if actionAttempts >= 3 {
@@ -1277,6 +1290,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 stopRun("当前地图\(actual)与所选\(selectedStage)不符，请返回选关；未继续操作")
                 return
             }
+            let counters=VisualFarmReadiness.counters(observations)
+            let nearby=perception.player.map {player in perception.threats.filter {hypot($0.x-player.x,($0.y-player.y)*0.67)<0.18}.count}
+            let wasReady=farmReadiness.ready
+            farmReadiness.observe(seconds:counters.0,kills:counters.1,health:VisualHealth.fraction(observations),nearby:nearby,boss:VisualBoss.isPresent(observations),at:Date())
+            if wasReady != farmReadiness.ready {traceFlow("farm readiness: \(farmReadiness.ready ? "treasure enabled after stable clear" : "offense restored; health/crowd/throughput evidence insufficient")")}
             let bossLabels = observations.filter { $0.x > 0.25 && $0.x < 0.75 && $0.y > 0.76 && $0.y < 0.86 }
             let bossName: String? = ["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { name in bossLabels.contains { $0.text.contains(name) } }
                 ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)
@@ -1340,14 +1358,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
             if VisualPickerReadiness.hasReadyCandidates(observations) {
                 guard Date().timeIntervalSince(treasureTools.actionAt)>1.5 else {return}
-                if let (name,target)=treasureTools.next(observations,at:Date()) {
+                if farmReadiness.favorsTreasure(at:Date()),let (name,target)=treasureTools.next(observations,at:Date()) {
                     if let latestFrame,!captureEvidence(latestFrame,scene:.picker,observations:observations) {return}
                     if clickVisual(target) {traceFlow("picker tool: \(name); reread before selecting")}
                     self.pickerSince=Date()
                     return
                 }
             }
-            if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality"), favorTreasure:true) {
+            if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: false, needsVitality: false, favorTreasure:farmReadiness.favorsTreasure(at:Date())) {
                 let previous = lastAction
                 let treasureTarget = ["尋寶","掉寶率"].contains(choice) ? MageCardPolicy.bestTreasureTarget(observations) : nil
                 act("选卡 \(choice)", observations: observations, preferredTarget:treasureTarget) { MageCardPolicy.optionMatches($0, keyword: choice) }

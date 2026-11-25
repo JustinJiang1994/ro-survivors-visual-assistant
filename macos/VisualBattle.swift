@@ -692,6 +692,25 @@ struct MovementKeyState {
 // This keeps a loot goal from directing movement through a nearby monster,
 // and biases open-space escape away from map borders.
 enum VisualSteering {
+    static func safeChestEscape(_ perception:BattlePerception,target:VisualTarget,health:Double?,retreating:Bool)->Bool {
+        guard !retreating,let health,health>=0.85,let player=perception.player,let marker=perception.minimapPlayer else {return false}
+        let vx=(target.x-marker.x)*2275.4708,vy=(target.y-marker.y)*1561.5654
+        let length=hypot(vx,vy)
+        guard length>0.01 else {return false}
+        let dx=vx/length,dy=vy/length
+        for threat in perception.threats {
+            let x=threat.x-player.x,y=(threat.y+0.02-player.y)*0.67
+            let initial=hypot(x,y),along=max(0,min(0.10,x*dx+y*dy))
+            let swept=hypot(x-dx*along,y-dy*along)
+            if initial<0.055 || (swept<0.085 && swept<initial-0.005) {return false}
+        }
+        for step in [0.0,0.05,0.10] {
+            let x=player.x+dx*step,y=player.y+dy*step/0.67
+            if perception.hazards.contains(where:{x>$0.x-0.02 && x<$0.x+$0.width+0.02 && y>$0.y-0.02 && y<$0.y+$0.height+0.02}) {return false}
+        }
+        return true
+    }
+
     static func requiresRetreat(_ perception: BattlePerception, critical: Bool) -> Bool {
         guard let player = perception.player else { return true }
         return perception.threats.contains {

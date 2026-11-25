@@ -2,6 +2,16 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  var readiness=VisualFarmReadiness()
+  let readinessTime=Date(timeIntervalSince1970:100)
+  for i in 0...45 {readiness.observe(seconds:Double(210+i),kills:1000+i*5,health:0.95,nearby:2,boss:false,at:readinessTime)}
+  precondition(readiness.favorsTreasure(at:readinessTime),"Sustained health, low crowd and kill throughput enables farming")
+  readiness.observe(seconds:256,kills:1230,health:0.72,nearby:2,boss:false,at:readinessTime)
+  precondition(!readiness.ready,"Damage immediately restores offense")
+  for i in 0...45 {readiness.observe(seconds:Double(260+i),kills:1300+i,health:1,nearby:2,boss:false,at:readinessTime)}
+  precondition(!readiness.ready,"Full health alone cannot establish clear speed")
+  for i in 0...45 {readiness.observe(seconds:Double(310+i),kills:1500+i*5,health:1,nearby:12,boss:false,at:readinessTime)}
+  precondition(!readiness.ready,"Accumulating monsters keep farming disabled")
   let lowerGain=TextObservation(text:"+7% → 138% 尋寶率",confidence:1,x:0.2,y:0.3,width:0.15,height:0.02)
   let higherGain=TextObservation(text:"+17% → 105% 尋寶率",confidence:1,x:0.7,y:0.3,width:0.15,height:0.02)
   precondition(MageCardPolicy.bestTreasureTarget([lowerGain,higherGain])?.x==0.7,"Compare added treasure rate, not resulting total or OCR order")

@@ -201,6 +201,12 @@ enum VisualPickerReadiness {
     }
 }
 
+enum VisualStatsAudit {
+    static func interruptedByPicker(_ observations:[TextObservation])->Bool {
+        VisualScene.classify(observations) == .picker && VisualPickerReadiness.hasReadyCandidates(observations)
+    }
+}
+
 enum VisualTreasureRate {
     static func read(_ observations: [TextObservation]) -> Double? {
         guard let label=observations.first(where: {$0.text.contains("尋寶率")}) else { return nil }

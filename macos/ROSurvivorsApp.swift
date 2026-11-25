@@ -1721,6 +1721,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     self.previousFrameAt = Date()
                     guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
+                    // A chest/upgrade can pause combat between the observed
+                    // battle frame and the C shortcut. Its complete picker is
+                    // authoritative: defer the audit and finish that modal.
+                    if self.statsAuditPendingUntil != nil,
+                       VisualStatsAudit.interruptedByPicker(observations) {
+                        self.statsAuditPendingUntil=nil
+                        self.statsScrollAt = .distantPast
+                        self.treasureAuditAt=Date().addingTimeInterval(-150)
+                        self.traceFlow("run stats audit deferred: complete picker interrupted shortcut")
+                    }
                     if let deadline=self.statsAuditPendingUntil, scene != .runStats {
                         self.releaseMovement()
                         self.battleSurfaceWatchdog=VisualBattleSurfaceWatchdog()

@@ -2,6 +2,15 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  let auditPicker=[obs("寶箱 選擇一件裝備 選一張卡片")]+[0.15,0.45,0.75].map {x in
+      TextObservation(text:"INT 料理",confidence:1,x:x,y:0.4,width:0.1,height:0.03)
+  }
+  precondition(VisualStatsAudit.interruptedByPicker(auditPicker),"A complete chest picker interrupts a pending stats shortcut")
+  precondition(!VisualStatsAudit.interruptedByPicker(Array(auditPicker.prefix(2))),"Partial picker animation must not release the audit guard")
+  precondition(!VisualStatsAudit.interruptedByPicker([obs("本局素質 總計 暫停")]),"Stats panel is not an interrupting picker")
+  struct AuditFrame:Decodable { let observations:[TextObservation] }
+  let auditFrame=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/cave-stats-interrupted-chest.json")))
+  precondition(VisualStatsAudit.interruptedByPicker(auditFrame.observations),"Real 8:16 chest must defer stats audit instead of stopping")
   var readiness=VisualFarmReadiness()
   let readinessTime=Date(timeIntervalSince1970:100)
   for i in 0...45 {readiness.observe(seconds:Double(210+i),kills:1000+i*5,health:0.95,nearby:2,boss:false,at:readinessTime)}

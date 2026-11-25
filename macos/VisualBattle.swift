@@ -20,6 +20,7 @@ struct BattlePerception: Codable {
     var minimapNavigationOffset: [Double]?
     var minimapPlayerFromHUD: Bool?
     var moonBell: VisualTarget?
+    var moonPulseCenter: VisualTarget?
     var moonBellWarningVisible: Bool?
     mutating func anchorScrollingMap(world: [Double], scale: Double) {
         guard world.count == 2, let player = minimapPlayer else {
@@ -1294,6 +1295,41 @@ enum VisualQuestRoute {
 // centers outside the viewport. Night lighting leaves shelter ground mildly
 // warm; distinguish it from the much stronger red wash outside the circle.
 enum VisualMoonBell {
+    // Fit the broad red pulse arc in perspective-corrected screen space.
+    // Its contraction center can be outside the viewport; this is a search
+    // direction only, never evidence that the player is inside a gold shelter.
+    static func pulseCenter(_ image:CGImage)->VisualTarget? {
+     let w=460,h=Int(Double(image.height)*460/Double(image.width))
+     guard h>80 else { return nil }
+     var b=[UInt8](repeating:0,count:w*h*4)
+     let rendered=b.withUnsafeMutableBytes {raw -> Bool in
+         guard let c=CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+             bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),
+             bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+         c.draw(image,in:CGRect(x:0,y:0,width:w,height:h)); return true
+     }
+     guard rendered else { return nil }
+     var mask=[Bool](repeating:false,count:w*h)
+     for y in 45..<h-35 {for x in 1..<w-1 {if x>370 && y<105 {continue};if y>55 && y<80 && x>115 && x<345 {continue};let i=(y*w+x)*4;let r=Double(b[i]),g=Double(b[i+1]),v=Double(b[i+2]);mask[y*w+x]=r>80 && r>g*2 && r>v*1.6}}
+     var best:[Double]?;var bestCount=0
+     for start in mask.indices where mask[start] {var q=[start],j=0;mask[start]=false
+     while j<q.count {let p=q[j];j+=1;for (dx,dy) in [(1,0),(-1,0),(0,1),(0,-1)] {let x=p%w+dx,y=p/w+dy;if x>=0 && x<w && y>=0 && y<h && mask[y*w+x] {mask[y*w+x]=false;q.append(y*w+x)}}}
+     guard q.count>80 else {continue}
+     let xs=q.map{Double($0%w)},ys=q.map{Double($0/w)}
+     guard (ys.max()!-ys.min()!>Double(h)*0.35 || xs.max()!-xs.min()!>Double(w)*0.45) else {continue}
+     let points=q.map{(Double($0%w)/Double(w),Double($0/w)/Double(w)/0.67)}
+     // Least-squares circle: x²+y²+A*x+B*y+C=0. Reject singular or
+     // poorly fitted arcs rather than guessing a direction from red blobs.
+     var a=Array(repeating:Array(repeating:0.0,count:4),count:3)
+     for (x,y) in points {let row=[x,y,1.0],z = -(x*x+y*y);for i in 0..<3 {for j in 0..<3 {a[i][j]+=row[i]*row[j]};a[i][3]+=row[i]*z}}
+     var valid=true
+     for i in 0..<3 {let pivot=(i..<3).max{abs(a[$0][i])<abs(a[$1][i])}!;a.swapAt(i,pivot);if abs(a[i][i])<0.000001 {valid=false;break};let d=a[i][i];for k in i..<4 {a[i][k]/=d};for j in 0..<3 where j != i {let d=a[j][i];for k in i..<4 {a[j][k]-=d*a[i][k]}}}
+     guard valid else {continue};let cx = -a[0][3]/2,cy = -a[1][3]/2;let r2=cx*cx+cy*cy-a[2][3];guard r2>0 else {continue};let radius=sqrt(r2);let error=points.map{abs(hypot($0.0-cx,$0.1-cy)-radius)}.reduce(0,+)/Double(points.count)
+     if radius>0.3 && radius<4 && error<0.025 && q.count>bestCount {best=[cx,cy*Double(w)*0.67/Double(h)];bestCount=q.count}
+     }
+     return best.map {VisualTarget(x:$0[0],y:$0[1],pixels:bestCount)}
+    }
+
     static func shelterPrompt(_ text:String)->Bool {
         let text=text.filter {!$0.isWhitespace}
         return text.contains("躲到鐘下") || text.contains("月之鐘") || text.contains("鐘開啟了") || text.contains("躲到下面")
@@ -1398,6 +1434,7 @@ struct VisualMoonBellShelter {
     private var until = Date.distantPast
     private var hardDeadline = Date.distantPast
     var visuallyConfirmed: Bool { settled }
+    private(set) var followsPulse=false
     private(set) var destination: [Double]?
     private var settled=false
     private var lastShelter: [Double]?
@@ -1407,14 +1444,14 @@ struct VisualMoonBellShelter {
         return distance < 6 ? max(0.12, distance / 7 * 0.65) : 1.2
     }
     func isActive(at now: Date) -> Bool { now <= until }
-    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false, warningVisible: Bool? = nil) -> Set<UInt16>? {
+    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false, warningVisible: Bool? = nil, pulseCenter: VisualTarget? = nil) -> Set<UInt16>? {
         if settled && marker == nil && !prompt && warningVisible == false {
             until = .distantPast; destination=nil; settled=false
         }
         if sealed { until = .distantPast; destination=nil; settled=false }
         if prompt && !sealed && now > until {
             until=now.addingTimeInterval(10.5); hardDeadline=now.addingTimeInterval(30)
-            destination=lastShelter; settled=false
+            destination=lastShelter; settled=false; followsPulse=false
         }
         guard world.count == 2 else { return now <= until ? [] : nil }
         // Reject one-frame dropped digits such as y=246 becoming y=26.
@@ -1443,7 +1480,13 @@ struct VisualMoonBellShelter {
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
         if marker != nil { until=min(hardDeadline,max(until,now.addingTimeInterval(2))) }
         guard world.count == 2 else { return [] }
+        if !settled, marker == nil, let pulseCenter, let player {
+            destination=[world[0]+(pulseCenter.x-player.x)/(48.0/1840.0),
+                         world[1]-(pulseCenter.y-player.y)/(32.0/1234.0)]
+            followsPulse=true
+        }
         if !settled, let marker, let player {
+            followsPulse=false
             // Close the loop on the current image, not the first projected
             // coordinate: perspective and partial rim fits can shift it.
             let screenDX=marker.x-player.x, screenDY=marker.y-player.y

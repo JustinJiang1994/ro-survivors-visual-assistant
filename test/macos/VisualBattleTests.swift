@@ -103,6 +103,16 @@ import AppKit
   }
   precondition(!longReopen.visuallyConfirmed,"Returning to a remembered coordinate alone is not a visually confirmed safe arrival")
   precondition(longReopen.update(prompt:false,marker:nil,player:foot,world:[168,139],at:bellTime.addingTimeInterval(23),warningVisible:false)==nil,"Disappeared warning releases an unconfirmed fallback after its grace period")
+  let pulse=VisualMoonBell.pulseCenter(bellFrame("cave-red-pulse-offscreen-center"))!
+  precondition(pulse.x>1 && abs(pulse.y-0.59)<0.1,"Observed contraction arc points offscreen east, not toward the stale shelter to the west")
+  precondition(VisualMoonBell.pulseCenter(bellFrame("cave-bell-ended-hazards"))==nil,"Local attack circles must not invent a moon contraction center")
+  var pulseSearch=VisualMoonBellShelter()
+  _ = pulseSearch.update(prompt:true,marker:foot,player:foot,world:[168,139],at:bellTime)
+  _ = pulseSearch.update(prompt:false,marker:nil,player:foot,world:[168,139],at:bellTime.addingTimeInterval(1),sealed:true)
+  let pulseKeys=pulseSearch.update(prompt:true,marker:nil,player:foot,world:[169,139],at:bellTime.addingTimeInterval(2),warningVisible:true,pulseCenter:pulse)!
+  precondition(pulseKeys.contains(2) && !pulseKeys.contains(0) && !pulseSearch.visuallyConfirmed && pulseSearch.followsPulse,"Red contraction direction must override the remembered coordinate without claiming confirmed safety")
+  precondition(pulseSearch.update(prompt:false,marker:foot,player:foot,world:[188,139],at:bellTime.addingTimeInterval(3),warningVisible:true)==[],"Newly found gold shelter terminates red-wave searching")
+  precondition(pulseSearch.visuallyConfirmed && !pulseSearch.followsPulse)
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")

@@ -570,10 +570,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let prompt=observations.contains { VisualMoonBell.shelterPrompt($0.text) }
             if let shelter=moonBellShelter.update(prompt:prompt,marker:perception.moonBell,
                 player:perception.player,world:hud,at:Date(),sealed:observations.contains {VisualMoonBell.sealedPrompt($0.text)},
-                warningVisible:perception.moonBellWarningVisible) {
+                warningVisible:perception.moonBellWarningVisible,pulseCenter:perception.moonPulseCenter) {
                 recoveryUntil = .distantPast
                 positionTrail.removeAll(); stationaryFrames=0
                 movementReason=moonBellShelter.isActive(at:Date()) ? "月之钟机制：前往金色安全圈并停留" : "月之钟机制：封印阶段保持钟附近"
+                if moonBellShelter.followsPulse { movementReason="月之钟机制：沿红纹收缩方向寻找金圈" }
                 if shelter.isEmpty {
                     movementReason=moonBellShelter.destination == nil
                         ? "月之钟机制：等待安全圈显现，暂停普通避险"
@@ -1517,6 +1518,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                    (bellActive || observations.contains(where: { VisualMoonBell.shelterPrompt($0.text) })) {
                     perception.moonBell = VisualMoonBell.detect(cgImage)
                     perception.moonBellWarningVisible = VisualMoonBell.warningVisible(cgImage)
+                    if perception.moonBell == nil { perception.moonPulseCenter = VisualMoonBell.pulseCenter(cgImage) }
                 }
                 let surfacePixels = scene == .battle && !bellActive ? VisualBattleSurfaceWatchdog.sample(cgImage) : []
                 DispatchQueue.main.async {

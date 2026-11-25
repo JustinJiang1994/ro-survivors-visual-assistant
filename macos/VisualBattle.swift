@@ -1312,14 +1312,20 @@ enum VisualMoonBell {
         guard rendered else { return true }
         // Sample both outer ground strips, away from the central safe circle,
         // HUD and local attack effects. A missing rim alone can be occlusion.
-        var red=0, total=0
-        for y in 20..<48 { for x in Array(7..<22)+Array(73..<86) {
-            let i=(y*w+x)*4
-            let r=Double(bytes[i]), g=Double(bytes[i+1]), b=Double(bytes[i+2])
-            total+=1
-            if r>35 && r>g*1.4 && r>b*1.2 { red+=1 }
-        }}
-        return Double(red)/Double(total)>0.45
+        var fractions=[Double]()
+        for strip in [7..<22,73..<86] {
+            var red=0, total=0
+            for y in 20..<48 { for x in strip {
+                let i=(y*w+x)*4
+                let r=Double(bytes[i]), g=Double(bytes[i+1]), b=Double(bytes[i+2])
+                total+=1
+                if r>35 && r>g*1.4 && r>b*1.2 { red+=1 }
+            }}
+            fractions.append(Double(red)/Double(total))
+        }
+        // A moving pulse boundary may leave one whole side dark while the
+        // opposite side remains red. Local circles do not cover a tall strip.
+        return (fractions.max() ?? 0)>0.5
     }
 
     static func detect(_ image: CGImage) -> VisualTarget? {
@@ -1390,6 +1396,8 @@ enum VisualMoonBell {
 
 struct VisualMoonBellShelter {
     private var until = Date.distantPast
+    private var hardDeadline = Date.distantPast
+    var visuallyConfirmed: Bool { settled }
     private(set) var destination: [Double]?
     private var settled=false
     private var lastShelter: [Double]?
@@ -1399,19 +1407,25 @@ struct VisualMoonBellShelter {
         return distance < 6 ? max(0.12, distance / 7 * 0.65) : 1.2
     }
     func isActive(at now: Date) -> Bool { now <= until }
-    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false, warningVisible: Bool = true) -> Set<UInt16>? {
-        if settled && marker == nil && !prompt && !warningVisible {
+    mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false, warningVisible: Bool? = nil) -> Set<UInt16>? {
+        if settled && marker == nil && !prompt && warningVisible == false {
             until = .distantPast; destination=nil; settled=false
         }
         if sealed { until = .distantPast; destination=nil; settled=false }
         if prompt && !sealed && now > until {
-            until=now.addingTimeInterval(10.5); destination=lastShelter; settled=false
+            until=now.addingTimeInterval(10.5); hardDeadline=now.addingTimeInterval(30)
+            destination=lastShelter; settled=false
         }
         guard world.count == 2 else { return now <= until ? [] : nil }
         // Reject one-frame dropped digits such as y=246 becoming y=26.
         if let (previous, time)=previousWorld, now.timeIntervalSince(time)<3,
            hypot(world[0]-previous[0],world[1]-previous[1])>30 { return [] }
         previousWorld=(world,now)
+        // The reopened pulse can outlast the initial timer even when the gold
+        // rim is not detected. Visible warning evidence must preserve the hold.
+        if now<=until && warningVisible == true {
+            until=min(hardDeadline,max(until,now.addingTimeInterval(2)))
+        }
         guard now <= until else {
             destination=nil
             // The next pulse reuses the same bell. Keep its vicinity while
@@ -1427,7 +1441,7 @@ struct VisualMoonBellShelter {
         }
         // A visible circle extends the hold; do not leave merely because the
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
-        if marker != nil { until=max(until,now.addingTimeInterval(2)) }
+        if marker != nil { until=min(hardDeadline,max(until,now.addingTimeInterval(2))) }
         guard world.count == 2 else { return [] }
         if !settled, let marker, let player {
             // Close the loop on the current image, not the first projected

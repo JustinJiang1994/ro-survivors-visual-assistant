@@ -570,14 +570,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             let prompt=observations.contains { VisualMoonBell.shelterPrompt($0.text) }
             if let shelter=moonBellShelter.update(prompt:prompt,marker:perception.moonBell,
                 player:perception.player,world:hud,at:Date(),sealed:observations.contains {VisualMoonBell.sealedPrompt($0.text)},
-                warningVisible:perception.moonBellWarningVisible ?? true) {
+                warningVisible:perception.moonBellWarningVisible) {
                 recoveryUntil = .distantPast
                 positionTrail.removeAll(); stationaryFrames=0
                 movementReason=moonBellShelter.isActive(at:Date()) ? "月之钟机制：前往金色安全圈并停留" : "月之钟机制：封印阶段保持钟附近"
                 if shelter.isEmpty {
                     movementReason=moonBellShelter.destination == nil
                         ? "月之钟机制：等待安全圈显现，暂停普通避险"
-                        : "月之钟机制：到达停留点，释放移动并等待"
+                        : (moonBellShelter.visuallyConfirmed
+                            ? "月之钟机制：视觉确认圈内，释放移动并等待"
+                            : "月之钟机制：已到记忆坐标，等待金圈视觉确认")
                     releaseMovement(); return
                 }
                 if moonBellShelter.isActive(at:Date()), let target=moonBellShelter.destination, hud.count==2 {

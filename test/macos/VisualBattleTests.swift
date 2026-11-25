@@ -88,11 +88,21 @@ import AppKit
   precondition(boundedBell.update(prompt:false,marker:nil,player:foot,world:[172,232],at:bellTime.addingTimeInterval(4),sealed:true)==[0,13],"Seal adds must not pull the player far from the known bell")
   precondition(boundedBell.update(prompt:true,marker:nil,player:foot,world:[168,236],at:bellTime.addingTimeInterval(6))==[0,13],"Occluded reopened circle uses the previous shelter anchor")
   precondition(VisualMoonBell.warningVisible(bellFrame("cave-bell-last-visible")),"Last visible bell still has the global red pulse warning")
+  precondition(VisualMoonBell.warningVisible(bellFrame("cave-bell-half-warning")),"A pulse boundary covering only one side must not end the shelter phase")
   precondition(!VisualMoonBell.warningVisible(bellFrame("cave-bell-ended-hazards")),"Local red attack circles after the bell ends must not count as a global warning")
   var endingBell=VisualMoonBellShelter()
   _ = endingBell.update(prompt:true,marker:foot,player:foot,world:[181,223],at:bellTime)
   precondition(endingBell.update(prompt:false,marker:nil,player:foot,world:[181,223],at:bellTime.addingTimeInterval(8),warningVisible:true)==[],"Rim occlusion while the global pulse remains must preserve shelter")
   precondition(endingBell.update(prompt:false,marker:nil,player:foot,world:[181,223],at:bellTime.addingTimeInterval(9),warningVisible:false)==nil,"After both circle and global warning end, immediately permit ground-hazard escape")
+  var longReopen=VisualMoonBellShelter()
+  _ = longReopen.update(prompt:true,marker:foot,player:foot,world:[168,139],at:bellTime)
+  _ = longReopen.update(prompt:false,marker:nil,player:foot,world:[168,139],at:bellTime.addingTimeInterval(1),sealed:true)
+  _ = longReopen.update(prompt:true,marker:nil,player:foot,world:[168,139],at:bellTime.addingTimeInterval(2),warningVisible:true)
+  for second in 3...20 {
+    precondition(longReopen.update(prompt:false,marker:nil,player:foot,world:[168,139],at:bellTime.addingTimeInterval(Double(second)),warningVisible:true)==[],"Visible reopened warning must outlast the fixed timer without ordinary movement")
+  }
+  precondition(!longReopen.visuallyConfirmed,"Returning to a remembered coordinate alone is not a visually confirmed safe arrival")
+  precondition(longReopen.update(prompt:false,marker:nil,player:foot,world:[168,139],at:bellTime.addingTimeInterval(23),warningVisible:false)==nil,"Disappeared warning releases an unconfirmed fallback after its grace period")
   let caveMagnetImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-arrow-magnet-occlusion.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveMagnet = VisualBattle.inspect(caveMagnetImage)
   precondition(caveMagnet.minimapPlayer == nil && !caveMagnet.magnets.isEmpty,"Real fatal cave overlap must exercise HUD fallback")

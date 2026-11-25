@@ -144,6 +144,7 @@ import Foundation
   precondition(VisualTreasureRate.read(treasureRow)==318,"Audit reads total column rather than base, increment or neighboring crit damage")
   precondition(VisualTreasureRate.read([stat("尋寶率",0.2,0.3)])==nil)
   precondition(VisualScene.classify([obs("本局素質 基礎 本局 總計 尋寶率 18%")]) == .runStats)
+  precondition(VisualScene.classify([obs("本局素質 基礎 本局 總計 HP MATK 遊戲已暫停 斐揚洞穴")]) == .runStats,"Stats panel must be recognized before the treasure row is scrolled into view")
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }

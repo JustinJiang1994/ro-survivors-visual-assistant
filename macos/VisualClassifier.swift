@@ -23,7 +23,7 @@ enum VisualScene: String, Codable {
         // A scheduled banner during play is not an outage. Require the actual
         // maintenance-page state and its visible retry control together.
         if text.contains("維護中") && text.contains("再檢查一次") { return .maintenance }
-        if compact.contains("本局素質") && compact.contains("總計") && compact.contains("尋寶率") { return .runStats }
+        if compact.contains("本局素質") && ((compact.contains("總計") && compact.contains("基礎")) || compact.contains("遊戲已暫停")) { return .runStats }
         if compact.contains("離線") && compact.contains("沒有連線到伺服器就無法開始關卡") { return .offline }
         if compact.contains("伺服器已滿") && compact.contains("正在排隊") { return .queue }
         if compact.contains("你的上一局") && compact.contains("這局結束時無法領取") && compact.contains("已經放進你的帳號") && observations.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == "接受" }) { return .rewardReceipt }

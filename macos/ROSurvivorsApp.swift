@@ -68,6 +68,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var treasureAuditAt = Date.distantPast
     private var statsClosedAt = Date.distantPast
     private var statsAuditPendingUntil: Date?
+    private var statsScrollAt = Date.distantPast
     private var resumeActionAt = Date.distantPast
     private var runOrigin = "unknown"
     private var lastAction = ""
@@ -834,6 +835,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         resumeActionAt = .distantPast
         treasureAuditAt = .distantPast; statsClosedAt = .distantPast
         statsAuditPendingUntil = nil
+        statsScrollAt = .distantPast
         victoryLoot = false
         groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
@@ -1111,6 +1113,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             DispatchQueue.main.asyncAfter(deadline:.now()+0.8,execute:work)
         case .runStats:
             guard Date().timeIntervalSince(statsClosedAt)>1.5 else { return }
+            if VisualTreasureRate.read(observations)==nil,
+               let total=observations.first(where: {$0.text == "總計"}),
+               statsScrollAt == .distantPast {
+                statsScrollAt=Date()
+                statsAuditPendingUntil=Date().addingTimeInterval(6)
+                dragStatsScrollbar(total)
+                traceFlow("run stats: scroll visible table to treasure row")
+                return
+            }
+            guard Date().timeIntervalSince(statsScrollAt)>1 else { return }
             if let latestFrame, !captureEvidence(latestFrame,scene:.runStats,observations:observations) { return }
             if let rate=VisualTreasureRate.read(observations) {
                 traceFlow("treasure rate audit: \(rate)%; target >300%; \(rate>300 ? "target met" : "below target")")
@@ -1211,6 +1223,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                Date().timeIntervalSince(treasureAuditAt)>180 {
                 releaseMovement(); treasureAuditAt=Date()
                 statsAuditPendingUntil=Date().addingTimeInterval(6)
+                statsScrollAt = .distantPast
                 battleSurfaceWatchdog=VisualBattleSurfaceWatchdog()
                 lastBattlePixels=nil
                 sendKey(8,down:true);sendKey(8,down:false)
@@ -1342,7 +1355,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": "ScreenCaptureKit-own-window", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
+            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": statsAuditPendingUntil != nil ? "WebKit-stats-snapshot" : "ScreenCaptureKit-own-window", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if scene == .battle {
                 try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)
@@ -1402,6 +1415,25 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         traceFlow("scroll stage list: \(down ? "down" : "up")")
     }
 
+    private func dragStatsScrollbar(_ total: TextObservation) {
+        guard let window else { return }
+        // The visible table scrollbar sits just right of its Total column.
+        // Anchor to OCR so this remains relative to the actual modal position.
+        let x=min(0.98,total.x+total.width+0.02)
+        let startY=total.y-0.02
+        let endY=max(0.1,startY-0.40)
+        window.makeFirstResponder(webView)
+        for (type,y) in [(NSEvent.EventType.leftMouseDown,startY),(.leftMouseDragged,endY),(.leftMouseUp,endY)] {
+            let point=CGPoint(x:x*webView.bounds.width,y:(webView.isFlipped ? 1-y:y)*webView.bounds.height)
+            guard let event=NSEvent.mouseEvent(with:type,location:webView.convert(point,to:nil),modifierFlags:[],
+                timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,
+                eventNumber:0,clickCount:1,pressure:type == .leftMouseDown ? 1:0) else { continue }
+            if type == .leftMouseDown {webView.mouseDown(with:event)}
+            else if type == .leftMouseDragged {webView.mouseDragged(with:event)}
+            else {webView.mouseUp(with:event)}
+        }
+    }
+
     private func sendKey(_ key: CGKeyCode, down: Bool) {
         guard let window else { return }
         let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3", 7: "x", 8: "c", 49: " "]
@@ -1439,7 +1471,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // A paused HTML stats overlay can leave the composed game surface stale.
         // Read that visible modal through WebKit's snapshot API while auditing.
         // No game state or DOM values are accessed.
-        if statsAuditPendingUntil != nil {
+        if statsAuditPendingUntil != nil || Date().timeIntervalSince(statsClosedAt)<2 {
             let configuration=WKSnapshotConfiguration()
             configuration.rect=webView.bounds
             configuration.afterScreenUpdates=true

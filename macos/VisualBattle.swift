@@ -1480,6 +1480,14 @@ struct VisualMoonBellShelter {
         // initial warning timer elapsed. Allow two seconds of visual occlusion.
         if marker != nil { until=min(hardDeadline,max(until,now.addingTimeInterval(2))) }
         guard world.count == 2 else { return [] }
+        // A previously safe position can be displaced by knockback. Require
+        // both HUD displacement and a visible rim outside the safe core before
+        // unlocking; a lone fit jumping to the bell body must not break a hold.
+        if settled, let destination, let marker, let player,
+           hypot(world[0]-destination[0],world[1]-destination[1])>1.5,
+           hypot((marker.x-player.x)/0.075,(marker.y-player.y)/0.065)>=1 {
+            settled=false
+        }
         if !settled, marker == nil, let pulseCenter, let player {
             destination=[world[0]+(pulseCenter.x-player.x)/(48.0/1840.0),
                          world[1]-(pulseCenter.y-player.y)/(32.0/1234.0)]

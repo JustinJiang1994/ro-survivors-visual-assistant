@@ -1394,7 +1394,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             releaseMovement()
             // Login can show only the website header for >12 seconds while
             // the character list loads. Wait without sending speculative input.
-            let loading=lastAction.isEmpty || lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新"
+            let loading=lastAction.isEmpty || lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新" || lastAction=="前往野外"
             if loading && Date().timeIntervalSince(actionAt)>5 && Date().timeIntervalSince(lastSurfaceRecovery)>10 {
                 lastSurfaceRecovery=Date(); recoverSurface()
                 traceFlow("automatic loading surface redraw")

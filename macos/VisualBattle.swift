@@ -1494,9 +1494,13 @@ struct VisualMoonBellShelter {
     private var sealedPhase=false
     var hasKnownShelter:Bool {lastShelter != nil}
     private var previousWorld: ([Double], Date)?
-    static func movementDuration(distance: Double) -> Double {
-        // A full lease travels about seven HUD units, wider than the safe core.
-        return distance < 6 ? max(0.12, distance / 7 * 0.65) : 1.2
+    static func movementDuration(distance: Double, frameGap:Double = 0) -> Double {
+        // A 0.4-second correction with one-second observation gaps repeatedly
+        // releases movement while a caster is still waiting to walk. Bridge
+        // one observed frame, but retain the 1.2-second stale-input limit.
+        // A newly confirmed safe circle releases keys immediately in update().
+        let short=distance < 6 ? max(0.12,distance/7*0.65) : 1.2
+        return min(1.2,max(short,min(1.2,max(0,frameGap)+0.15)))
     }
     func isActive(at now: Date) -> Bool { now <= until }
     mutating func update(prompt: Bool, marker: VisualTarget?, player: VisualTarget?, world: [Double], at now: Date, sealed: Bool = false, warningVisible: Bool? = nil, pulseCenter: VisualTarget? = nil) -> Set<UInt16>? {

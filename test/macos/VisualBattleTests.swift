@@ -110,6 +110,10 @@ import AppKit
   precondition(arrivalShelter.update(prompt:true,marker:reopenedBell,player:foot,world:[170,213],at:bellTime.addingTimeInterval(5))==[0,13],"Reopened bell starts a new seek-and-hold cycle")
   precondition(VisualMoonBellShelter.movementDuration(distance:3)<0.4,"Short bell corrections must release before overshooting the narrow safe core")
   precondition(VisualMoonBellShelter.movementDuration(distance:12)==1.2)
+  let stalledBellLease=VisualMoonBellShelter.movementDuration(distance:4.4727,frameGap:1.034311056)
+  precondition(stalledBellLease>1.034311056 && stalledBellLease<=1.2,"Observed second-pulse correction must bridge the actual frame gap instead of releasing every 0.4 seconds")
+  precondition(VisualMoonBellShelter.movementDuration(distance:2,frameGap:3)==1.2,"Slow capture cannot create an unbounded input lease")
+
   var displacedShelter=VisualMoonBellShelter()
   let actualFoot=VisualTarget(x:0.5,y:0.560064935,pixels:44)
   let beforeDisplacement=VisualTarget(x:0.460869565,y:0.506493506,pixels:72)

@@ -665,7 +665,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     releaseMovement(); return
                 }
                 if moonBellShelter.isActive(at:Date()), let target=moonBellShelter.destination, hud.count==2 {
-                    movementHoldDuration=VisualMoonBellShelter.movementDuration(distance:hypot(target[0]-hud[0],target[1]-hud[1]))
+                    movementHoldDuration=VisualMoonBellShelter.movementDuration(distance:hypot(target[0]-hud[0],target[1]-hud[1]),frameGap:frameGap)
                 }
                 let ordered=shelter.sorted(); key=ordered[0]; secondary=ordered.count>1 ? ordered[1]:nil
                 plannedPrimary=key

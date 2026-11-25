@@ -123,6 +123,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var menuUnclearSince: Date?
     private var completedRuns = 0
     private var chosenCards: [String] = []
+    private var treasureTools=VisualTreasureTools()
     private var survivalFoundation = Set<String>()
     private var pendingFoundation = Set<String>()
     private var treasureAuditAt = Date.distantPast
@@ -896,6 +897,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         treasureAuditAt = .distantPast; statsClosedAt = .distantPast
         statsAuditPendingUntil = nil
         statsScrollAt = .distantPast
+        treasureTools=VisualTreasureTools()
         victoryLoot = false
         groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
@@ -1336,6 +1338,15 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
+            if VisualPickerReadiness.hasReadyCandidates(observations) {
+                guard Date().timeIntervalSince(treasureTools.actionAt)>1.5 else {return}
+                if let (name,target)=treasureTools.next(observations,at:Date()) {
+                    if let latestFrame,!captureEvidence(latestFrame,scene:.picker,observations:observations) {return}
+                    if clickVisual(target) {traceFlow("picker tool: \(name); reread before selecting")}
+                    self.pickerSince=Date()
+                    return
+                }
+            }
             if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality"), favorTreasure:true) {
                 let previous = lastAction
                 act("选卡 \(choice)", observations: observations) { MageCardPolicy.optionMatches($0, keyword: choice) }

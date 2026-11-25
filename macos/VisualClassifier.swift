@@ -219,6 +219,47 @@ enum VisualTreasureRate {
     }
 }
 
+// These are chest controls, not skill-upgrade rerolls. All targets come from
+// visible OCR columns; bounded attempts also cover disabled/unreadable counts.
+struct VisualTreasureTools {
+    private var focused=false
+    private var banished=Set<String>()
+    private var rerolls=0
+    private var allRerolls=0
+    private var previousFingerprint=""
+    private(set) var actionAt=Date.distantPast
+    mutating func next(_ observations:[TextObservation],at now:Date)->(String,TextObservation)? {
+        let text=observations.map(\.text).joined()
+        guard text.contains("寶箱"),text.contains("選擇一件"),now.timeIntervalSince(actionAt)>1.5 else {return nil}
+        let cards=observations.filter {$0.y>0.15 && $0.y<0.65}
+        let fingerprint=observations.filter {$0.y<0.75}.map(\.text).sorted().joined(separator:"|")
+        guard fingerprint != previousFingerprint else {return nil}
+        func control(_ name:String,near card:TextObservation)->TextObservation? {
+            observations.filter {$0.text.hasPrefix(name) && !$0.text.hasPrefix("重抽全部") && $0.y<card.y && abs(($0.x+$0.width/2)-(card.x+card.width/2))<0.115}
+                .min {abs(($0.x+$0.width/2)-(card.x+card.width/2))<abs(($1.x+$1.width/2)-(card.x+card.width/2))}
+        }
+        func containsTreasure(_ s:String)->Bool {s.contains("尋寶") || s.contains("掉寶率")}
+        var action:(String,TextObservation)?
+        if let treasure=cards.first(where:{containsTreasure($0.text)}) {
+            if !focused,let button=control("專注",near:treasure) {focused=true;action=("专注寻宝",button)}
+        } else {
+            let junk=cards.first { item in
+                let s=item.text.replacingOccurrences(of:" ",with:"")
+                return ["STR料理","AGI料理","LUK料理","金幣","拾取"].contains(where:s.contains) && !banished.contains(s)
+            }
+            if let junk,banished.count<4,let button=control("放逐",near:junk) {
+                banished.insert(junk.text.replacingOccurrences(of:" ",with:""));action=("放逐非寻宝道具 \(junk.text)",button)
+            } else if rerolls<8,let button=observations.first(where:{$0.y<0.3 && $0.text.hasPrefix("重抽") && !$0.text.hasPrefix("重抽全部")}) {
+                rerolls+=1;action=("宝箱单张重抽寻找寻宝 \(rerolls)/8",button)
+            } else if allRerolls<5,let button=observations.first(where:{$0.text.hasPrefix("重抽全部")}) {
+                allRerolls+=1;action=("宝箱全部重抽寻找寻宝 \(allRerolls)/5",button)
+            }
+        }
+        if action != nil {previousFingerprint=fingerprint;actionAt=now}
+        return action
+    }
+}
+
 enum MageCardPolicy {
     static func optionMatches(_ text: String, keyword: String) -> Bool {
         guard text.contains(keyword) else { return false }

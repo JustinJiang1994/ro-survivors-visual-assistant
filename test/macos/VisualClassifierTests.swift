@@ -144,6 +144,19 @@ import Foundation
   precondition(VisualTreasureRate.read(treasureRow)==318,"Audit reads total column rather than base, increment or neighboring crit damage")
   precondition(VisualTreasureRate.read([stat("尋寶率",0.2,0.3)])==nil)
   precondition(VisualScene.classify([obs("本局素質 基礎 本局 總計 尋寶率 18%")]) == .runStats)
+  let toolTime=Date(timeIntervalSince1970:100)
+  func chestToken(_ text:String,_ x:Double,_ y:Double)->TextObservation { TextObservation(text:text,confidence:1,x:x,y:y,width:0.04,height:0.02) }
+  let chestHeader=[obs("寶箱 選擇一件裝備")]
+  let treasureToolsFrame=chestHeader+[chestToken("尋寶藥水",0.2,0.4),chestToken("專注2",0.22,0.1),chestToken("專注2",0.5,0.1),chestToken("重抽8",0.15,0.1)]
+  var tools=VisualTreasureTools()
+  precondition(tools.next(treasureToolsFrame,at:toolTime)?.1.x==0.22,"Focus must target the treasure column")
+  precondition(tools.next(treasureToolsFrame,at:toolTime.addingTimeInterval(3))==nil,"Do not repeatedly focus an unchanged picker")
+  precondition(tools.next([obs("升級！")]+Array(treasureToolsFrame.dropFirst()),at:toolTime.addingTimeInterval(4))==nil,"Chest reroll strategy must not consume skill controls")
+  let junkFrame=chestHeader+[chestToken("STR 料理",0.2,0.4),chestToken("放逐4",0.27,0.1),chestToken("重抽8",0.15,0.1)]
+  precondition(tools.next(junkFrame,at:toolTime.addingTimeInterval(5))?.0.hasPrefix("放逐")==true)
+  let damageFrame=chestHeader+[chestToken("傷害秘藥",0.2,0.4),chestToken("放逐3",0.27,0.1),chestToken("重抽8",0.15,0.1)]
+  precondition(tools.next(damageFrame,at:toolTime.addingTimeInterval(8))?.0.contains("单张重抽")==true,"Keep damage in the pool; reroll its chest slot instead of banishing it")
+  precondition(tools.next(damageFrame,at:toolTime.addingTimeInterval(11))==nil,"An unchanged/disabled reroll must fall through to normal selection")
   precondition(VisualScene.classify([obs("本局素質 基礎 本局 總計 HP MATK 遊戲已暫停 斐揚洞穴")]) == .runStats,"Stats panel must be recognized before the treasure row is scrolled into view")
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]

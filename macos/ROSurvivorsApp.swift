@@ -1227,7 +1227,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
-            if VisualPickerReadiness.hasThreeCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality")) {
+            if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality")) {
                 let previous = lastAction
                 act("选卡 \(choice)", observations: observations) { MageCardPolicy.optionMatches($0, keyword: choice) }
                 if previous != lastAction {

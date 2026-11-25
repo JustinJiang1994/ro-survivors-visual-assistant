@@ -30,8 +30,12 @@ import Foundation
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
   let deityFrame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("cave-deity-picker.json"))).observations
   precondition(VisualScene.classify(deityFrame) == .picker,"Maintenance update deity selector must not become an unknown loading surface")
-  precondition(VisualPickerReadiness.hasThreeCandidates(deityFrame),"Observed wrapped four-card deity picker must be ready without its clipped bottom prompt")
+  precondition(VisualPickerReadiness.hasReadyCandidates(deityFrame),"Observed wrapped four-card deity picker must be ready without its clipped bottom prompt")
   precondition(MageCardPolicy.choose(deityFrame)=="冰箭術","Deity selection preserves the existing ice build")
+  let deityPair=[obs("選擇你的神祇"),TextObservation(text:"冰箭術 Deity",confidence:1,x:0.3,y:0.5,width:0.15,height:0.03),TextObservation(text:"雷爆術 Deity",confidence:1,x:0.55,y:0.5,width:0.15,height:0.03)]
+  precondition(VisualPickerReadiness.hasReadyCandidates(deityPair),"Two eligible deity cards must not require a nonexistent third card")
+  precondition(!VisualPickerReadiness.hasReadyCandidates(Array(deityPair.prefix(2))),"One animated deity title is not a ready choice")
+  precondition(MageCardPolicy.choose(deityPair)=="冰箭術")
   for name in ["temple-truncated-title.json","temple-double-slash-hp.json"] {
     let frame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent(name))).observations
     precondition(VisualScene.classify(frame) == .battle,"Temple live HUD survives observed title/HP OCR substitutions")
@@ -44,8 +48,8 @@ import Foundation
   precondition(VisualScene.classify(templeResume) == .resume,"Real temple resume modal cannot expose the lobby behind it")
   let partialPicker=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-partial-picker.json"))).observations
   let completePicker=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-complete-picker.json"))).observations
-  precondition(!VisualPickerReadiness.hasThreeCandidates(partialPicker),"One visible card during animation must not trigger a premature choice")
-  precondition(VisualPickerReadiness.hasThreeCandidates(completePicker),"Three real visible candidate titles must permit normal policy selection")
+  precondition(!VisualPickerReadiness.hasReadyCandidates(partialPicker),"One visible card during animation must not trigger a premature choice")
+  precondition(VisualPickerReadiness.hasReadyCandidates(completePicker),"Three real visible candidate titles must permit normal policy selection")
   let garbledDeck=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("ship-garbled-coordinates.json"))).observations
   precondition(VisualPosition.read(garbledDeck)==nil,"Real ship fixture has unreadable coordinate punctuation")
   precondition(VisualScene.classify(garbledDeck) == .battle,"Ship HUD must remain live without world OCR")

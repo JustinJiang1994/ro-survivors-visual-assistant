@@ -176,7 +176,14 @@ enum VisualVictory {
 }
 
 enum VisualPickerReadiness {
-    static func hasThreeCandidates(_ observations: [TextObservation]) -> Bool {
+    static func hasReadyCandidates(_ observations: [TextObservation]) -> Bool {
+        if observations.map(\.text).joined().filter({!$0.isWhitespace}).contains("選擇你的神祇") {
+            // Deity choices depend on eligible skills: the observed panel can
+            // have two cards or four wrapped cards. Require distinct titles,
+            // never relax the normal three-column animation guard.
+            let titles=Set(observations.filter {$0.y<0.74 && $0.text.lowercased().contains("deity")}.map {$0.text.lowercased().filter {!$0.isWhitespace}})
+            return titles.count>=2
+        }
         var columns=Set<Int>()
         for item in observations where item.y>0.33 && item.y<0.58 {
             let center=item.x+item.width/2

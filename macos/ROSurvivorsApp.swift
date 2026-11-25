@@ -3,10 +3,69 @@ import ApplicationServices
 import Vision
 import WebKit
 import ScreenCaptureKit
+import CoreImage
+
+// Keep a capture session alive so WebKit's composed window remains a capture
+// source between OCR requests. Only this process's selected window is included.
+final class OwnWindowFrameStream: NSObject, SCStreamOutput, SCStreamDelegate {
+    private var stream: SCStream?
+    private var latest: CVPixelBuffer?
+    private let context = CIContext(options: [.cacheIntermediates:false])
+    private var identity = ""
+    private var failure: Error?
+
+    func image(window: SCWindow, configuration: SCStreamConfiguration, completion: @escaping (CGImage?,Error?)->Void) {
+        let key="\(window.windowID):\(configuration.width)x\(configuration.height)"
+        if key != identity {
+            stop(); identity=key
+            let next=SCStream(filter:SCContentFilter(desktopIndependentWindow:window),configuration:configuration,delegate:self)
+            stream=next
+            do { try next.addStreamOutput(self,type:.screen,sampleHandlerQueue:.main) }
+            catch { failure=error }
+            if failure == nil {
+                next.startCapture { [weak self,weak next] error in
+                    DispatchQueue.main.async {
+                        guard let self, self.stream === next else {return}
+                        self.failure=error
+                    }
+                }
+            }
+        }
+        deliver(completion,attempts:8)
+    }
+    private func deliver(_ completion:@escaping (CGImage?,Error?)->Void, attempts:Int) {
+        if let failure {completion(nil,failure);return}
+        if let latest {
+            let image=CIImage(cvPixelBuffer:latest)
+            completion(context.createCGImage(image,from:image.extent),nil);return
+        }
+        guard attempts>0 else {
+            completion(nil,NSError(domain:"ROCapture",code:4,userInfo:[NSLocalizedDescriptionKey:"本窗口画面流尚未提供新帧"]));return
+        }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {[weak self] in self?.deliver(completion,attempts:attempts-1)}
+    }
+    func stream(_ stream:SCStream,didOutputSampleBuffer sampleBuffer:CMSampleBuffer,of type:SCStreamOutputType) {
+        guard self.stream === stream, type == .screen, sampleBuffer.isValid,
+              let attachments=CMSampleBufferGetSampleAttachmentsArray(sampleBuffer,createIfNecessary:false) as? [[SCStreamFrameInfo:Any]],
+              let raw=attachments.first?[.status] as? Int, raw == SCFrameStatus.complete.rawValue,
+              let buffer=sampleBuffer.imageBuffer else {return}
+        latest=buffer
+    }
+    func stream(_ stream:SCStream,didStopWithError error:Error) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.stream === stream else {return};self.failure=error
+        }
+    }
+    func stop() {
+        stream?.stopCapture(completionHandler:nil);stream=nil;latest=nil
+        identity="";failure=nil
+    }
+}
 
 private let gameURL = URL(string: "https://ro-survivors.com/")!
 
 final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
+    private let frameStream=OwnWindowFrameStream()
     private let webView: WKWebView
     private let status = NSTextField(labelWithString: "正在载入游戏…")
     private let visionButton = NSButton(title: "视觉观察：关", target: nil, action: nil)
@@ -724,7 +783,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     }
 
     func windowWillMiniaturize(_ notification: Notification) { stopRun("窗口已最小化") }
-    func windowWillClose(_ notification: Notification) { stopRun("窗口已关闭") }
+    func windowWillClose(_ notification: Notification) { frameStream.stop(); stopRun("窗口已关闭") }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
@@ -1355,7 +1414,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": statsAuditPendingUntil != nil ? "WebKit-stats-snapshot" : "ScreenCaptureKit-own-window", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
+            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": statsAuditPendingUntil != nil ? "WebKit-stats-snapshot" : "ScreenCaptureKit-own-window-stream", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if scene == .battle {
                 try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)
@@ -1491,15 +1550,18 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             guard let target=content?.windows.first(where: {$0.windowID==windowID}) else {
                 DispatchQueue.main.async {completion(nil,error ?? NSError(domain:"ROCapture",code:2,userInfo:[NSLocalizedDescriptionKey:"未取得本应用的窗口画面"]))};return
             }
-            let filter=SCContentFilter(desktopIndependentWindow:target)
             let config=SCStreamConfiguration()
             config.width=Int(frameSize.width*scale);config.height=Int(frameSize.height*scale)
+            config.minimumFrameInterval=CMTime(value:1,timescale:12)
+            config.queueDepth=3
+            config.capturesAudio=false
             // Independent-window capture can otherwise leave a smaller backing
             // surface in the upper-left of a large output buffer after resizing.
             config.scalesToFit=true
             config.ignoreGlobalClipSingleWindow=true
             config.ignoreShadowsSingleWindow=true;config.showsCursor=false
-            SCScreenshotManager.captureImage(contentFilter:filter,configuration:config) { image,error in
+            DispatchQueue.main.async {
+            self.frameStream.image(window:target,configuration:config) { image,error in
                 let game=image?.cropping(to:crop)
                 DispatchQueue.main.async {
                     guard window.frame.size == frameSize,
@@ -1509,6 +1571,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     }
                     completion(game.map {NSImage(cgImage:$0,size:viewRect.size)},error)
                 }
+            }
             }
         }
     }
@@ -1563,6 +1626,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in self?.inspectFrame() }
             inspectFrame()
         } else {
+            frameStream.stop()
             if runActive { stopRun("视觉观察已暂停") }
             else { status.stringValue = "视觉观察已暂停" }
         }

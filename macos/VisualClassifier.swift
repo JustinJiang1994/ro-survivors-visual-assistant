@@ -420,7 +420,7 @@ enum VisualWallet {
 enum VisualStage {
     static let names = ["普隆德拉原野", "普隆德拉地下水道", "失事輪", "柏伊亞嵐島", "斐揚森林", "斐揚洞穴", "普隆德拉城"]
     static func recognizedName(in text: String) -> String? {
-        let normalized = text.replacingOccurrences(of: "婓揚森林", with: "斐揚森林").replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
+        let normalized = text.replacingOccurrences(of: "斐揚洞究", with: "斐揚洞穴").replacingOccurrences(of: "婓揚森林", with: "斐揚森林").replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
         return names.sorted { $0.count > $1.count }.first { normalized.contains($0) }
     }
     static func isSelectionPanel(_ observations: [TextObservation]) -> Bool {

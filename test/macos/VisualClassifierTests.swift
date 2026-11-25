@@ -271,6 +271,8 @@ import Foundation
   precondition(VisualStage.recognizedName(in:"失事精甲板（97,114）") == "失事輪")
   precondition(VisualStage.recognizedName(in:"普隆德拉地下水道 (100,100)") == "普隆德拉地下水道")
   precondition(VisualStage.recognizedName(in:"未完成的一局 要繼續嗎") == nil)
+  precondition(VisualStage.recognizedName(in:"你在斐揚洞究第2:10分鐘（Lv14）離開了一局。雙促那裡繼續") == "斐揚洞穴")
+  precondition(VisualStage.recognizedName(in:"你在斐揚森林第2:10分鐘離開了一局") == "斐揚森林")
   precondition(VisualStage.recognizedName(in:"柏伊亞嵐神殿 (155,161)") == "柏伊亞嵐島")
   precondition(VisualScene.classify([obs("未完成的一局"),obs("你在柏伊亞嵐島第0:10分鐘"),obs("繼紙"),obs("與隊長交談")]) == .resume,"Resume modal masks lobby even with observed OCR button typo")
   precondition(VisualResume.isContinueButton("繼紙"))

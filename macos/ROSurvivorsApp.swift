@@ -1094,6 +1094,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             releaseWork=work
             DispatchQueue.main.asyncAfter(deadline:.now()+0.8,execute:work)
+        case .offline:
+            stopRun("游戏连接已断开，无法出征；请刷新并确认登录后重新开始")
         case .maintenance:
             stopRun("服务器维护中；本次中断不计入完整局，恢复后可重新启动")
         case .queue:

@@ -2,6 +2,8 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  precondition(VisualScene.classify([obs("離線"),obs("沒有連線到伺服器就無法開始關卡。請檢查你的網路連線後再試一次。"),obs("遠征"),obs("出發"),obs("OK")]) == .offline,"Offline departure modal must outrank the underlying stage selector")
+  precondition(VisualScene.classify([obs("你死了"),obs("伺服器沒有回應：你的戰利品會在你重新進入時放進你的帳號。"),obs("離開")]) == .result,"Deferred loot result still needs saving before stopping")
   precondition(VisualScene.classify([obs("Lain 空白鍵 / 點擊")]) == .dialogue)
   precondition(VisualScene.classify([obs("劇情道具！ 這次冒險的裝備 點擊或按空白鍵繼續")]) == .dialogue)
   precondition(VisualScene.classify([TextObservation(text:"失事輪 1樓 (69,31)",confidence:1,x:0.83,y:0.94,width:0.15,height:0.02),TextObservation(text:"任務 尋找哈魯",confidence:1,x:0.02,y:0.74,width:0.2,height:0.02)]) == .quest)

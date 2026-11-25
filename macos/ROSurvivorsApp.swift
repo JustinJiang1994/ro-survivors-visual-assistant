@@ -1398,7 +1398,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     private func sendKey(_ key: CGKeyCode, down: Bool) {
         guard let window else { return }
-        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3", 7: "x", 49: " "]
+        let chars: [CGKeyCode: String] = [2: "d", 1: "s", 0: "a", 13: "w", 18: "1", 19: "2", 20: "3", 7: "x", 8: "c", 49: " "]
         guard let event = NSEvent.keyEvent(with: down ? .keyDown : .keyUp,
             location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: chars[key] ?? "",

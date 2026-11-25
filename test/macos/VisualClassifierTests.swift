@@ -139,6 +139,11 @@ import Foundation
   precondition(!VisualPickerText.isCardText("173"))
   precondition(!VisualPickerText.isCardText("T78"))
   precondition(VisualPickerText.isCardText("未知裝備 +3"))
+  func stat(_ text:String,_ x:Double,_ y:Double)->TextObservation {TextObservation(text:text,confidence:1,x:x,y:y,width:0.1,height:0.02)}
+  let treasureRow=[stat("尋寶率",0.2,0.3),stat("18%",0.4,0.3),stat("+300%",0.6,0.3),stat("318%",0.8,0.3),stat("170%",0.8,0.4)]
+  precondition(VisualTreasureRate.read(treasureRow)==318,"Audit reads total column rather than base, increment or neighboring crit damage")
+  precondition(VisualTreasureRate.read([stat("尋寶率",0.2,0.3)])==nil)
+  precondition(VisualScene.classify([obs("本局素質 基礎 本局 總計 尋寶率 18%")]) == .runStats)
   func hp(_ s: String) -> TextObservation { TextObservation(text:s,confidence:1,x:0.2,y:0.91,width:0.04,height:0.02) }
   let cases: [(String, VisualScene)] = [("EXP 寶箱 暫停 繼續", .paused), ("EXP 寶箱 你死了 返回角色", .result), ("EXP 寶箱 選一張卡", .picker), ("EXP 寶箱 01:24", .battle), ("遠征 出發", .menu)]
   for (s, scene) in cases { precondition(VisualScene.classify([obs(s)]) == scene, s) }
@@ -156,22 +161,10 @@ import Foundation
   precondition(MageCardPolicy.choose([hp("82 / 82"), obs("火焰之壁 火箭術")]) == "火箭術")
   precondition(MageCardPolicy.choose([hp("82 / 82"), obs("尋寶 護甲")]) == "護甲")
   precondition(MageCardPolicy.choose([hp("82 / 82"),obs("尋寶 INT")],favorTreasure:true)=="尋寶")
+  precondition(MageCardPolicy.choose([hp("82 / 82"),obs("尋寶率 +20%"),obs("金幣 +15%"),obs("拾取範圍 +10%")],favorTreasure:true)=="尋寶")
+  precondition(MageCardPolicy.choose([hp("82 / 82"),obs("掉寶率 +25%"),obs("護甲"),obs("生命")],needsArmor:true,needsVitality:true,favorTreasure:true)=="掉寶率")
   precondition(MageCardPolicy.choose([hp("10 / 100"),obs("尋寶 護甲")],favorTreasure:true)=="護甲")
-  precondition(MageCardPolicy.choose([hp("82 / 82"),obs("尋寶 護甲")],needsArmor:true,favorTreasure:true)=="護甲")
-  var farming=VisualFarmingReadiness()
-  let farmTime=Date(timeIntervalSince1970:1000)
-  for second in 0...60 { farming.observe(health:1,at:farmTime.addingTimeInterval(Double(second))) }
-  precondition(!farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(60)))
-  farming.recordResult(configuration:"cave:100",won:true)
-  for second in 0...60 { farming.observe(health:0.9,at:farmTime.addingTimeInterval(Double(second))) }
-  precondition(farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(60)))
-  precondition(!farming.allowsTreasure(configuration:"cave:150",at:farmTime.addingTimeInterval(60)))
-  farming.observe(health:0.6,at:farmTime.addingTimeInterval(61))
-  precondition(!farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(61)))
-  farming.recordResult(configuration:"cave:100",won:false)
-  for second in 62...123 { farming.observe(health:1,at:farmTime.addingTimeInterval(Double(second))) }
-  precondition(!farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(123)))
-
+  precondition(MageCardPolicy.choose([hp("82 / 82"),obs("尋寶 護甲")],needsArmor:true,favorTreasure:true)=="尋寶")
   precondition(MageCardPolicy.choose([hp("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
   precondition(VisualScene.classify([obs("噴泉廣場 未完成的一局 捨棄 繼續")]) == .resume)
   let header = TextObservation(text: "Lv 3 +3% 傷害 詠唱", confidence:1, x:0.4, y:0.86, width:0.2, height:0.02)
@@ -314,6 +307,12 @@ import Foundation
   precondition(VisualHealth.fraction([TextObservation(text:"21 84",confidence:1,x:0.2,y:0.87,width:0.04,height:0.02)]) == nil)
   healthState.observe(VisualHealth.fraction([hp("21 84")]))
   precondition(healthState.critical, "The observed missing-slash reading must initiate low-health caution")
+  precondition(VisualResume.waitsForTransition(scene:.lobby,elapsed:1),"Transient captain UI immediately after resume must not open expedition over battle")
+  precondition(VisualResume.waitsForTransition(scene:.menu,elapsed:2))
+  precondition(!VisualResume.waitsForTransition(scene:.battle,elapsed:1))
+  precondition(!VisualResume.waitsForTransition(scene:.picker,elapsed:1))
+  precondition(!VisualResume.waitsForTransition(scene:.offline,elapsed:1))
+  precondition(!VisualResume.waitsForTransition(scene:.lobby,elapsed:4),"A failed transition must eventually permit normal recovery")
   precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:true) == "fresh", "Post-result stale resume prompt must not lose a completed fresh run")
   precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:false) == "fresh", "Reconnecting this flow's own fresh run preserves its origin")
   precondition(VisualResume.originAfterPrompt(current:"unknown",resultSaved:false) == "resumed", "A genuinely pre-existing run is still not counted as fresh")

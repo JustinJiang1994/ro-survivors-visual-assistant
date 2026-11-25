@@ -11,7 +11,7 @@ struct TextObservation: Codable {
 }
 
 enum VisualScene: String, Codable {
-    case dialogue, quest, storyReward, title, characterPanel, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, rewardReceipt, away, queue, maintenance, offline, unknown
+    case dialogue, quest, storyReward, title, characterPanel, lobby, battle, picker, result, menu, paused, notice, resume, expiredRun, rewardReceipt, away, queue, maintenance, offline, runStats, unknown
 
     // Menus legitimately remain pixel-identical until an input succeeds.
     // Their bounded action retries own recovery; only live combat needs animation.
@@ -23,6 +23,7 @@ enum VisualScene: String, Codable {
         // A scheduled banner during play is not an outage. Require the actual
         // maintenance-page state and its visible retry control together.
         if text.contains("維護中") && text.contains("再檢查一次") { return .maintenance }
+        if compact.contains("本局素質") && compact.contains("總計") && compact.contains("尋寶率") { return .runStats }
         if compact.contains("離線") && compact.contains("沒有連線到伺服器就無法開始關卡") { return .offline }
         if compact.contains("伺服器已滿") && compact.contains("正在排隊") { return .queue }
         if compact.contains("你的上一局") && compact.contains("這局結束時無法領取") && compact.contains("已經放進你的帳號") && observations.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == "接受" }) { return .rewardReceipt }
@@ -96,6 +97,10 @@ enum BrowserNavigation {
 }
 
 enum VisualResume {
+    static func waitsForTransition(scene: VisualScene, elapsed: TimeInterval) -> Bool {
+        elapsed>=0 && elapsed<3 && [.resume,.lobby,.menu,.title,.unknown].contains(scene)
+    }
+
     static func originAfterPrompt(current: String, resultSaved: Bool) -> String {
         // A stale resume prompt after saving a fresh result cannot rewrite
         // that run's identity before the lobby counts its completion.
@@ -196,24 +201,21 @@ enum VisualPickerReadiness {
     }
 }
 
-struct VisualFarmingReadiness {
-    private var provenConfiguration: String?
-    private var healthySince: Date?
-    private var latestHealthy: Date?
-    mutating func recordResult(configuration: String, won: Bool) {
-        provenConfiguration = won ? configuration : nil
-        resetHealth()
-    }
-    mutating func resetHealth() { healthySince=nil; latestHealthy=nil }
-    mutating func observe(health: Double?, at now: Date) {
-        guard let health, health>=0.85 else { resetHealth(); return }
-        if let last=latestHealthy, now.timeIntervalSince(last)>5 { healthySince=nil }
-        if healthySince == nil { healthySince=now }
-        latestHealthy=now
-    }
-    func allowsTreasure(configuration: String, at now: Date) -> Bool {
-        guard provenConfiguration==configuration, let start=healthySince, let last=latestHealthy else { return false }
-        return now.timeIntervalSince(start)>=60 && now.timeIntervalSince(last)<5
+enum VisualTreasureRate {
+    static func read(_ observations: [TextObservation]) -> Double? {
+        guard let label=observations.first(where: {$0.text.contains("尋寶率")}) else { return nil }
+        let row=observations.filter {
+            abs(($0.y+$0.height/2)-(label.y+label.height/2))<max(0.008,label.height*0.8) && $0.x>=label.x
+        }.sorted {$0.x<$1.x}
+        var rate:Double?
+        let regex=try! NSRegularExpression(pattern:#"[+−-]?([0-9]+(?:\.[0-9]+)?)\s*%"#)
+        for item in row {
+            let text=item.text as NSString
+            for match in regex.matches(in:item.text,range:NSRange(location:0,length:text.length)) {
+                rate=Double(text.substring(with:match.range(at:1)))
+            }
+        }
+        return rate
     }
 }
 
@@ -234,6 +236,9 @@ enum MageCardPolicy {
         }.first
         if let health, health < 0.4 {
             for item in ["護甲", "生命", "VIT", "回復"] where text.contains(item) { return item }
+        }
+        if favorTreasure {
+            for item in ["尋寶", "掉寶率"] where observations.contains(where: {$0.y<0.74 && optionMatches($0.text,keyword:item)}) { return item }
         }
         func column(_ item: TextObservation) -> Int {
             let center = item.x + item.width/2
@@ -257,9 +262,6 @@ enum MageCardPolicy {
         if needsArmor && text.contains("護甲") { return "護甲" }
         if needsVitality {
             for item in ["生命", "VIT", "回復"] where text.contains(item) { return item }
-        }
-        if favorTreasure {
-            for item in ["尋寶", "掉寶率"] where observations.contains(where: {$0.y<0.74 && optionMatches($0.text,keyword:item)}) { return item }
         }
         for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where observations.contains(where: { $0.y < 0.74 && optionMatches($0.text, keyword: item) }) { return item }
         // Unknown equipment still has three visible card columns. Prefer a

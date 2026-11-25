@@ -735,7 +735,6 @@ enum VisualSteering {
         return exits.indices.min { cost($0)<cost($1) }.map { exits[$0].0 }
     }
     static func choose(_ perception: BattlePerception, preferred: Set<UInt16>, world: [Double], keepNearCenter: Bool = true, avoidVisualOcclusion: Bool = true, excludingDirection: Set<UInt16> = [], failedDirections: [Set<UInt16>] = [], restrictToTerrain: Bool = false, returnPoint: [Double]? = nil, worldUnitScale: Double = 1, patrolBoundary: Double? = nil) -> Set<UInt16> {
-        guard let player = perception.player else { return preferred }
         let directions: [(Double,Double,Set<UInt16>)] = [
             (-1,0,[0]),(1,0,[2]),(0,-1,[13]),(0,1,[1]),
             (-0.707,-0.707,[0,13]),(0.707,-0.707,[2,13]),
@@ -743,6 +742,27 @@ enum VisualSteering {
         let gx = (preferred.contains(2) ? 1.0 : 0) - (preferred.contains(0) ? 1.0 : 0)
         let gy = (preferred.contains(1) ? 1.0 : 0) - (preferred.contains(13) ? 1.0 : 0)
         let goalLength = max(1,hypot(gx,gy))
+        guard let player=perception.player else {
+            // Occlusion must not bypass failed-heading recovery. With no
+            // reliable ground anchor, use only measured map traversability.
+            let available=directions.filter {$0.2 != excludingDirection}
+            let unfailed=available.filter {!failedDirections.contains($0.2)}
+            var candidates=unfailed.isEmpty ? available : unfailed
+            if let terrain=perception.terrain,world.count==2 {
+                let clear=candidates.filter {terrain.clearSegment(from:world,dx:$0.0,dy: -$0.1,distance:12*worldUnitScale)}
+                if !clear.isEmpty {candidates=clear}
+            }
+            func mapScore(_ d:(Double,Double,Set<UInt16>))->Double {
+                var value=(d.0*gx+d.1*gy)/goalLength
+                if perception.minimapClearance.count==4 {
+                    let keys:[UInt16]=[0,2,13,1]
+                    let floor=keys.indices.filter {d.2.contains(keys[$0])}.map {perception.minimapClearance[$0]}.min() ?? 0
+                    value += floor/100
+                }
+                return value
+            }
+            return candidates.max {mapScore($0)<mapScore($1)}?.2 ?? []
+        }
         let threats = perception.threats.filter { hypot($0.x-player.x,($0.y+0.02-player.y)*0.67) < 0.26 }
         let contactDanger = requiresRetreat(perception,critical:false)
         func score(_ direction: (Double,Double,Set<UInt16>)) -> Double {

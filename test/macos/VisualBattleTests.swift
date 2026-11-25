@@ -141,6 +141,10 @@ import AppKit
   let stationaryMagnet=VisualBattle.inspect(bellFrame("cave-expired-calibration-magnet")).minimapPlayer!
   let afterOcclusion=caveLocator.resolve(marker:stationaryMagnet,world:[170,260],at:locTime.addingTimeInterval(40))!
   precondition(afterOcclusion.pixels==0 && abs(afterOcclusion.y-stationaryMagnet.y)>0.02,"Do not recalibrate onto the stationary magnet after the old sample window expires")
+  let occludedCliff=VisualBattle.inspect(bellFrame("cave-occluded-player-cliff"))
+  precondition(occludedCliff.player==nil,"Real cliff frame must exercise missing-player recovery")
+  let cliffRecovery=VisualSteering.choose(occludedCliff,preferred:[1],world:[228,242],keepNearCenter:false,excludingDirection:[1],failedDirections:[[1]],worldUnitScale:1.25)
+  precondition(!cliffRecovery.isEmpty && cliffRecovery != [1],"Missing player cannot bypass a failed downward heading")
   let caveEdgeImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-north-edge-pursuit.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveEdge = VisualBattle.inspect(caveEdgeImage)
   let cavePosition = VisualMap.world(caveEdge.minimapPlayer!)

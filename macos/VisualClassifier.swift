@@ -335,7 +335,14 @@ enum VisualOcclusion {
     }
 
     static func battleRects(_ observations: [TextObservation]) -> [CGRect] {
-        announcementRects(observations) + damageNumberRects(observations) + victoryRects(observations)
+        announcementRects(observations) + damageNumberRects(observations) + victoryRects(observations) + waveBannerRects(observations)
+    }
+
+    static func waveBannerRects(_ observations: [TextObservation]) -> [CGRect] {
+        observations.filter {
+            $0.y > 0.2 && $0.y < 0.8 &&
+            $0.text.contains("怪物") && ($0.text.contains("包圍") || $0.text.contains("包围"))
+        }.map { CGRect(x:$0.x-0.008,y:1-$0.y-$0.height-0.008,width:$0.width+0.016,height:$0.height+0.016) }
     }
 
     static func victoryRects(_ observations: [TextObservation]) -> [CGRect] {

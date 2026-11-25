@@ -62,6 +62,14 @@ import AppKit
             "Saved missed chest frame reproduces the canopy steering override")
         precondition(VisualSteering.choose(canopy,preferred:[0],world:[174,233],keepNearCenter:false,avoidVisualOcclusion:false) == [0],
             "Close victory pickup must try moving through the canopy toward its known target")
+        let waveImage=NSImage(contentsOf:fixtures.appendingPathComponent("cave-wave-banner.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
+        let waveOCR=try JSONDecoder().decode(Frame.self,from:Data(contentsOf:fixtures.appendingPathComponent("cave-wave-banner.json")))
+        let waveRaw=VisualBattle.inspect(waveImage)
+        let waveMasked=VisualBattle.inspect(waveImage,excluding:VisualOcclusion.battleRects(waveOCR.observations))
+        func inBanner(_ t:VisualTarget)->Bool {t.y>0.30 && t.y<0.36 && t.x>0.32 && t.x<0.67}
+        precondition(waveRaw.threats.filter(inBanner).count>10,"Real wave text must reproduce phantom monsters")
+        precondition(!waveMasked.threats.contains(where:inBanner),"Wave announcement glyphs must not block the open escape route")
+        precondition(waveMasked.threats.contains {$0.x>0.58 && $0.y>0.48},"Masking wave text must retain the actual right-side enemies")
         print("Runtime OCR/vision victory-mask integration passed")
     }
 }

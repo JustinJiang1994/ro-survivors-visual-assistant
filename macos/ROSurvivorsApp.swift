@@ -1306,11 +1306,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 stopRun("当前地图\(actual)与所选\(selectedStage)不符，请返回选关；未继续操作")
                 return
             }
-            let counters=VisualFarmReadiness.counters(observations)
-            let nearby=perception.player.map {player in perception.threats.filter {hypot($0.x-player.x,($0.y-player.y)*0.67)<0.18}.count}
             let wasReady=farmReadiness.ready
-            farmReadiness.observe(seconds:counters.0,kills:counters.1,health:VisualHealth.fraction(observations),nearby:nearby,boss:VisualBoss.isPresent(observations),at:Date())
-            if wasReady != farmReadiness.ready {traceFlow("farm readiness: \(farmReadiness.ready ? "treasure enabled after stable clear" : "offense restored; health/crowd/throughput evidence insufficient")")}
+            farmReadiness.observe(health:VisualHealth.fraction(observations),at:Date())
+            if wasReady != farmReadiness.ready {traceFlow("farm readiness: \(farmReadiness.ready ? "treasure enabled after 45 seconds stable health" : "offense restored; health below threshold or unreadable")")}
             let bossLabels = observations.filter { $0.x > 0.25 && $0.x < 0.75 && $0.y > 0.76 && $0.y < 0.86 }
             let bossName: String? = ["波利之王", "日蝕", "蛙王", "龍蠅", "蝗蟲之王"].first { name in bossLabels.contains { $0.text.contains(name) } }
                 ?? (bossLabels.contains { $0.text.contains("頭目") || $0.text.uppercased().contains("MVP") } ? "头目" : nil)

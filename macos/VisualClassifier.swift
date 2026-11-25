@@ -227,34 +227,27 @@ enum VisualTreasureRate {
 
 // These are chest controls, not skill-upgrade rerolls. All targets come from
 // visible OCR columns; bounded attempts also cover disabled/unreadable counts.
-// Visible HUD throughput is a proxy for clear speed, not a measured enemy TTK.
+// User policy: stable health alone enables treasure. Count observed combat
+// time; paused card menus and long capture gaps cannot establish stability.
 struct VisualFarmReadiness {
-    private var samples:[(Double,Int)]=[]
-    private var lastHealth:Double?
+    private var stableSeconds=0.0
     private var observedAt=Date.distantPast
     private(set) var ready=false
-    mutating func observe(seconds:Double?,kills:Int?,health:Double?,nearby:Int?,boss:Bool,at now:Date) {
-        observedAt=now
-        guard let seconds,let kills,let health,let nearby,seconds>=200,
-              health>=0.85,nearby<=6,!boss else {
-            samples=[];ready=false;lastHealth=health;return
+    mutating func observe(health:Double?,at now:Date) {
+        let gap=now.timeIntervalSince(observedAt)
+        guard let health else {
+            ready=false
+            if gap>3 {stableSeconds=0}
+            return
         }
-        if let old=lastHealth,old-health>0.06 {samples=[];ready=false}
-        lastHealth=health
-        if let last=samples.last,seconds<last.0 || kills<last.1 {samples=[]}
-        if samples.last?.0 != seconds {samples.append((seconds,kills))}
-        while samples.count>1 && seconds-samples[1].0>=45 {samples.removeFirst()}
-        guard let first=samples.first,seconds-first.0>=45 else {ready=false;return}
-        ready=Double(kills-first.1)/(seconds-first.0)>=4
+        observedAt=now
+        guard health>=0.85 else {stableSeconds=0;ready=false;return}
+        if gap>=0 && gap<=2 {stableSeconds+=gap}
+        ready=stableSeconds>=45
     }
-    func favorsTreasure(at now:Date)->Bool {ready && now.timeIntervalSince(observedAt)<8}
-    static func counters(_ observations:[TextObservation])->(Double?,Int?) {
-        let clock=observations.first {$0.x>0.4 && $0.x<0.6 && $0.y>0.92 && $0.text.range(of:#"^\d{1,2}:\d{2}$"#,options:.regularExpression) != nil}
-        let parts=clock?.text.split(separator:":").compactMap {Double($0)} ?? []
-        let killText=observations.first {$0.x>0.35 && $0.x<0.45 && $0.y>0.87 && $0.y<0.93}?.text
-        let kills=killText.flatMap {Int($0.filter { $0.isASCII && $0.isNumber })}
-        return (parts.count==2 ? parts[0]*60+parts[1] : nil,kills)
-    }
+    // Card menus pause the game. Allow enough time for focus/banish/rerolls
+    // without treating that pause as lost health evidence or farming time.
+    func favorsTreasure(at now:Date)->Bool {ready && now.timeIntervalSince(observedAt)<60}
 }
 
 struct VisualTreasureTools {

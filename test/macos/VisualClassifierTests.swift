@@ -13,14 +13,25 @@ import Foundation
   precondition(VisualStatsAudit.interruptedByPicker(auditFrame.observations),"Real 8:16 chest must defer stats audit instead of stopping")
   var readiness=VisualFarmReadiness()
   let readinessTime=Date(timeIntervalSince1970:100)
-  for i in 0...45 {readiness.observe(seconds:Double(210+i),kills:1000+i*5,health:0.95,nearby:2,boss:false,at:readinessTime)}
-  precondition(readiness.favorsTreasure(at:readinessTime),"Sustained health, low crowd and kill throughput enables farming")
-  readiness.observe(seconds:256,kills:1230,health:0.72,nearby:2,boss:false,at:readinessTime)
-  precondition(!readiness.ready,"Damage immediately restores offense")
-  for i in 0...45 {readiness.observe(seconds:Double(260+i),kills:1300+i,health:1,nearby:2,boss:false,at:readinessTime)}
-  precondition(!readiness.ready,"Full health alone cannot establish clear speed")
-  for i in 0...45 {readiness.observe(seconds:Double(310+i),kills:1500+i*5,health:1,nearby:12,boss:false,at:readinessTime)}
-  precondition(!readiness.ready,"Accumulating monsters keep farming disabled")
+  for i in 0...44 {readiness.observe(health:0.9,at:readinessTime.addingTimeInterval(Double(i)))}
+  precondition(!readiness.ready,"Require the full health stability window")
+  readiness.observe(health:0.86,at:readinessTime.addingTimeInterval(45))
+  precondition(readiness.favorsTreasure(at:readinessTime.addingTimeInterval(45)),"Stable health alone enables treasure, even at the start of a run")
+  precondition(readiness.favorsTreasure(at:readinessTime.addingTimeInterval(65)),"Paused picker tool use retains health evidence")
+  precondition(!readiness.favorsTreasure(at:readinessTime.addingTimeInterval(106)),"Expired evidence cannot permit unlimited tool use")
+  readiness.observe(health:0.72,at:readinessTime.addingTimeInterval(46))
+  precondition(!readiness.ready,"Low health immediately restores offense")
+  readiness.observe(health:1,at:readinessTime.addingTimeInterval(100))
+  precondition(!readiness.ready,"A long pause cannot manufacture 45 seconds of health stability")
+  for i in 1...45 {readiness.observe(health:0.95,at:readinessTime.addingTimeInterval(Double(100+i)))}
+  precondition(readiness.ready,"Recovered sustained health re-enables treasure")
+  readiness.observe(health:nil,at:readinessTime.addingTimeInterval(146))
+  precondition(!readiness.ready,"Unreadable current health disables treasure until reobserved")
+  readiness.observe(health:0.95,at:readinessTime.addingTimeInterval(147))
+  precondition(readiness.ready,"A brief OCR miss need not erase healthy history")
+  readiness.observe(health:nil,at:readinessTime.addingTimeInterval(151))
+  readiness.observe(health:1,at:readinessTime.addingTimeInterval(152))
+  precondition(!readiness.ready,"A prolonged missing health observation resets evidence")
   let lowerGain=TextObservation(text:"+7% → 138% 尋寶率",confidence:1,x:0.2,y:0.3,width:0.15,height:0.02)
   let higherGain=TextObservation(text:"+17% → 105% 尋寶率",confidence:1,x:0.7,y:0.3,width:0.15,height:0.02)
   precondition(MageCardPolicy.bestTreasureTarget([lowerGain,higherGain])?.x==0.7,"Compare added treasure rate, not resulting total or OCR order")

@@ -66,6 +66,7 @@ private let gameURL = URL(string: "https://ro-survivors.com/")!
 
 final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     private let frameStream=OwnWindowFrameStream()
+    private var captureBackend="ScreenCaptureKit-own-window-stream"
     private let webView: WKWebView
     private let status = NSTextField(labelWithString: "正在载入游戏…")
     private let visionButton = NSButton(title: "视觉观察：关", target: nil, action: nil)
@@ -1414,7 +1415,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 timestamp: ISO8601DateFormatter().string(from: Date()), pixels: [image.width, image.height], observations: observations)
             try JSONEncoder().encode(metadata).write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
             try JSONEncoder().encode(perception).write(to: directory.appendingPathComponent(name + "-vision.json"), options: .atomic)
-            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": statsAuditPendingUntil != nil ? "WebKit-stats-snapshot" : "ScreenCaptureKit-own-window-stream", "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
+            let decision = ["pngSaved": writePNG ? "true" : "false", "captureBackend": captureBackend, "pressedKeys": movementKeys.pressed.sorted().map {String($0)}.joined(separator:","), "moonBellDestination": moonBellShelter.destination?.map {String($0)}.joined(separator:",") ?? "", "reason": movementReason, "key": String(lastMovementKey), "secondaryKey": lastMovementSecondaryKey.map { String($0) } ?? "", "version": buildVersion, "frameGap": String(frameGap), "frameLatency": String(frameLatency)]
             try JSONEncoder().encode(decision).write(to: directory.appendingPathComponent(name + "-decision.json"), options: .atomic)
             if scene == .battle {
                 try JSONEncoder().encode(lootDiagnostic).write(to: directory.appendingPathComponent(name + "-loot.json"), options: .atomic)
@@ -1531,6 +1532,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Read that visible modal through WebKit's snapshot API while auditing.
         // No game state or DOM values are accessed.
         if statsAuditPendingUntil != nil || Date().timeIntervalSince(statsClosedAt)<2 {
+            captureBackend="WebKit-stats-snapshot"
             let configuration=WKSnapshotConfiguration()
             configuration.rect=webView.bounds
             configuration.afterScreenUpdates=true
@@ -1569,7 +1571,25 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                         completion(nil,NSError(domain:"ROCapture",code:3,userInfo:[NSLocalizedDescriptionKey:"窗口尺寸变化，丢弃旧尺寸截图并重试"]))
                         return
                     }
-                    completion(game.map {NSImage(cgImage:$0,size:viewRect.size)},error)
+                    // HTML overlays may be absent from the composed capture
+                    // even though WebKit has already presented them. Resolve
+                    // visible modal/UI states before using a canvas battle frame.
+                    let snapshot=WKSnapshotConfiguration()
+                    snapshot.rect=self.webView.bounds
+                    snapshot.afterScreenUpdates=true
+                    self.webView.takeSnapshot(with:snapshot) { uiImage,_ in
+                        guard let uiImage,let ui=uiImage.cgImage(forProposedRect:nil,context:nil,hints:nil) else {
+                            completion(game.map {NSImage(cgImage:$0,size:viewRect.size)},error);return
+                        }
+                        DispatchQueue.global(qos:.utility).async {
+                            let uiScene=VisualScene.classify(VisualOCR.inspect(ui))
+                            let useUI=uiScene != .unknown && uiScene != .battle && uiScene != .quest
+                            DispatchQueue.main.async {
+                                self.captureBackend=useUI ? "WebKit-visible-overlay" : "ScreenCaptureKit-own-window-stream"
+                                completion(useUI ? uiImage : game.map {NSImage(cgImage:$0,size:viewRect.size)},error)
+                            }
+                        }
+                    }
                 }
             }
             }

@@ -86,6 +86,15 @@ import AppKit
   _ = extendedShelter.update(prompt:false,marker:foot,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(10))
   precondition(extendedShelter.update(prompt:false,marker:foot,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(11))==[],"Visible circle must keep shelter active after the initial window")
   precondition(extendedShelter.update(prompt:false,marker:nil,player:foot,world:extendedShelter.destination!,at:bellTime.addingTimeInterval(14))==nil,"Leave only after the circle observation grace ends")
+  let expiredVisibleBell=VisualMoonBell.detect(bellFrame("cave-bell-visible-after-timeout"))!
+  var delayedBell=VisualMoonBellShelter()
+  _ = delayedBell.update(prompt:true,marker:foot,player:foot,world:[146,195],at:bellTime)
+  precondition(delayedBell.hasKnownShelter,"Known circle must remain eligible for image detection after timeout")
+  precondition(delayedBell.update(prompt:false,marker:expiredVisibleBell,player:foot,world:[146,195],at:bellTime.addingTimeInterval(12)) != nil,"Actual still-visible circle must reacquire after the timer expired between frames")
+  precondition(delayedBell.isActive(at:bellTime.addingTimeInterval(12)),"Reacquired visual shelter must override normal navigation")
+  _ = delayedBell.update(prompt:false,marker:nil,player:foot,world:[146,195],at:bellTime.addingTimeInterval(13),sealed:true)
+  precondition(delayedBell.update(prompt:false,marker:expiredVisibleBell,player:foot,world:[146,195],at:bellTime.addingTimeInterval(14))==nil,"Visible sealed bell cannot reactivate without reopening prompt")
+  precondition(delayedBell.update(prompt:true,marker:foot,player:foot,world:[146,195],at:bellTime.addingTimeInterval(15))==[],"Reopening prompt releases seal suppression")
   let insideBell=VisualMoonBell.detect(bellFrame("cave-bell-player-inside"))!
   var arrivalShelter=VisualMoonBellShelter()
   _ = arrivalShelter.update(prompt:true,marker:VisualTarget(x:0.34,y:0.75,pixels:59),player:foot,world:[176,219],at:bellTime)

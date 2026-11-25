@@ -1491,6 +1491,8 @@ struct VisualMoonBellShelter {
     private(set) var destination: [Double]?
     private var settled=false
     private var lastShelter: [Double]?
+    private var sealedPhase=false
+    var hasKnownShelter:Bool {lastShelter != nil}
     private var previousWorld: ([Double], Date)?
     static func movementDuration(distance: Double) -> Double {
         // A full lease travels about seven HUD units, wider than the safe core.
@@ -1501,10 +1503,18 @@ struct VisualMoonBellShelter {
         if settled && marker == nil && !prompt && warningVisible == false {
             until = .distantPast; destination=nil; settled=false
         }
-        if sealed { until = .distantPast; destination=nil; settled=false }
+        if sealed { until = .distantPast; destination=nil; settled=false; sealedPhase=true }
+        if prompt && !sealed {sealedPhase=false}
         if prompt && !sealed && now > until {
             until=now.addingTimeInterval(10.5); hardDeadline=now.addingTimeInterval(30)
             destination=lastShelter; settled=false; followsPulse=false
+        }
+        // The visible rim remains authoritative after a delayed frame crosses
+        // the timer boundary. Do not permanently disable detection/holding.
+        // A sealed phase still needs the explicit reopening prompt.
+        if !sealedPhase, marker != nil, lastShelter != nil, now>until {
+            until=now.addingTimeInterval(2);hardDeadline=now.addingTimeInterval(30)
+            destination=destination ?? lastShelter;followsPulse=false
         }
         guard world.count == 2 else { return now <= until ? [] : nil }
         // Reject one-frame dropped digits such as y=246 becoming y=26.

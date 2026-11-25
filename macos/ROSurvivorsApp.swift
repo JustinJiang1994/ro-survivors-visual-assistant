@@ -1715,6 +1715,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             let wasLooting = self.victoryLoot
             let bellActive = self.moonBellShelter.isActive(at:Date())
+            let bellKnown = self.moonBellShelter.hasKnownShelter
             let dungeon = ["普隆德拉地下水道","失事輪","柏伊亞嵐島"].contains(self.selectedStage)
             DispatchQueue.global(qos: .utility).async {
                 let observations = VisualOCR.inspect(cgImage)
@@ -1723,7 +1724,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 let textRects = VisualOcclusion.battleRects(observations)
                 var perception = scene == .battle ? VisualBattle.inspect(cgImage, excluding: textRects, bossHUD: VisualBoss.isPresent(observations), lootPhase: wasLooting || VisualVictory.isLootPhase(observations),dungeon:dungeon,shipDeck:self.selectedStage == "失事輪",temple:self.selectedStage == "柏伊亞嵐島") : BattlePerception()
                 if scene == .battle, self.selectedStage == "斐揚洞穴",
-                   (bellActive || observations.contains(where: { VisualMoonBell.shelterPrompt($0.text) })) {
+                   (bellActive || bellKnown || VisualBoss.isPresent(observations) || observations.contains(where: { VisualMoonBell.shelterPrompt($0.text) })) {
                     perception.moonBell = VisualMoonBell.detect(cgImage)
                     perception.moonBellWarningVisible = VisualMoonBell.warningVisible(cgImage)
                     if perception.moonBell == nil { perception.moonPulseCenter = VisualMoonBell.pulseCenter(cgImage) }

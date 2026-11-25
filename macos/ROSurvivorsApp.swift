@@ -67,6 +67,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var pendingFoundation = Set<String>()
     private var treasureAuditAt = Date.distantPast
     private var statsClosedAt = Date.distantPast
+    private var statsAuditPendingUntil: Date?
     private var resumeActionAt = Date.distantPast
     private var runOrigin = "unknown"
     private var lastAction = ""
@@ -832,6 +833,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         survivalFoundation = []; pendingFoundation = []
         resumeActionAt = .distantPast
         treasureAuditAt = .distantPast; statsClosedAt = .distantPast
+        statsAuditPendingUntil = nil
         victoryLoot = false
         groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
@@ -1114,6 +1116,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 traceFlow("treasure rate audit: \(rate)%; target >300%; \(rate>300 ? "target met" : "below target")")
             } else { traceFlow("treasure rate audit: OCR unresolved; no claim of target reached") }
             treasureAuditAt=Date(); statsClosedAt=Date()
+            statsAuditPendingUntil=nil
             sendKey(8,down:true);sendKey(8,down:false) // Visible C shortcut toggles run stats.
         case .offline:
             stopRun("游戏连接已断开，无法出征；请刷新并确认登录后重新开始")
@@ -1207,6 +1210,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                !moonBellShelter.isActive(at:Date()), (VisualHealth.fraction(observations) ?? 0)>0.85,
                Date().timeIntervalSince(treasureAuditAt)>180 {
                 releaseMovement(); treasureAuditAt=Date()
+                statsAuditPendingUntil=Date().addingTimeInterval(6)
+                battleSurfaceWatchdog=VisualBattleSurfaceWatchdog()
+                lastBattlePixels=nil
                 sendKey(8,down:true);sendKey(8,down:false)
                 traceFlow("open run stats for visible treasure-rate audit")
                 return
@@ -1430,6 +1436,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     // Capture this application's own composed window instead of asking WebKit
     // to snapshot its canvas. No other applications or desktop content are read.
     private func captureGameFrame(_ completion: @escaping (NSImage?, Error?) -> Void) {
+        // A paused HTML stats overlay can leave the composed game surface stale.
+        // Read that visible modal through WebKit's snapshot API while auditing.
+        // No game state or DOM values are accessed.
+        if statsAuditPendingUntil != nil {
+            let configuration=WKSnapshotConfiguration()
+            configuration.rect=webView.bounds
+            configuration.afterScreenUpdates=true
+            webView.takeSnapshot(with:configuration,completionHandler:completion)
+            return
+        }
         guard #available(macOS 14.4, *), let window else {
             completion(nil,NSError(domain:"ROCapture",code:1,userInfo:[NSLocalizedDescriptionKey:"窗口采集需要 macOS 14.4 或更新版本"]));return
         }
@@ -1559,6 +1575,17 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     self.previousFrameAt = Date()
                     guard self.frameLatency < 1.2 else { self.releaseMovement(); return }
                     guard self.observing else { return }
+                    if let deadline=self.statsAuditPendingUntil, scene != .runStats {
+                        self.releaseMovement()
+                        self.battleSurfaceWatchdog=VisualBattleSurfaceWatchdog()
+                        self.lastBattlePixels=nil
+                        if Date()>deadline {
+                            _ = self.captureEvidence(cgImage,scene:scene,observations:observations)
+                            self.statsAuditPendingUntil=nil
+                            self.stopRun("属性面板未确认，已停止；请检查面板状态，未执行自动刷新")
+                        }
+                        return
+                    }
                     if scene != .battle || bellActive { self.battleSurfaceWatchdog = VisualBattleSurfaceWatchdog() }
                     else if self.runActive, self.battleSurfaceWatchdog.observe(surfacePixels,at:Date()) {
                         self.releaseMovement()

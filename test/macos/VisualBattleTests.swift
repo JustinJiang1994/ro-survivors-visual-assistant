@@ -136,7 +136,11 @@ import AppKit
   let corrected=caveLocator.resolve(marker:wrongArrow.minimapPlayer,world:[145,111],at:locTime.addingTimeInterval(4.5),alternatives:wrongArrow.minimapPlayerCandidates)!
   precondition(corrected.y>0.22 && corrected.pixels>0,"Reject the northern magnet and locate the actual southern player using calibrated HUD consistency")
   precondition(caveLocator.resolve(marker:nil,world:[],at:locTime.addingTimeInterval(5)) == nil,"No HUD and no arrow must remain unknown")
-  precondition(caveLocator.resolve(marker:nil,world:[156,230],at:locTime.addingTimeInterval(20)) == nil,"Expired calibration must not navigate blindly")
+  let retainedCavePosition=caveLocator.resolve(marker:nil,world:[156,230],at:locTime.addingTimeInterval(20))!
+  precondition(abs(VisualMap.world(retainedCavePosition).y-VisualMap.world(moved).y)<0.001,"Fixed map calibration must survive arrow occlusion while fresh HUD remains available")
+  let stationaryMagnet=VisualBattle.inspect(bellFrame("cave-expired-calibration-magnet")).minimapPlayer!
+  let afterOcclusion=caveLocator.resolve(marker:stationaryMagnet,world:[170,260],at:locTime.addingTimeInterval(40))!
+  precondition(afterOcclusion.pixels==0 && abs(afterOcclusion.y-stationaryMagnet.y)>0.02,"Do not recalibrate onto the stationary magnet after the old sample window expires")
   let caveEdgeImage = NSImage(contentsOf:samplingURL.deletingLastPathComponent().appendingPathComponent("cave-north-edge-pursuit.png"))!.cgImage(forProposedRect:nil,context:nil,hints:nil)!
   let caveEdge = VisualBattle.inspect(caveEdgeImage)
   let cavePosition = VisualMap.world(caveEdge.minimapPlayer!)

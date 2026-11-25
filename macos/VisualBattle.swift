@@ -104,13 +104,18 @@ enum VisualBossMap {
 // the visible HUD rather than releasing movement in the middle of a boss attack.
 struct VisualFixedMapLocalizer {
     private var samples: [(Date,Double,Double)] = []
+    private var fixedOffset: [Double]?
     mutating func resolve(marker: VisualTarget?, world: [Double], at now: Date,
                           alternatives: [VisualTarget] = []) -> VisualTarget? {
         guard world.count == 2 else { return marker }
         samples.removeAll { now.timeIntervalSince($0.0) > 15 }
         let xs=samples.map {$0.1}.sorted(), ys=samples.map {$0.2}.sorted()
         let calibrated=samples.count>=3 && xs.last!-xs.first!<8 && ys.last!-ys.first!<8
-        let offset=calibrated ? [xs[xs.count/2],ys[ys.count/2]] : nil
+        // This map stays fixed for the run. Expiring a good transform while
+        // the arrow is occluded lets a stationary magnet become the new origin.
+        // Keep the verified transform; fresh visible HUD coordinates drive it.
+        if fixedOffset == nil && calibrated { fixedOffset=[xs[xs.count/2],ys[ys.count/2]] }
+        let offset=fixedOffset
         var selected=marker
         if let offset {
             let expected=[world[0]*1.25+offset[0],world[1]*1.25+offset[1]]

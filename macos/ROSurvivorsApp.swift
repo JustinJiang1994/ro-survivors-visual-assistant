@@ -169,6 +169,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var candidateChestCost: Int?
     private var chestCostFrames = 0
     private var lastEvidenceScene: VisualScene?
+    private var dangerEvidenceUntil = Date.distantPast
     private var lastPlayer: VisualTarget?
     private var playerSeenAt = Date.distantPast
     private var lootDiagnostic: [String: String] = [:]
@@ -903,6 +904,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         lastPickerSignature=""
         treasureTools=VisualTreasureTools()
         farmReadiness=VisualFarmReadiness()
+        dangerEvidenceUntil = .distantPast
         victoryLoot = false
         groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
@@ -1817,11 +1819,22 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                             self.perception.threats.removeAll { abs($0.x-player.x) < 0.04 && $0.y > player.y-0.16 && $0.y < player.y+0.025 }
                         }
                     }
+                    // Ordinary five-second samples missed the entire 12:03–12:07
+                    // encirclement. Keep a short burst through crowd/damage events
+                    // so the observed approach and each resulting turn are reviewable.
+                    if scene == .battle {
+                        let nearby=self.perception.player.map { p in
+                            self.perception.threats.filter {hypot($0.x-p.x,($0.y-p.y)*0.67)<0.23}.count
+                        } ?? 0
+                        if nearby>=8 || (VisualHealth.fraction(observations).map {$0<0.85} ?? false) {
+                            self.dangerEvidenceUntil=Date().addingTimeInterval(3)
+                        }
+                    }
                     // Preserve the short final-boss drop/pickup window at near-frame
-                    // resolution; ordinary combat keeps the five-second cadence.
+                    // resolution; quiet combat keeps the five-second cadence.
                     let finalBoss = observations.contains { $0.text.uppercased().contains("MVP") || $0.text.contains("波利之王") }
                     let lootEvidence = self.victoryLoot || VisualVictory.isLootPhase(observations)
-                    let captureInterval: Double = scene != .battle ? 30 : (lootEvidence || self.bossLoot.trackingTransition ? 0.4 : (finalBoss || VisualBoss.isPresent(observations) ? 1 : 5))
+                    let captureInterval: Double = scene != .battle ? 30 : (lootEvidence || self.bossLoot.trackingTransition ? 0.4 : (Date()<self.dangerEvidenceUntil ? 0.5 : (finalBoss || VisualBoss.isPresent(observations) ? 1 : 5)))
                     let shouldCapture = self.runActive && (Date().timeIntervalSince(self.lastCapture) >= captureInterval || (scene != .battle && scene != self.lastEvidenceScene))
                     self.lastEvidenceScene = scene
                     self.advanceRun(scene: scene, observations: observations)

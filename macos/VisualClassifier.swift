@@ -98,7 +98,7 @@ enum BrowserNavigation {
 
 enum VisualResume {
     static func waitsForTransition(scene: VisualScene, elapsed: TimeInterval) -> Bool {
-        elapsed>=0 && elapsed<3 && [.resume,.lobby,.menu,.title,.unknown].contains(scene)
+        elapsed>=0 && elapsed<10 && [.resume,.lobby,.menu,.title,.unknown].contains(scene)
     }
 
     static func originAfterPrompt(current: String, resultSaved: Bool) -> String {

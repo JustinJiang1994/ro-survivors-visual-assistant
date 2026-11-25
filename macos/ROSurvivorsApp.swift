@@ -63,6 +63,8 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var menuUnclearSince: Date?
     private var completedRuns = 0
     private var chosenCards: [String] = []
+    private var farmingReadiness = VisualFarmingReadiness()
+    private var farmingConfiguration: String { selectedStage + ":" + difficultyValues.map {String($0)}.joined(separator:",") }
     private var survivalFoundation = Set<String>()
     private var pendingFoundation = Set<String>()
     private var runOrigin = "unknown"
@@ -173,6 +175,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         } else { perception.terrain = nil }
         let health = VisualHealth.fraction(observations)
         healthState.observe(health)
+        farmingReadiness.observe(health:health,at:Date())
         let retreatTarget = victoryLoot ? nil : damageRetreat.observe(health: health, world: world, at: Date())
         // Measured from three ship HUD/minimap pairs: one game-world
         // unit spans about 2.04 navigation units on this smaller map.
@@ -824,6 +827,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         resultSaved = false
         chosenCards = []
         survivalFoundation = []; pendingFoundation = []
+        farmingReadiness.resetHealth()
         victoryLoot = false
         groundChestMemory = VisualGroundChestMemory()
         bossLoot = VisualBossLootTracker()
@@ -901,6 +905,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         runActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
             reason: "RO visual battle validation")
         completedRuns = 0
+        farmingReadiness = VisualFarmingReadiness()
         battleSurfaceReloads = 0
         resetRunState()
         runButton.title = "运行中"
@@ -1227,7 +1232,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             enteredBattle = true
             if pickerSince == nil { pickerSince = Date() }
             guard let pickerSince, Date().timeIntervalSince(pickerSince) >= 0.8 else { return }
-            if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality")) {
+            if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: !survivalFoundation.contains("armor"), needsVitality: !survivalFoundation.contains("vitality"), favorTreasure:farmingReadiness.allowsTreasure(configuration:farmingConfiguration,at:Date())) {
                 let previous = lastAction
                 act("选卡 \(choice)", observations: observations) { MageCardPolicy.optionMatches($0, keyword: choice) }
                 if previous != lastAction {
@@ -1256,6 +1261,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             if !resultSaved {
                 guard saveResult(observations) else { return }
                 resultSaved = true
+                farmingReadiness.recordResult(configuration:farmingConfiguration,won:all.contains("你存活下來了") || all.contains("通關成功"))
             }
             if deferredLoot {
                 stopRun("服务器未响应；结算已保存，战利品待服务器下次登录补发")

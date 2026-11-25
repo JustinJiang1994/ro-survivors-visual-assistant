@@ -196,6 +196,27 @@ enum VisualPickerReadiness {
     }
 }
 
+struct VisualFarmingReadiness {
+    private var provenConfiguration: String?
+    private var healthySince: Date?
+    private var latestHealthy: Date?
+    mutating func recordResult(configuration: String, won: Bool) {
+        provenConfiguration = won ? configuration : nil
+        resetHealth()
+    }
+    mutating func resetHealth() { healthySince=nil; latestHealthy=nil }
+    mutating func observe(health: Double?, at now: Date) {
+        guard let health, health>=0.85 else { resetHealth(); return }
+        if let last=latestHealthy, now.timeIntervalSince(last)>5 { healthySince=nil }
+        if healthySince == nil { healthySince=now }
+        latestHealthy=now
+    }
+    func allowsTreasure(configuration: String, at now: Date) -> Bool {
+        guard provenConfiguration==configuration, let start=healthySince, let last=latestHealthy else { return false }
+        return now.timeIntervalSince(start)>=60 && now.timeIntervalSince(last)<5
+    }
+}
+
 enum MageCardPolicy {
     static func optionMatches(_ text: String, keyword: String) -> Bool {
         guard text.contains(keyword) else { return false }
@@ -203,7 +224,7 @@ enum MageCardPolicy {
         if keyword == "傷害" && text.contains("不造成傷害") { return false }
         return true
     }
-    static func choose(_ observations: [TextObservation], needsArmor: Bool = false, needsVitality: Bool = false) -> String? {
+    static func choose(_ observations: [TextObservation], needsArmor: Bool = false, needsVitality: Bool = false, favorTreasure: Bool = false) -> String? {
         let text = observations.filter { $0.y < 0.74 }.map(\.text).joined(separator: " ")
         let health = observations.filter { $0.x < 0.4 && $0.y > 0.85 }.compactMap { item -> Double? in
             let pattern = #"(\d+)\s*/\s*(\d+)"#
@@ -236,6 +257,9 @@ enum MageCardPolicy {
         if needsArmor && text.contains("護甲") { return "護甲" }
         if needsVitality {
             for item in ["生命", "VIT", "回復"] where text.contains(item) { return item }
+        }
+        if favorTreasure {
+            for item in ["尋寶", "掉寶率"] where observations.contains(where: {$0.y<0.74 && optionMatches($0.text,keyword:item)}) { return item }
         }
         for item in ["冰箭術", "火箭術", "雷擊術", "INT", "詠唱", "DEX", "冷卻", "傷害", "火焰之壁", "雷爆術", "心靈爆破", "冰凍術", "火狩", "護甲", "生命", "VIT", "回復", "速度", "拾取", "尋寶"] where observations.contains(where: { $0.y < 0.74 && optionMatches($0.text, keyword: item) }) { return item }
         // Unknown equipment still has three visible card columns. Prefer a

@@ -155,6 +155,23 @@ import Foundation
   precondition(VisualScene.classify([obs("通關成功 返回角色")]) == .result)
   precondition(MageCardPolicy.choose([hp("82 / 82"), obs("火焰之壁 火箭術")]) == "火箭術")
   precondition(MageCardPolicy.choose([hp("82 / 82"), obs("尋寶 護甲")]) == "護甲")
+  precondition(MageCardPolicy.choose([hp("82 / 82"),obs("尋寶 INT")],favorTreasure:true)=="尋寶")
+  precondition(MageCardPolicy.choose([hp("10 / 100"),obs("尋寶 護甲")],favorTreasure:true)=="護甲")
+  precondition(MageCardPolicy.choose([hp("82 / 82"),obs("尋寶 護甲")],needsArmor:true,favorTreasure:true)=="護甲")
+  var farming=VisualFarmingReadiness()
+  let farmTime=Date(timeIntervalSince1970:1000)
+  for second in 0...60 { farming.observe(health:1,at:farmTime.addingTimeInterval(Double(second))) }
+  precondition(!farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(60)))
+  farming.recordResult(configuration:"cave:100",won:true)
+  for second in 0...60 { farming.observe(health:0.9,at:farmTime.addingTimeInterval(Double(second))) }
+  precondition(farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(60)))
+  precondition(!farming.allowsTreasure(configuration:"cave:150",at:farmTime.addingTimeInterval(60)))
+  farming.observe(health:0.6,at:farmTime.addingTimeInterval(61))
+  precondition(!farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(61)))
+  farming.recordResult(configuration:"cave:100",won:false)
+  for second in 62...123 { farming.observe(health:1,at:farmTime.addingTimeInterval(Double(second))) }
+  precondition(!farming.allowsTreasure(configuration:"cave:100",at:farmTime.addingTimeInterval(123)))
+
   precondition(MageCardPolicy.choose([hp("82 / 82"), obs("火箭術 冰箭術")]) == "冰箭術")
   precondition(VisualScene.classify([obs("噴泉廣場 未完成的一局 捨棄 繼續")]) == .resume)
   let header = TextObservation(text: "Lv 3 +3% 傷害 詠唱", confidence:1, x:0.4, y:0.86, width:0.2, height:0.02)

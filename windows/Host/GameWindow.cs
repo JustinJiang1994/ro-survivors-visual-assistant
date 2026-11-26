@@ -80,11 +80,16 @@ public sealed class GameWindow : Window {
                 if(drive.AvailableFreeSpace<2L*1024*1024*1024)throw new IOException("磁盘剩余不足 2 GB，已停止保存和操作。");
                 var frame=await reader.Capture(browser.CoreWebView2,runDirectory);
                 if(!active||generation!=epoch)break;
+                var decisionTimer=System.Diagnostics.Stopwatch.StartNew();
                 reply=await engine.SendAsync(new {command="frame",frame.rgbaPath,frame.pngPath,frame.width,frame.height,frame.observations,frame.capturedAt});
+                var decisionMs=decisionTimer.Elapsed.TotalMilliseconds;
                 if(!active||generation!=epoch)break;
                 // A result arriving late may still contain a valid-looking move: reject it.
-                if(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-frame.capturedAt>1.2) {
-                    await input.Release();status.Text="截图/OCR/决策超过 1.2 秒，等待新画面";
+                var frameAgeMs=(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-frame.capturedAt)*1000;
+                var stale=frameAgeMs>1200;
+                if(stale) {
+                    await input.Release();
+                    status.Text=$"画面处理超时，等待新画面：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、OCR {frame.timings.ocrMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
                 } else {
                     await input.Apply(reply,()=>active&&generation==epoch,async kind=>{
                         if(kind=="reload")browser.CoreWebView2.Reload();
@@ -92,7 +97,7 @@ public sealed class GameWindow : Window {
                     });
                     status.Text=reply.status;
                 }
-                await File.AppendAllTextAsync(Path.Combine(runDirectory,"decisions.jsonl"),JsonSerializer.Serialize(new {time=DateTimeOffset.UtcNow,frame.capturedAt,reply})+"\n");
+                await File.AppendAllTextAsync(Path.Combine(runDirectory,"decisions.jsonl"),JsonSerializer.Serialize(new {time=DateTimeOffset.UtcNow,frame.capturedAt,frame.timings,decisionMs,frameAgeMs,stale,reply})+"\n");
                 if(!reply.active){await Stop(reply.status);break;}
                 await Task.Delay(180,token);
             }

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
@@ -10,7 +11,8 @@ using Windows.Media.Ocr;
 using BitmapFrame = System.Windows.Media.Imaging.BitmapFrame;
 namespace ROSurvivors.Windows;
 public sealed record Observation(string text,float confidence,double x,double y,double width,double height);
-public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt);
+public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrMs,double persistMs);
+public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings);
 public sealed class ScreenReader {
     private readonly OcrEngine ocr;
     public ScreenReader() {
@@ -19,8 +21,10 @@ public sealed class ScreenReader {
     }
     public async Task<Frame> Capture(CoreWebView2 web,string directory) {
         var capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
+        var timer=Stopwatch.StartNew();
         using var stream=new MemoryStream();
         await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+        var captureMs=timer.Elapsed.TotalMilliseconds;
         stream.Position=0;
         var decoded=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
         // Keep the calibrated 920x617 CSS viewport, normalize its raster to 2x.
@@ -32,7 +36,9 @@ public sealed class ScreenReader {
         var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);
         using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,width,height,BitmapAlphaMode.Premultiplied);
         software.CopyFromBuffer(pixels.AsBuffer());
+        var rasterEnd=timer.Elapsed.TotalMilliseconds;
         var result=await ocr.RecognizeAsync(software);
+        var ocrEnd=timer.Elapsed.TotalMilliseconds;
         var groups=new List<List<OcrWord>>();
         foreach(var line in result.Lines) {
             List<OcrWord> group=[];
@@ -55,6 +61,7 @@ public sealed class ScreenReader {
         using(var output=File.Create(pngPath))encoder.Save(output);
         for(int i=0;i<pixels.Length;i+=4)(pixels[i],pixels[i+2])=(pixels[i+2],pixels[i]);
         await File.WriteAllBytesAsync(rgbaPath,pixels);
-        return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt);
+        return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
+            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd));
     }
 }

@@ -13,7 +13,7 @@ shared=['windows/Engine/Raster.swift',str(out/'VisualClassifier.swift'),str(out/
 run('swiftc','-O',*shared[:2],'test/macos/VisualClassifierTests.swift','-o',str(out/('classifier-tests'+suffix)))
 run(str(out/('classifier-tests'+suffix)))
 run('swiftc','-O',shared[0],shared[2],str(out/'BattleTests.swift'),'-o',str(out/('battle-tests'+suffix)))
-run(str(out/('battle-tests'+suffix)),*json.loads((out/'battle-args.json').read_text()))
+run(str(out/('battle-tests'+suffix)),*json.loads((out/'battle-args.json').read_text(encoding="utf-8")))
 run('swiftc','-O',*shared,str(out/'Controller.swift'),'windows/Engine/Main.swift','-o',str(out/('ro-engine'+suffix)))
 with tempfile.TemporaryDirectory() as d:
  p=subprocess.Popen([str(out/('ro-engine'+suffix))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8')

@@ -25,22 +25,29 @@ final class CGContext {
     }
     func draw(_ image:CGImage,in rect:CGRect) {
         let target=data.assumingMemoryBound(to:UInt8.self)
-        if interpolationQuality == .high {
-            func weights(_ source:Int,_ target:Int)->[[(Int,Double)]] {
+        if interpolationQuality != .none {
+            func weights(_ source:Int,_ target:Int,phase:Double)->[[(Int,Double)]] {
                 let scale=max(1,Double(source)/Double(target))
-                func sinc(_ x:Double)->Double {abs(x)<1e-8 ? 1:sin(Double.pi*x)/(Double.pi*x)}
+                func cubic(_ d:Double)->Double {
+                    let x=abs(d)
+                    if x<1 {return 1.5*x*x*x-2.5*x*x+1}
+                    if x<2 {return -0.5*x*x*x+2.5*x*x-4*x+2}
+                    return 0
+                }
                 return (0..<target).map { i in
-                    let center=(Double(i)+0.5)*Double(source)/Double(target)-0.5
+                    let center=(Double(i)+0.5)*Double(source)/Double(target)-0.5+(scale-1)*phase
                     var values=[(Int,Double)]();var sum=0.0
-                    for j in Int(ceil(center-3*scale))...Int(floor(center+3*scale)) {
+                    for j in Int(ceil(center-2*scale))...Int(floor(center+2*scale)) {
                         let d=(Double(j)-center)/scale
-                        let weight=abs(d)<3 ? sinc(d)*sinc(d/3):0
+                        let weight=cubic(d)
                         values.append((max(0,min(source-1,j)),weight));sum+=weight
                     }
                     return values.map {($0.0,$0.1/sum)}
                 }
             }
-            let wx=weights(image.width,width),wy=weights(image.height,height)
+            // Match the calibrated high-quality minimap sampling phase across
+            // Quartz's bottom-up raster and this top-down RGBA buffer.
+            let wx=weights(image.width,width,phase:0.375),wy=weights(image.height,height,phase:-0.375)
             var horizontal=[Double](repeating:0,count:width*image.height*4)
             for y in 0..<image.height {for x in 0..<width {for c in 0..<4 {
                 var value=0.0

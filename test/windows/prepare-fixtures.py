@@ -10,7 +10,7 @@ for p in (root/'test/fixtures').glob('*.png'):
   im=ImageCms.profileToProfile(im,ImageCms.ImageCmsProfile(io.BytesIO(im.info['icc_profile'])),ImageCms.createProfile('sRGB'),outputMode='RGBA')
  else:im=im.convert('RGBA')
  (out/'fixtures'/ (p.name+'.rgba')).write_bytes(struct.pack('<II',*im.size)+im.tobytes())
-s=(root/'test/macos/VisualBattleTests.swift').read_text().replace('import AppKit','import Foundation')
+s=(root/'test/macos/VisualBattleTests.swift').read_text(encoding="utf-8").replace('import AppKit','import Foundation')
 s=s.replace('#filePath',json.dumps(str(root/'test/macos/VisualBattleTests.swift')))
 a=s.index('  func interpolationVariant(');b=s.index('  let ochreURL',a)
 s=s[:a]+'''  let portableMap=VisualBattle.inspect(samplingImage)
@@ -34,7 +34,7 @@ struct NSImage {
  func cgImage(forProposedRect:UnsafeMutablePointer<Int>?,context:Int?,hints:Int?)->CGImage? {image}
 }
 '''
-(out/'BattleTests.swift').write_text(s)
-args=re.findall(r'"\$root/(test/fixtures/[^" ]+)"',(root/'scripts/test-macos.sh').read_text())
-(out/'battle-args.json').write_text(json.dumps(args))
+(out/'BattleTests.swift').write_text(s,encoding="utf-8")
+args=re.findall(r'"\$root/(test/fixtures/[^" ]+)"',(root/'scripts/test-macos.sh').read_text(encoding="utf-8"))
+(out/'battle-args.json').write_text(json.dumps(args),encoding="utf-8")
 print('Prepared portable fixture suite:',len(args),'CLI fixtures plus named regression cases')

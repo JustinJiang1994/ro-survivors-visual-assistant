@@ -1,5 +1,6 @@
 param([switch]$SkipTests)
 $ErrorActionPreference='Stop'
+$env:PYTHONUTF8='1'
 $root=Split-Path $PSScriptRoot -Parent
 Set-Location $root
 function Check-Exit { if($LASTEXITCODE -ne 0){throw "Command failed ($LASTEXITCODE)"} }

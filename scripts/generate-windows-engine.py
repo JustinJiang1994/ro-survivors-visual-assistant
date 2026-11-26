@@ -5,7 +5,7 @@ Generated files live in dist. Unexpected source drift fails the build.
 from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[1]
-s=(root/'macos/ROSurvivorsApp.swift').read_text()
+s=(root/'macos/ROSurvivorsApp.swift').read_text(encoding="utf-8")
 out=root/'dist/windows-engine';out.mkdir(parents=True,exist_ok=True)
 def method(name):
     start=s.index('    private func '+name+'(')
@@ -33,11 +33,11 @@ for name in ['navigationPosition','moveFromFrame','resetDifficulty','applyDiffic
         raise RuntimeError('Unported platform call in '+name)
     methods.append(m)
 header='import Foundation\ntypealias CGKeyCode = UInt16\nfinal class StatusText { var stringValue="" }\nfinal class PortableController {\n    private let status=StatusText()\n'
-footer=(root/'windows/Engine/ControllerIO.swift.inc').read_text()
-(out/'Controller.swift').write_text(header+state+'\n'+'\n'.join(methods)+'\n'+footer+'\n}\n')
-classifier=(root/'macos/VisualClassifier.swift').read_text().replace('import Vision','')
+footer=(root/'windows/Engine/ControllerIO.swift.inc').read_text(encoding="utf-8")
+(out/'Controller.swift').write_text(header+state+'\n'+'\n'.join(methods)+'\n'+footer+'\n}\n',encoding="utf-8")
+classifier=(root/'macos/VisualClassifier.swift').read_text(encoding="utf-8").replace('import Vision','')
 a=classifier.index('enum VisualOCR {');b=classifier.index('\n enum VisualPosition',a)
 classifier=classifier[:a]+classifier[b:]
-(out/'VisualClassifier.swift').write_text(classifier)
-(out/'VisualBattle.swift').write_text((root/'macos/VisualBattle.swift').read_text().replace('import CoreGraphics',''))
+(out/'VisualClassifier.swift').write_text(classifier,encoding="utf-8")
+(out/'VisualBattle.swift').write_text((root/'macos/VisualBattle.swift').read_text(encoding="utf-8").replace('import CoreGraphics',''),encoding="utf-8")
 print(out)

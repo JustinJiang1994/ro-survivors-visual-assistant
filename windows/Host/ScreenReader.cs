@@ -1,5 +1,7 @@
 using System.IO;
 using System.Diagnostics;
+using System.Text.Json;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
@@ -15,6 +17,7 @@ public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrM
 public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings);
 public sealed class ScreenReader {
     private readonly OcrEngine ocr;
+    private bool usePreviewFallback;
     public ScreenReader() {
         ocr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。请管理员运行：Add-WindowsCapability -Online -Name Language.OCR~~~zh-TW~0.0.1.0，然后重启助手。");
@@ -22,8 +25,21 @@ public sealed class ScreenReader {
     public async Task<Frame> Capture(CoreWebView2 web,string directory) {
         var capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
         var timer=Stopwatch.StartNew();
-        using var stream=new MemoryStream();
-        await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+        // Lossless PNG with fast encoding avoids spending the frame budget on compression.
+        // This captures only the visible viewport; it does not inspect page/game state.
+        byte[] png;
+        if(!usePreviewFallback) {
+            try {
+                var response=await web.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
+                    "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":false,\"optimizeForSpeed\":true}");
+                using var document=JsonDocument.Parse(response);
+                png=Convert.FromBase64String(document.RootElement.GetProperty("data").GetString()!);
+            } catch(COMException) {
+                usePreviewFallback=true;
+                png=await CapturePreview(web);
+            }
+        } else png=await CapturePreview(web);
+        using var stream=new MemoryStream(png,false);
         var captureMs=timer.Elapsed.TotalMilliseconds;
         stream.Position=0;
         var decoded=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
@@ -57,11 +73,17 @@ public sealed class ScreenReader {
             return new Observation(text,1,(double)x/width,1-(double)bottom/height,(double)(right-x)/width,(double)(bottom-y)/height);
         }).ToArray();
         var pngPath=Path.Combine(directory,"current.png");var rgbaPath=Path.Combine(directory,"current.rgba");
-        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using(var output=File.Create(pngPath))encoder.Save(output);
+        // Keep the exact source screenshot for evidence, without a second PNG encode.
+        // OCR boxes are normalized, while the vision engine still receives calibrated 2x RGBA.
+        await File.WriteAllBytesAsync(pngPath,png);
         for(int i=0;i<pixels.Length;i+=4)(pixels[i],pixels[i+2])=(pixels[i+2],pixels[i]);
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
             new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd));
+    }
+    private static async Task<byte[]> CapturePreview(CoreWebView2 web) {
+        using var stream=new MemoryStream();
+        await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+        return stream.ToArray();
     }
 }

@@ -3,3 +3,6 @@ dist/
 *.log
 .env
 visual-samples/
+windows/**/bin/
+windows/**/obj/
+__pycache__/

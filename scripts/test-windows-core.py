@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Run on macOS or Windows; tests the actual no-Apple implementation."""
+from pathlib import Path
+import subprocess,sys,json,os,tempfile,time
+root=Path(__file__).resolve().parents[1];os.chdir(root)
+def run(*args):
+ if args[0]=="swiftc":args=(args[0],"-module-cache-path",str(root/"dist/module-cache"),*args[1:])
+ subprocess.run(args,check=True)
+run(sys.executable,'scripts/generate-windows-engine.py')
+run(sys.executable,'test/windows/prepare-fixtures.py')
+out=root/'dist/windows-engine';suffix='.exe' if os.name=='nt' else ''
+shared=['windows/Engine/Raster.swift',str(out/'VisualClassifier.swift'),str(out/'VisualBattle.swift')]
+run('swiftc','-O',*shared[:2],'test/macos/VisualClassifierTests.swift','-o',str(out/('classifier-tests'+suffix)))
+run(str(out/('classifier-tests'+suffix)))
+run('swiftc','-O',shared[0],shared[2],str(out/'BattleTests.swift'),'-o',str(out/('battle-tests'+suffix)))
+run(str(out/('battle-tests'+suffix)),*json.loads((out/'battle-args.json').read_text()))
+run('swiftc','-O',*shared,str(out/'Controller.swift'),'windows/Engine/Main.swift','-o',str(out/('ro-engine'+suffix)))
+with tempfile.TemporaryDirectory() as d:
+ p=subprocess.Popen([str(out/('ro-engine'+suffix))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8')
+ def send(x):
+  p.stdin.write(json.dumps(x,ensure_ascii=False)+'\n');p.stdin.flush();line=p.stdout.readline();assert line,'engine exited';return json.loads(line)
+ r=send(dict(command='start',stage='斐揚洞穴',difficulty=[350,175,250,175,250],directory=d,version='test'))
+ assert r['active']
+ # Existing login fixture text must yield a scoped click; stop cannot emit held movement.
+ raw=out/'fixtures/minimap-chest.png.rgba';data=raw.read_bytes();import struct
+ w,h=struct.unpack('<II',data[:8]);rgba=Path(d)/'frame.rgba';rgba.write_bytes(data[8:])
+ r=send(dict(command='frame',rgbaPath=str(rgba),pngPath=str(root/'test/fixtures/minimap-chest.png'),width=w,height=h,capturedAt=time.time(),observations=[dict(text='開始遊戲！',confidence=1,x=.4,y=.4,width=.2,height=.08)]))
+ assert any(a['kind']=='click' for a in r['actions']),r
+ r=send(dict(command='stop'));assert not r['active'] and not r['keys']
+ p.stdin.close();assert p.wait(timeout=5)==0
+print('Portable core, real screenshots, login protocol and stop checks passed')

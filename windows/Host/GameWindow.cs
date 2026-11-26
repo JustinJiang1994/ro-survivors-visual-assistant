@@ -1,0 +1,123 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
+namespace ROSurvivors.Windows;
+public sealed class GameWindow : Window {
+    private readonly WebView2 browser=new(){Width=920,Height=617};
+    private readonly TextBlock status=new(){Text="正在启动…",Margin=new Thickness(8),TextWrapping=TextWrapping.Wrap};
+    private readonly ComboBox stage=new(){Width=170,Margin=new Thickness(4)};
+    private readonly Button start=new(){Content="开始",Width=70,Margin=new Thickness(4),IsEnabled=false};
+    private readonly Button stop=new(){Content="停止",Width=70,Margin=new Thickness(4),IsEnabled=false};
+    private readonly Button difficultyButton=new(){Content="出征设置",Margin=new Thickness(4)};
+    private readonly CheckBox mute=new(){Content="静音",Margin=new Thickness(8)};
+    private readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ROSurvivorsVisual");
+    private readonly string[] stages=["普隆德拉原野","普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"];
+    private int[] difficulty=[100,100,100,100,100];
+    private EngineClient? engine;private GameInput? input;private ScreenReader? reader;
+    private CancellationTokenSource? run;private bool active;private bool initialized;
+    private string runDirectory="";private int epoch;
+    public GameWindow() {
+        Title="RO Survivors 视觉助手 · Windows";ResizeMode=ResizeMode.CanMinimize;SizeToContent=SizeToContent.WidthAndHeight;
+        Directory.CreateDirectory(root);
+        stage.ItemsSource=stages;stage.SelectedIndex=0;
+        LoadSettings();
+        var panel=new StackPanel();panel.Children.Add(browser);
+        var bar=new StackPanel{Orientation=Orientation.Horizontal};
+        foreach(var child in new UIElement[]{stage,difficultyButton,start,stop,mute})bar.Children.Add(child);
+        var logs=new Button{Content="运行记录",Margin=new Thickness(4)};
+        logs.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(root){UseShellExecute=true});bar.Children.Add(logs);
+        var reload=new Button{Content="刷新 / 换账号",Margin=new Thickness(4)};
+        reload.Click+=async(_,_)=>{await Stop("已停止；可在游戏内退出并切换账号");browser.CoreWebView2?.Reload();};bar.Children.Add(reload);
+        panel.Children.Add(bar);panel.Children.Add(status);Content=panel;
+        Loaded+=async(_,_)=>await Initialize();
+        start.Click+=async(_,_)=>await Start();stop.Click+=async(_,_)=>await Stop("用户停止；游戏本身不会自动暂停");
+        difficultyButton.Click+=(_,_)=>EditDifficulty();
+        mute.Click+=(_,_)=>{if(initialized)browser.CoreWebView2.IsMuted=mute.IsChecked==true;SaveSettings();};
+        StateChanged+=async(_,_)=>{if(WindowState==WindowState.Minimized)await Stop("窗口已最小化");};
+        SystemEvents.SessionSwitch+=SessionChanged;
+        Closed+=(_,_)=>{active=false;epoch++;run?.Cancel();engine?.Dispose();SystemEvents.SessionSwitch-=SessionChanged;browser.Dispose();};
+        Closing+=async(_,_)=>await Stop("窗口关闭");
+    }
+    private async void SessionChanged(object sender,SessionSwitchEventArgs e) {
+        if(e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.RemoteDisconnect or SessionSwitchReason.ConsoleDisconnect)
+            await Dispatcher.InvokeAsync(async()=>await Stop("桌面已锁定或远程会话断开，已释放按键"));
+    }
+    private async Task Initialize() {
+        try {
+            var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
+            await browser.EnsureCoreWebView2Async(environment);
+            browser.CoreWebView2.Settings.IsZoomControlEnabled=false;browser.ZoomFactor=1;
+            browser.CoreWebView2.IsMuted=mute.IsChecked==true;
+            browser.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;status.Text="游戏请求打开新窗口，请使用游戏内返回导航。";};
+            browser.CoreWebView2.ProcessFailed+=async(_,_)=>await Stop("游戏浏览器进程异常，请刷新后重试");
+            browser.CoreWebView2.NavigationStarting+=async(_,e)=>{
+                if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="ro-survivors.com") {
+                    e.Cancel=true;await Stop("已阻止游戏窗口跳转到其他地址");
+                }
+            };
+            browser.CoreWebView2.Navigate("https://ro-survivors.com/");initialized=true;start.IsEnabled=true;
+            status.Text="请在游戏内登录并选择角色，再选择关卡和系数。开始后无限循环；停止立即释放按键。";
+        }catch(Exception e){status.Text="启动失败："+e.Message+"。请安装 Microsoft Edge WebView2 Runtime。";}
+    }
+    private async Task Start() {
+        if(active||!initialized)return;
+        active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;
+        run=new CancellationTokenSource();var token=run.Token;
+        try {
+            SaveSettings();reader=new ScreenReader();input=new GameInput(browser.CoreWebView2);
+            runDirectory=Path.Combine(root,"runs",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(runDirectory);
+            engine?.Dispose();engine=new EngineClient(runDirectory);
+            var versionPath=Path.Combine(AppContext.BaseDirectory,"build-version.txt");var version=await File.ReadAllTextAsync(versionPath);
+            var reply=await engine.SendAsync(new {command="start",stage=stage.SelectedItem!.ToString(),difficulty,directory=runDirectory,version});
+            if(generation!=epoch)return;
+            status.Text=reply.status;
+            while(active&&!token.IsCancellationRequested&&generation==epoch) {
+                var drive=new DriveInfo(Path.GetPathRoot(root)!);
+                if(drive.AvailableFreeSpace<2L*1024*1024*1024)throw new IOException("磁盘剩余不足 2 GB，已停止保存和操作。");
+                var frame=await reader.Capture(browser.CoreWebView2,runDirectory);
+                if(!active||generation!=epoch)break;
+                reply=await engine.SendAsync(new {command="frame",frame.rgbaPath,frame.pngPath,frame.width,frame.height,frame.observations,frame.capturedAt});
+                if(!active||generation!=epoch)break;
+                // A result arriving late may still contain a valid-looking move: reject it.
+                if(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-frame.capturedAt>1.2) {
+                    await input.Release();status.Text="截图/OCR/决策超过 1.2 秒，等待新画面";
+                } else {
+                    await input.Apply(reply,()=>active&&generation==epoch,async kind=>{
+                        if(kind=="reload")browser.CoreWebView2.Reload();
+                        else {browser.Visibility=Visibility.Hidden;await Dispatcher.InvokeAsync(()=>browser.Visibility=Visibility.Visible);}
+                    });
+                    status.Text=reply.status;
+                }
+                await File.AppendAllTextAsync(Path.Combine(runDirectory,"decisions.jsonl"),JsonSerializer.Serialize(new {time=DateTimeOffset.UtcNow,frame.capturedAt,reply})+"\n");
+                if(!reply.active){await Stop(reply.status);break;}
+                await Task.Delay(180,token);
+            }
+        }catch(OperationCanceledException){}catch(Exception e){if(generation==epoch)await Stop("自动操作失败："+e.Message);}
+    }
+    private async Task Stop(string reason) {
+        active=false;epoch++;run?.Cancel();engine?.Dispose();engine=null;
+        if(input!=null)try{await input.Release();}catch(Exception){}
+        start.IsEnabled=initialized;stop.IsEnabled=false;stage.IsEnabled=true;difficultyButton.IsEnabled=true;status.Text=reason;
+    }
+    private void EditDifficulty() {
+        if(active)return;
+        var dialog=new Window{Title="出征系数",Owner=this,SizeToContent=SizeToContent.WidthAndHeight,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var panel=new StackPanel{Margin=new Thickness(16)};string[] labels=["敌人数量","敌人伤害","敌人血量","敌人速度","事件数量"];int[] max=[350,175,250,175,250];
+        var inputs=new ComboBox[5];
+        for(int i=0;i<5;i++) {panel.Children.Add(new TextBlock{Text=labels[i]});inputs[i]=new ComboBox{ItemsSource=Enumerable.Range(0,(max[i]-100)/25+1).Select(x=>100+x*25),SelectedItem=difficulty[i],Width=200,Margin=new Thickness(0,4,0,8)};panel.Children.Add(inputs[i]);}
+        var save=new Button{Content="保存"};save.Click+=(_,_)=>{difficulty=inputs.Select(x=>(int)x.SelectedItem).ToArray();SaveSettings();dialog.Close();};panel.Children.Add(save);dialog.Content=panel;dialog.ShowDialog();
+    }
+    private void SaveSettings()=>File.WriteAllText(Path.Combine(root,"settings.json"),JsonSerializer.Serialize(new Settings(stage.SelectedItem?.ToString()??stages[0],difficulty,mute.IsChecked==true)));
+    private void LoadSettings() {
+        try {var s=JsonSerializer.Deserialize<Settings>(File.ReadAllText(Path.Combine(root,"settings.json")));if(s==null)return;
+            if(stages.Contains(s.Stage))stage.SelectedItem=s.Stage;
+            int[] max=[350,175,250,175,250];if(s.Difficulty.Length==5&&s.Difficulty.Select((x,i)=>x>=100&&x<=max[i]&&x%25==0).All(x=>x))difficulty=s.Difficulty;
+            mute.IsChecked=s.Muted;
+        }catch(IOException){}catch(JsonException){}
+    }
+    private sealed record Settings(string Stage,int[] Difficulty,bool Muted);
+}

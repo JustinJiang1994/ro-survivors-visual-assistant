@@ -1,10 +1,14 @@
 # RO Survivors Visual Assistant
 
-面向 macOS 的独立视觉游戏助手。使用 Swift、WKWebView 和 Apple Vision OCR，通过截图识别与本应用内的键鼠事件完成操作。
+支持 macOS，并新增 Windows / 阿里云无影电脑移植预览版的独立视觉游戏助手。使用 Swift、WKWebView 和 Apple Vision OCR，通过截图识别与本应用内的键鼠事件完成操作。
 
 **开发预览版：策略版本 `9666bb1` 已完成连续两局验收，其中一局实际通关；当前新增无限刷关与出征设置。其他地图和高难度系数尚未通关验证。**
 
-## 功能与边界
+## Windows / 无影电脑版
+
+Windows 安装、下载构建包、OCR 组件和无影会话要求见 [Windows 使用说明](windows/README.md)。Windows 版复用现有决策引擎，新增 WebView2 窗口与 Windows OCR；无影实战尚待验收，下面的历史通关记录来自 macOS。
+
+## macOS 功能与边界
 
 - 固定 920 × 650 点窗口，独立保存 WebKit 登录会话。
 - 标题栏提供“静音”和“置顶”；静音只控制该窗口媒体，重启后记住选择。

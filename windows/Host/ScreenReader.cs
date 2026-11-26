@@ -28,7 +28,7 @@ public sealed class ScreenReader {
         if(Math.Abs((double)decoded.PixelWidth/decoded.PixelHeight-(double)width/height)>0.02)
             throw new InvalidOperationException("游戏画面比例改变，已停止。请恢复窗口后重新开始。");
         var resized=new TransformedBitmap(decoded,new ScaleTransform((double)width/decoded.PixelWidth,(double)height/decoded.PixelHeight));
-        var bitmap=new FormatConvertedBitmap(resized,PixelFormats.Bgra32,null,0);
+        var bitmap=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
         var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);
         using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,width,height,BitmapAlphaMode.Premultiplied);
         software.CopyFromBuffer(pixels.AsBuffer());

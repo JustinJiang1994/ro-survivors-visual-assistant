@@ -9,7 +9,8 @@ for p in (root/'test/fixtures').glob('*.png'):
  if im.info.get('icc_profile'):
   im=ImageCms.profileToProfile(im,ImageCms.ImageCmsProfile(io.BytesIO(im.info['icc_profile'])),ImageCms.createProfile('sRGB'),outputMode='RGBA')
  else:im=im.convert('RGBA')
- (out/'fixtures'/ (p.name+'.rgba')).write_bytes(struct.pack('<II',*im.size)+im.tobytes())
+ # Match the engine's premultiplied RGBA contract (PNG stores straight alpha).
+ (out/'fixtures'/ (p.name+'.rgba')).write_bytes(struct.pack('<II',*im.size)+im.convert('RGBa').tobytes())
 s=(root/'test/macos/VisualBattleTests.swift').read_text(encoding="utf-8").replace('import AppKit','import Foundation')
 s=s.replace('#filePath',json.dumps(str(root/'test/macos/VisualBattleTests.swift')))
 a=s.index('  func interpolationVariant(');b=s.index('  let ochreURL',a)

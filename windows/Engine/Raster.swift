@@ -26,7 +26,7 @@ final class CGContext {
     func draw(_ image:CGImage,in rect:CGRect) {
         let target=data.assumingMemoryBound(to:UInt8.self)
         if interpolationQuality != .none {
-            func weights(_ source:Int,_ target:Int,phase:Double)->[[(Int,Double)]] {
+            func weights(_ source:Int,_ target:Int)->[[(Int,Double)]] {
                 let scale=max(1,Double(source)/Double(target))
                 func cubic(_ d:Double)->Double {
                     let x=abs(d)
@@ -35,7 +35,7 @@ final class CGContext {
                     return 0
                 }
                 return (0..<target).map { i in
-                    let center=(Double(i)+0.5)*Double(source)/Double(target)-0.5+(scale-1)*phase
+                    let center=target>1 ? Double(i)*Double(source-1)/Double(target-1):Double(source-1)/2
                     var values=[(Int,Double)]();var sum=0.0
                     for j in Int(ceil(center-2*scale))...Int(floor(center+2*scale)) {
                         let d=(Double(j)-center)/scale
@@ -45,9 +45,9 @@ final class CGContext {
                     return values.map {($0.0,$0.1/sum)}
                 }
             }
-            // Match the calibrated high-quality minimap sampling phase across
-            // Quartz's bottom-up raster and this top-down RGBA buffer.
-            let wx=weights(image.width,width,phase:0.375),wy=weights(image.height,height,phase:-0.375)
+            // Quartz aligns the endpoint pixel centers. Center-of-cell scaling
+            // shifts a 4x minimap sample by up to 1.5 source pixels at its edges.
+            let wx=weights(image.width,width),wy=weights(image.height,height)
             var horizontal=[Double](repeating:0,count:width*image.height*4)
             for y in 0..<image.height {for x in 0..<width {for c in 0..<4 {
                 var value=0.0

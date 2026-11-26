@@ -26,12 +26,14 @@ public sealed class ScreenReader {
         var capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
         var timer=Stopwatch.StartNew();
         // Lossless PNG with fast encoding avoids spending the frame budget on compression.
-        // This captures only the visible viewport; it does not inspect page/game state.
+        // Capture the view, not the emulated surface. Chromium's surface path
+        // temporarily changes emulation/view sizes and caused visible shrinkage
+        // in WebView2 on the 150% DPI Wuying desktop. No page/game state is read.
         byte[] png;
         if(!usePreviewFallback) {
             try {
                 var response=await web.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
-                    "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":false,\"optimizeForSpeed\":true}");
+                    "{\"format\":\"png\",\"fromSurface\":false,\"captureBeyondViewport\":false,\"optimizeForSpeed\":true}");
                 using var document=JsonDocument.Parse(response);
                 png=Convert.FromBase64String(document.RootElement.GetProperty("data").GetString()!);
             } catch(COMException) {

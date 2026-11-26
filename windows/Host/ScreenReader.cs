@@ -50,14 +50,11 @@ public sealed class ScreenReader {
         var resized=new TransformedBitmap(decoded,new ScaleTransform((double)width/decoded.PixelWidth,(double)height/decoded.PixelHeight));
         var bitmap=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
         var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);
-        // OCR does not need the vision engine's calibrated 2x raster. Use 1.5x
-        // for text, keeping independent normalized coordinates for both rasters.
-        const int ocrWidth=1380,ocrHeight=926;
-        var ocrResized=new TransformedBitmap(decoded,new ScaleTransform((double)ocrWidth/decoded.PixelWidth,(double)ocrHeight/decoded.PixelHeight));
-        var ocrBitmap=new FormatConvertedBitmap(ocrResized,PixelFormats.Pbgra32,null,0);
-        var ocrPixels=new byte[ocrWidth*ocrHeight*4];ocrBitmap.CopyPixels(ocrPixels,ocrWidth*4,0);
+        // Retain 2x text sampling: 1.5x missed navigation labels in Wuying.
+        // Rendering stays at 1x; OCR and vision share the calibrated raster size.
+        const int ocrWidth=width,ocrHeight=height;
         using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,ocrWidth,ocrHeight,BitmapAlphaMode.Premultiplied);
-        software.CopyFromBuffer(ocrPixels.AsBuffer());
+        software.CopyFromBuffer(pixels.AsBuffer());
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
         var result=await ocr.RecognizeAsync(software);
         var ocrEnd=timer.Elapsed.TotalMilliseconds;

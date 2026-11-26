@@ -50,8 +50,14 @@ public sealed class ScreenReader {
         var resized=new TransformedBitmap(decoded,new ScaleTransform((double)width/decoded.PixelWidth,(double)height/decoded.PixelHeight));
         var bitmap=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
         var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);
-        using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,width,height,BitmapAlphaMode.Premultiplied);
-        software.CopyFromBuffer(pixels.AsBuffer());
+        // OCR does not need the vision engine's calibrated 2x raster. Use 1.5x
+        // for text, keeping independent normalized coordinates for both rasters.
+        const int ocrWidth=1380,ocrHeight=926;
+        var ocrResized=new TransformedBitmap(decoded,new ScaleTransform((double)ocrWidth/decoded.PixelWidth,(double)ocrHeight/decoded.PixelHeight));
+        var ocrBitmap=new FormatConvertedBitmap(ocrResized,PixelFormats.Pbgra32,null,0);
+        var ocrPixels=new byte[ocrWidth*ocrHeight*4];ocrBitmap.CopyPixels(ocrPixels,ocrWidth*4,0);
+        using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,ocrWidth,ocrHeight,BitmapAlphaMode.Premultiplied);
+        software.CopyFromBuffer(ocrPixels.AsBuffer());
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
         var result=await ocr.RecognizeAsync(software);
         var ocrEnd=timer.Elapsed.TotalMilliseconds;
@@ -61,7 +67,7 @@ public sealed class ScreenReader {
             foreach(var word in line.Words.OrderBy(w=>w.BoundingRect.X)) {
                 // OCR can merge three horizontally aligned cards into one line.
                 // Preserve visual columns using a gap in rendered word boxes.
-                if(group.Count>0 && word.BoundingRect.X-group[^1].BoundingRect.Right>width*0.035) {groups.Add(group);group=[];}
+                if(group.Count>0 && word.BoundingRect.X-group[^1].BoundingRect.Right>ocrWidth*0.035) {groups.Add(group);group=[];}
                 group.Add(word);
             }
             if(group.Count>0)groups.Add(group);
@@ -70,7 +76,7 @@ public sealed class ScreenReader {
             var x=words.Min(w=>w.BoundingRect.X);var y=words.Min(w=>w.BoundingRect.Y);
             var right=words.Max(w=>w.BoundingRect.Right);var bottom=words.Max(w=>w.BoundingRect.Bottom);
             var text=Regex.Replace(string.Join(" ",words.Select(w=>w.Text)),@"(?<=[\p{IsCJKUnifiedIdeographs}])\s+(?=[\p{IsCJKUnifiedIdeographs}])","");
-            return new Observation(text,1,(double)x/width,1-(double)bottom/height,(double)(right-x)/width,(double)(bottom-y)/height);
+            return new Observation(text,1,(double)x/ocrWidth,1-(double)bottom/ocrHeight,(double)(right-x)/ocrWidth,(double)(bottom-y)/ocrHeight);
         }).ToArray();
         var pngPath=Path.Combine(directory,"current.png");var rgbaPath=Path.Combine(directory,"current.rgba");
         // Keep the exact source screenshot for evidence, without a second PNG encode.

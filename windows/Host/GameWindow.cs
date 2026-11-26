@@ -51,6 +51,11 @@ public sealed class GameWindow : Window {
             var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
             await browser.EnsureCoreWebView2Async(environment);
             browser.CoreWebView2.Settings.IsZoomControlEnabled=false;browser.ZoomFactor=1;
+            // Cloud desktops often use 150–200% Windows scaling. Keep the game's
+            // CSS layout and input coordinates, but avoid multiplying canvas work
+            // by the desktop DPI. This changes rendering only, not game state.
+            await browser.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+                "{\"width\":920,\"height\":617,\"deviceScaleFactor\":1,\"mobile\":false}");
             browser.CoreWebView2.IsMuted=mute.IsChecked==true;
             browser.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;status.Text="游戏请求打开新窗口，请使用游戏内返回导航。";};
             browser.CoreWebView2.ProcessFailed+=async(_,_)=>await Stop("游戏浏览器进程异常，请刷新后重试");
@@ -89,6 +94,11 @@ public sealed class GameWindow : Window {
                 var stale=frameAgeMs>1200;
                 if(stale) {
                     await input.Release();
+                    // Bounded evidence survives even when the engine rejects every
+                    // frame before its normal scene-change snapshot writer runs.
+                    File.Copy(frame.pngPath,Path.Combine(runDirectory,"last-stale.png"),true);
+                    await File.WriteAllTextAsync(Path.Combine(runDirectory,"last-stale.json"),
+                        JsonSerializer.Serialize(new {frame.capturedAt,frame.timings,frame.observations,frameAgeMs,reply.scene}));
                     status.Text=$"画面处理超时，等待新画面：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、OCR {frame.timings.ocrMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
                 } else {
                     await input.Apply(reply,()=>active&&generation==epoch,async kind=>{

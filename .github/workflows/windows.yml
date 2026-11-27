@@ -39,17 +39,17 @@ jobs:
           name: ROSurvivorsVisual-Windows-x64
           path: dist/ROSurvivorsVisual-Windows-x64.zip
           if-no-files-found: error
-      # Host-only update for the already-deployed 261e9d6 engine/runtime bundle.
-      # This is not a standalone installation or a general engine updater.
-      - name: Package host diagnostic update
+      # Engine and host update for the already-deployed 261e9d6 runtime bundle.
+      - name: Package engine and host update
         shell: pwsh
         run: |
           $target='dist/host-update'
-          New-Item -ItemType Directory -Force $target | Out-Null
+          New-Item -ItemType Directory -Force $target,"$target/engine" | Out-Null
+          Copy-Item dist/windows-release/engine/ro-engine.exe "$target/engine"
           Copy-Item dist/windows-release/ROSurvivorsVisual.exe,dist/windows-release/ROSurvivorsVisual.dll,dist/windows-release/ROSurvivorsVisual.pdb,dist/windows-release/build-version.txt $target
           Copy-Item windows/HOST-UPDATE.md $target
       - uses: actions/upload-artifact@v4
         with:
-          name: ROSurvivorsVisual-HostUpdate-for-261e9d6
+          name: ROSurvivorsVisual-Update-for-261e9d6
           path: dist/host-update/*
           if-no-files-found: error

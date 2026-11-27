@@ -50,6 +50,18 @@ enum VisualScene: String, Codable {
         // Its verified five-row structure still masks the plaza behind it.
         if VisualDifficulty.isPanel(observations) { return .menu }
         if VisualLobby.isPlaza(observations) { return .lobby }
+        // Windows zh-Hant OCR inserts spaces around the timer colon and can
+        // lose 寶 in the chest label. Require three independently positioned
+        // live HUD landmarks; do not repair arbitrary menu text into combat.
+        let spacedTimer = observations.contains {
+            $0.x > 0.30 && $0.x < 0.60 && $0.y > 0.90 && $0.height < 0.06 &&
+            $0.text.range(of: #"\b\d{2}\s*:\s*\d{2}\b"#, options: .regularExpression) != nil
+        }
+        let experienceHUD = observations.contains {
+            $0.x < 0.25 && $0.y > 0.85 && $0.y < 0.91 && $0.height < 0.04 &&
+            $0.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "exp"
+        }
+        if spacedTimer && experienceHUD && VisualPosition.read(observations) != nil { return .battle }
         // Night/fog OCR repeatedly reads the HUD's 寶 as 買 or 實.
         // Restrict this repair to the fixed chest-price label, then still
         // require an independent timer and world coordinate below.
@@ -133,8 +145,8 @@ enum VisualHealth {
             // XP, levels, coordinates and merged digits remain ineligible.
             if item.x >= 0.18 && item.x <= 0.25 && item.y >= 0.89 && item.y <= 0.93 &&
                 item.width < 0.12 && item.height < 0.04 &&
-                text.range(of:#"^\s*[0-9]+\s+[0-9]+\s*$"#,options:.regularExpression) != nil {
-                text = text.split(whereSeparator: { $0.isWhitespace }).joined(separator:"/")
+                text.range(of:#"^\s*[0-9]+\s+(?:V\s+)?[0-9]+\s*$"#,options:.regularExpression) != nil {
+                text = text.split(whereSeparator: { $0.isWhitespace }).filter { $0 != "V" }.joined(separator:"/")
             }
             guard let range = text.range(of:#"\d+\s*/\s*\d+"#,options:.regularExpression) else { continue }
             let values = text[range].split(separator:"/").compactMap { Double($0.trimmingCharacters(in:.whitespaces)) }

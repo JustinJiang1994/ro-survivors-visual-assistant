@@ -9,6 +9,16 @@ import Foundation
   precondition(!VisualStatsAudit.interruptedByPicker(Array(auditPicker.prefix(2))),"Partial picker animation must not release the audit guard")
   precondition(!VisualStatsAudit.interruptedByPicker([obs("本局素質 總計 暫停")]),"Stats panel is not an interrupting picker")
   struct AuditFrame:Decodable { let observations:[TextObservation] }
+  let windowsHUD=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/windows-forest-spaced-hud.json"))).observations
+  precondition(VisualScene.classify(windowsHUD) == .battle,"Real Windows forest HUD with spaced timer must remain combat")
+  precondition(VisualHealth.fraction(windowsHUD) == 1,"Observed HP slash read as V remains a scoped fraction")
+  for missing in ["EXP", "~ : : 00 : 08", "斐揚森林 ( 144 , 155"] {
+      precondition(VisualScene.classify(windowsHUD.filter {$0.text != missing}) != .battle,"Windows fallback requires all independent landmarks")
+  }
+  precondition(VisualScene.classify(windowsHUD+[obs("暫停 繼續")]) == .paused)
+  precondition(VisualScene.classify(windowsHUD+[obs("選一張卡")]) == .picker)
+  precondition(VisualHealth.fraction([TextObservation(text:"396 V 396",confidence:1,x:0.5,y:0.91,width:0.05,height:0.02)]) == nil)
+  precondition(VisualHealth.fraction([TextObservation(text:"397 V 396",confidence:1,x:0.2,y:0.91,width:0.05,height:0.02)]) == nil)
   let auditFrame=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/cave-stats-interrupted-chest.json")))
   precondition(VisualStatsAudit.interruptedByPicker(auditFrame.observations),"Real 8:16 chest must defer stats audit instead of stopping")
   var unknownRecovery=VisualUnknownRecovery()
@@ -385,6 +395,6 @@ import Foundation
   precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:true) == "fresh", "Post-result stale resume prompt must not lose a completed fresh run")
   precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:false) == "fresh", "Reconnecting this flow's own fresh run preserves its origin")
   precondition(VisualResume.originAfterPrompt(current:"unknown",resultSaved:false) == "resumed", "A genuinely pre-existing run is still not counted as fresh")
-  print("126 visual classification/card/navigation policy checks passed")
+  print("135 visual classification/card/navigation policy checks passed")
  }
 }

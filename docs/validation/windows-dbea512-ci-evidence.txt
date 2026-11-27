@@ -1,0 +1,10 @@
+Commit: dbea5120f0c5be86d8edd44f124225b88dc284c5
+Run: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/45967997320
+Job: 140401233845
+Conclusion: success
+2026-11-27T08:47:55.8147321Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 364.48 ms (this host only)
+2026-11-27T08:48:41.5829567Z 135 visual classification/card/navigation policy checks passed
+2026-11-27T08:49:53.5641287Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-27T08:50:38.9080522Z Portable core, real screenshots, login protocol and stop checks passed
+2026-11-27T08:52:55.0433158Z SHA256 digest of uploaded artifact zip is 433cc7c23b30ff55b975c494ceded1f0ff352118661eec2cd1d89e3aa73016b0
+2026-11-27T08:52:57.2484229Z SHA256 digest of uploaded artifact zip is 1a74f1f3b1047236aabf5b136f4c688ba51072137c8d34a76cfb4df3ffc22f45

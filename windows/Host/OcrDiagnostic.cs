@@ -1,0 +1,73 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.Json;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Windows.Globalization;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+using BitmapFrame = System.Windows.Media.Imaging.BitmapFrame;
+
+namespace ROSurvivors.Windows;
+
+// Read-only comparison on one frozen screenshot; never used to drive inputs.
+internal static class OcrDiagnostic {
+    private const int Width=1840,Height=1234;
+    private sealed record Word(string text,double x,double y,double width,double height);
+    private sealed record Sample(string mode,int round,double milliseconds,Word[] words,string? error);
+    public static async Task<string> Run(string source,string version,CancellationToken token) {
+        var output=Path.Combine(Path.GetDirectoryName(source)!,"ocr-diagnostic-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");
+        var samples=new List<Sample>();
+        var bytes=await File.ReadAllBytesAsync(source,token);
+        var pixels=await Task.Run(()=> {
+            using var stream=new MemoryStream(bytes,false);
+            var decoded=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            var resized=new TransformedBitmap(decoded,new ScaleTransform((double)Width/decoded.PixelWidth,(double)Height/decoded.PixelHeight));
+            var converted=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
+            var result=new byte[Width*Height*4];converted.CopyPixels(result,Width*4,0);return result;
+        },token);
+        string[] modes=["full-bgra","full-gray","two-bands"];
+        for(int round=0;round<3;round++) {
+            for(int step=0;step<modes.Length;step++) {
+                token.ThrowIfCancellationRequested();
+                var mode=modes[(round+step)%modes.Length];
+                var timer=Stopwatch.StartNew();
+                try {
+                    var words=await Task.Run(async()=> {
+                        if(mode!="two-bands")return await Recognize(pixels,0,Height,mode=="full-gray");
+                        const int middle=Height/2,overlap=96;
+                        var top=Recognize(pixels,0,middle+overlap,false);
+                        var bottom=Recognize(pixels,middle-overlap,Height-(middle-overlap),false);
+                        await Task.WhenAll(top,bottom);
+                        // Overlap is retained for recognition; ownership by center
+                        // avoids recording duplicates in the comparison output.
+                        return (await top).Where(w=>w.y+w.height/2<middle)
+                            .Concat((await bottom).Where(w=>w.y+w.height/2>=middle)).ToArray();
+                    },token);
+                    samples.Add(new(mode,round,timer.Elapsed.TotalMilliseconds,words,null));
+                } catch(Exception e) when(e is not OperationCanceledException) {
+                    samples.Add(new(mode,round,timer.Elapsed.TotalMilliseconds,[],e.GetType().Name+": "+e.Message));
+                }
+                // Preserve completed samples even if a later round is cancelled.
+                await File.WriteAllTextAsync(output,JsonSerializer.Serialize(new {version,source,width=Width,height=Height,samples}),CancellationToken.None);
+                var summary="Version: "+version.Trim()+"\nSource: "+source+"\nFrozen 1840x1234 image; no PNG encoding during these samples.\n"+
+                    string.Join("\n",samples.Select(s=>$"{s.mode} round {s.round+1}: {s.milliseconds:F1} ms, {s.words.Length} words"+(s.error==null?"":" ERROR "+s.error)))+
+                    "\n\n"+string.Join("\n\n",samples.GroupBy(s=>s.mode).Select(g=>g.Key+" latest text:\n"+string.Join(" ",g.Last().words.Select(w=>w.text))));
+                await File.WriteAllTextAsync(Path.ChangeExtension(output,".txt"),summary,CancellationToken.None);
+            }
+        }
+        return output;
+    }
+    private static async Task<Word[]> Recognize(byte[] pixels,int top,int height,bool gray) {
+        var engine=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
+            ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
+        var crop=new byte[Width*height*4];Buffer.BlockCopy(pixels,top*Width*4,crop,0,crop.Length);
+        using var bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,Width,height,BitmapAlphaMode.Premultiplied);
+        bitmap.CopyFromBuffer(crop.AsBuffer());
+        using var converted=gray?SoftwareBitmap.Convert(bitmap,BitmapPixelFormat.Gray8,BitmapAlphaMode.Ignore):null;
+        var result=await engine.RecognizeAsync(converted??bitmap);
+        return result.Lines.SelectMany(l=>l.Words).Select(w=>new Word(w.Text,w.BoundingRect.X,
+            w.BoundingRect.Y+top,w.BoundingRect.Width,w.BoundingRect.Height)).ToArray();
+    }
+}

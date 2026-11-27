@@ -1,0 +1,30 @@
+Source: GitHub Actions run 45952378510, job 140350955693
+Commit: 38b9908edc1c895ab20dce3b5cb56e51c998d0a0
+Build/test excerpt; CI performance is not Wuying performance.
+
+2026-11-27T06:34:20.1974924Z   PngHarness -> D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\test\windows\PngHarness\bin\Release\net8.0\PngHarness.dll
+2026-11-27T06:34:20.2999260Z 
+2026-11-27T06:34:20.3000167Z Build succeeded.
+2026-11-27T06:34:20.3000899Z     0 Warning(s)
+2026-11-27T06:34:20.3001451Z     0 Error(s)
+2026-11-27T06:34:20.3001730Z 
+2026-11-27T06:34:20.3002142Z Time Elapsed 00:00:09.73
+2026-11-27T06:34:47.1969184Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 292.53 ms (this host only)
+2026-11-27T06:34:47.3787480Z D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine
+2026-11-27T06:34:55.8917212Z Prepared portable fixture suite: 27 CLI fixtures plus named regression cases
+2026-11-27T06:35:22.6846770Z    Creating library D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine\classifier-tests.lib and object D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine\classifier-tests.exp
+2026-11-27T06:35:22.6855891Z 
+2026-11-27T06:35:22.7977071Z 126 visual classification/card/navigation policy checks passed
+2026-11-27T06:35:50.9693215Z    Creating library D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine\battle-tests.lib and object D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine\battle-tests.exp
+2026-11-27T06:35:50.9694838Z 
+2026-11-27T06:36:17.1099720Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-27T06:36:50.6453853Z    Creating library D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine\ro-engine.lib and object D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-engine\ro-engine.exp
+2026-11-27T06:36:50.6455400Z 
+2026-11-27T06:36:50.8993905Z Portable core, real screenshots, login protocol and stop checks passed
+2026-11-27T06:37:30.7628578Z    Creating library D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-release\engine\ro-engine.lib and object D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-release\engine\ro-engine.exp
+2026-11-27T06:37:30.7630139Z 
+2026-11-27T06:37:31.6729002Z   Determining projects to restore...
+2026-11-27T06:37:40.8285727Z   Restored D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\windows\Host\ROSurvivors.Windows.csproj (in 9.03 sec).
+2026-11-27T06:37:45.1070996Z   ROSurvivors.Windows -> D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\windows\Host\bin\Release\net8.0-windows10.0.19041.0\win-x64\ROSurvivorsVisual.dll
+2026-11-27T06:37:45.5902997Z   ROSurvivors.Windows -> D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-release\
+2026-11-27T06:38:19.5779411Z D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant/dist/ROSurvivorsVisual-Windows-x64.zip

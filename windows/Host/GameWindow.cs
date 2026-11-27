@@ -14,6 +14,8 @@ public sealed class GameWindow : Window {
     private readonly Button stop=new(){Content="停止",Width=70,Margin=new Thickness(4),IsEnabled=false};
     private readonly Button difficultyButton=new(){Content="出征设置",Margin=new Thickness(4)};
     private readonly CheckBox mute=new(){Content="静音",Margin=new Thickness(8)};
+    private readonly Button diagnose=new(){Content="识别诊断",Margin=new Thickness(4)};
+    private CancellationTokenSource? diagnosticRun;
     private readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ROSurvivorsVisual");
     private readonly string[] stages=["普隆德拉原野","普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"];
     private int[] difficulty=[100,100,100,100,100];
@@ -32,6 +34,7 @@ public sealed class GameWindow : Window {
         logs.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(root){UseShellExecute=true});bar.Children.Add(logs);
         var reload=new Button{Content="刷新 / 换账号",Margin=new Thickness(4)};
         reload.Click+=async(_,_)=>{await Stop("已停止；可在游戏内退出并切换账号");browser.CoreWebView2?.Reload();};bar.Children.Add(reload);
+        bar.Children.Add(diagnose);diagnose.Click+=async(_,_)=>await Diagnose();
         panel.Children.Add(bar);panel.Children.Add(status);Content=panel;
         Loaded+=async(_,_)=>await Initialize();
         start.Click+=async(_,_)=>await Start();stop.Click+=async(_,_)=>await Stop("用户停止；游戏本身不会自动暂停");
@@ -39,7 +42,7 @@ public sealed class GameWindow : Window {
         mute.Click+=(_,_)=>{if(initialized)browser.CoreWebView2.IsMuted=mute.IsChecked==true;SaveSettings();};
         StateChanged+=async(_,_)=>{if(WindowState==WindowState.Minimized)await Stop("窗口已最小化");};
         SystemEvents.SessionSwitch+=SessionChanged;
-        Closed+=(_,_)=>{active=false;epoch++;run?.Cancel();engine?.Dispose();SystemEvents.SessionSwitch-=SessionChanged;browser.Dispose();};
+        Closed+=(_,_)=>{active=false;epoch++;run?.Cancel();diagnosticRun?.Cancel();engine?.Dispose();SystemEvents.SessionSwitch-=SessionChanged;browser.Dispose();};
         Closing+=async(_,_)=>await Stop("窗口关闭");
     }
     private async void SessionChanged(object sender,SessionSwitchEventArgs e) {
@@ -69,7 +72,7 @@ public sealed class GameWindow : Window {
         }catch(Exception e){status.Text="启动失败："+e.Message+"。请安装 Microsoft Edge WebView2 Runtime。";}
     }
     private async Task Start() {
-        if(active||!initialized)return;
+        if(active||!initialized||diagnosticRun!=null)return;
         active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;
         run=new CancellationTokenSource();var token=run.Token;
         try {
@@ -114,9 +117,29 @@ public sealed class GameWindow : Window {
         }catch(OperationCanceledException){}catch(Exception e){if(generation==epoch)await Stop("自动操作失败："+e.Message);}
     }
     private async Task Stop(string reason) {
+        diagnosticRun?.Cancel();
         active=false;epoch++;run?.Cancel();engine?.Dispose();engine=null;
         if(input!=null)try{await input.Release();}catch(Exception){}
-        start.IsEnabled=initialized;stop.IsEnabled=false;stage.IsEnabled=true;difficultyButton.IsEnabled=true;status.Text=reason;
+        start.IsEnabled=initialized&&diagnosticRun==null;stop.IsEnabled=false;stage.IsEnabled=true;difficultyButton.IsEnabled=true;status.Text=reason;
+    }
+    private async Task Diagnose() {
+        if(diagnosticRun!=null||!diagnose.IsEnabled)return;
+        diagnose.IsEnabled=false;
+        await Stop("准备识别诊断…");
+        using var cancellation=new CancellationTokenSource();diagnosticRun=cancellation;
+        start.IsEnabled=false;diagnose.IsEnabled=false;stop.IsEnabled=true;
+        try {
+            var runsPath=Path.Combine(root,"runs");
+            var source=Directory.Exists(runsPath)?Directory.GetDirectories(runsPath).OrderByDescending(x=>x)
+                .Select(x=>Path.Combine(x,"last-stale.png")).FirstOrDefault(File.Exists):null;
+            if(source==null)throw new IOException("尚无超时截图，请先运行助手并保存记录。");
+            status.Text="正在对同一张已保存截图比较完整、灰度和分区识别；不会操作游戏，可点停止取消。";
+            var version=await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,"build-version.txt"));
+            var output=await OcrDiagnostic.Run(source,version,cancellation.Token);
+            status.Text="识别诊断已保存："+output;
+        }catch(OperationCanceledException){status.Text="识别诊断已取消，已完成的样本保留。";}
+        catch(Exception e){status.Text="识别诊断失败："+e.Message;}
+        finally {diagnosticRun=null;start.IsEnabled=initialized;diagnose.IsEnabled=true;stop.IsEnabled=false;}
     }
     private void EditDifficulty() {
         if(active)return;

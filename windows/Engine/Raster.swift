@@ -19,12 +19,18 @@ enum RasterQuality {case none,low,medium,high}
 final class CGContext {
     let data:UnsafeMutableRawPointer;let width:Int;let height:Int;let stride:Int
     var interpolationQuality=RasterQuality.low
+    var outputClip:CGRect?
     init?(data:UnsafeMutableRawPointer?,width:Int,height:Int,bitsPerComponent:Int,bytesPerRow:Int,space:Int,bitmapInfo:UInt32) {
         guard let data,width>0,height>0,bitsPerComponent==8,bytesPerRow>=width*4 else {return nil}
         self.data=data;self.width=width;self.height=height;self.stride=bytesPerRow
     }
     func draw(_ image:CGImage,in rect:CGRect) {
         let target=data.assumingMemoryBound(to:UInt8.self)
+        let x0=max(0,min(width,Int(outputClip?.minX ?? 0)))
+        let x1=max(x0,min(width,Int(ceil(outputClip?.maxX ?? Double(width)))))
+        let y0=max(0,min(height,Int(outputClip?.minY ?? 0)))
+        let y1=max(y0,min(height,Int(ceil(outputClip?.maxY ?? Double(height)))))
+        guard x0<x1,y0<y1 else {return}
         if interpolationQuality != .none {
             func weights(_ source:Int,_ target:Int)->[[(Int,Double)]] {
                 let scale=max(1,Double(source)/Double(target))
@@ -51,7 +57,8 @@ final class CGContext {
             var horizontal=[Double](repeating:0,count:width*image.height*4)
             // Share each tap's index and weight across RGBA. Keep each channel's
             // accumulation order unchanged so the rounded pixels stay identical.
-            for y in 0..<image.height {for x in 0..<width {
+            let sourceRows=wy[y0..<y1].flatMap {$0.map {$0.0}}
+            for y in sourceRows.min()!...sourceRows.max()! {for x in x0..<x1 {
                 var r=0.0,g=0.0,b=0.0,a=0.0
                 let row=y*image.width*4
                 for (sx,w) in wx[x] {
@@ -62,7 +69,7 @@ final class CGContext {
                 let i=(y*width+x)*4
                 horizontal[i]=r;horizontal[i+1]=g;horizontal[i+2]=b;horizontal[i+3]=a
             }}
-            for y in 0..<height {for x in 0..<width {
+            for y in y0..<y1 {for x in x0..<x1 {
                 var r=0.0,g=0.0,b=0.0,a=0.0
                 for (sy,w) in wy[y] {
                     let i=(sy*width+x)*4
@@ -80,9 +87,9 @@ final class CGContext {
         // Area resampling preserves thin gold rims and tiny minimap glyphs
         // when shrinking a 2x screenshot; point bilinear sampling drops them.
         let scaleX=Double(image.width)/Double(width),scaleY=Double(image.height)/Double(height)
-        for y in 0..<height {
+        for y in y0..<y1 {
             let top=Double(y)*scaleY,bottom=Double(y+1)*scaleY
-            for x in 0..<width {
+            for x in x0..<x1 {
                 let left=Double(x)*scaleX,right=Double(x+1)*scaleX
                 var sums=[Double](repeating:0,count:4)
                 for sy in Int(top)..<min(image.height,Int(ceil(bottom))) {

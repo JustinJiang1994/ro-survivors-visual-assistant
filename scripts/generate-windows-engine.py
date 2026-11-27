@@ -49,5 +49,23 @@ block=battle[a:b]
 if block.count('ctx.draw(image,')!=1 or 'ctx.interpolationQuality = .high' not in block:
     raise RuntimeError('Portable minimap render reuse requires review')
 battle=battle[:a]+'        let minimapBytes = bytes // Portable low/high cubic output is identical.'+battle[b:]
+# Preserve the full-image sampling grid, but compute only pixels the two
+# chest-lid consumers read. Cropping before scaling would shift that grid.
+a=battle.index('enum VisualMapChestLid {')
+b=battle.index('\nenum VisualBattle {',a)
+lid=battle[a:b]
+needle='            ctx.interpolationQuality = .high'
+if lid.count(needle)!=2:
+    raise RuntimeError('Portable chest-lid render clipping requires review')
+clips=[
+    '''            let xs=candidates.map {Int($0.x*Double(w))},ys=candidates.map {Int($0.y*Double(h))}
+            ctx.outputClip=CGRect(x:xs.min()!-6,y:ys.min()!-5,width:xs.max()!-xs.min()!+13,height:ys.max()!-ys.min()!+11)
+''',
+    '''            let top=Int(Double(h)*0.075),bottom=Int(Double(h)*0.29)+2
+            ctx.outputClip=CGRect(x:755,y:top,width:147,height:bottom-top)
+''']
+parts=lid.split(needle)
+lid=parts[0]+clips[0]+needle+parts[1]+clips[1]+needle+parts[2]
+battle=battle[:a]+lid+battle[b:]
 (out/'VisualBattle.swift').write_text(battle,encoding="utf-8")
 print(out)

@@ -16,7 +16,7 @@ using BitmapFrame = System.Windows.Media.Imaging.BitmapFrame;
 namespace ROSurvivors.Windows;
 public sealed record Observation(string text,float confidence,double x,double y,double width,double height);
 // ocrMs measures the parallel OCR + lossless evidence encoding stage.
-public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrMs,double persistMs);
+public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrMs,double persistMs,double recognitionMs,double encodingMs);
 public sealed record CaptureDetails(string mode,int sourceWidth,int sourceHeight,string? fallbackReason);
 public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings,CaptureDetails capture);
 public sealed class ScreenReader : IDisposable {
@@ -80,8 +80,18 @@ public sealed class ScreenReader : IDisposable {
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
         // Encode evidence concurrently with OCR; recognition uses untouched BGRA.
         // Both tasks finish before publishing the frame, including on failure.
-        var pngTask=png!=null ? Task.FromResult(png):Task.Run(()=>EncodePng(decoded));
-        var ocrTask=ocr.RecognizeAsync(software).AsTask();
+        double recognitionMs=0,encodingMs=0;
+        var pngTask=png!=null ? Task.FromResult(png):Task.Run(()=>{
+            var encodingTimer=Stopwatch.StartNew();
+            var encoded=EncodePng(decoded);encodingMs=encodingTimer.Elapsed.TotalMilliseconds;
+            return encoded;
+        });
+        async Task<OcrResult> Recognize() {
+            var recognitionTimer=Stopwatch.StartNew();
+            var recognized=await ocr.RecognizeAsync(software);
+            recognitionMs=recognitionTimer.Elapsed.TotalMilliseconds;return recognized;
+        }
+        var ocrTask=Recognize();
         await Task.WhenAll(pngTask,ocrTask);
         token.ThrowIfCancellationRequested();
         png=await pngTask;
@@ -111,13 +121,15 @@ public sealed class ScreenReader : IDisposable {
         for(int i=0;i<pixels.Length;i+=4)(pixels[i],pixels[i+2])=(pixels[i+2],pixels[i]);
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
-            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd),
+            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,encodingMs),
             new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,fallbackReason));
     }
     public void Dispose()=>windowFrames?.Dispose();
     private static byte[] EncodePng(BitmapSource source) {
-        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(source));
-        using var stream=new MemoryStream();encoder.Save(stream);return stream.ToArray();
+        var straight=new FormatConvertedBitmap(source,PixelFormats.Bgra32,null,0);
+        var bgra=new byte[checked(source.PixelWidth*source.PixelHeight*4)];
+        straight.CopyPixels(bgra,source.PixelWidth*4,0);
+        return FastPng.Encode(bgra,source.PixelWidth,source.PixelHeight);
     }
     private static async Task<byte[]> CapturePreview(CoreWebView2 web) {
         using var stream=new MemoryStream();

@@ -5,4 +5,6 @@ dist/
 visual-samples/
 windows/**/bin/
 windows/**/obj/
+test/windows/**/bin/
+test/windows/**/obj/
 __pycache__/

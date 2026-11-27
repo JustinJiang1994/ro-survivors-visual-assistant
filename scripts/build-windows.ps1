@@ -7,7 +7,10 @@ function Check-Exit { if($LASTEXITCODE -ne 0){throw "Command failed ($LASTEXITCO
 if (-not (Get-Command swiftc -ErrorAction SilentlyContinue)) { throw 'Install Swift for Windows and Visual Studio C++ build tools first. See windows/README.md.' }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install .NET 8 SDK first.' }
 python scripts/generate-windows-engine.py; Check-Exit
-if(-not $SkipTests) { python scripts/test-windows-core.py; Check-Exit }
+if(-not $SkipTests) {
+    python scripts/test-windows-png.py; Check-Exit
+    python scripts/test-windows-core.py; Check-Exit
+}
 $release=Join-Path $root 'dist/windows-release'
 New-Item -ItemType Directory -Force "$release/engine" | Out-Null
 swiftc -O windows/Engine/Raster.swift dist/windows-engine/VisualClassifier.swift dist/windows-engine/VisualBattle.swift dist/windows-engine/Controller.swift windows/Engine/Main.swift -o "$release/engine/ro-engine.exe"; Check-Exit

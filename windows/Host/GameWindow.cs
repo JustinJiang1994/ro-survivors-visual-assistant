@@ -99,7 +99,7 @@ public sealed class GameWindow : Window {
                     File.Copy(frame.pngPath,Path.Combine(runDirectory,"last-stale.png"),true);
                     await File.WriteAllTextAsync(Path.Combine(runDirectory,"last-stale.json"),
                         JsonSerializer.Serialize(new {frame.capturedAt,frame.timings,frame.capture,frame.observations,frameAgeMs,reply.scene}));
-                    status.Text=$"画面处理超时，等待新画面：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、识别/编码 {frame.timings.ocrMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
+                    status.Text=$"画面处理超时：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、识别 {frame.timings.recognitionMs:F0}、编码 {frame.timings.encodingMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
                 } else {
                     await input.Apply(reply,()=>active&&generation==epoch,async kind=>{
                         if(kind=="reload")browser.CoreWebView2.Reload();

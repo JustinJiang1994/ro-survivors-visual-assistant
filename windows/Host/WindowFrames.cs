@@ -81,6 +81,15 @@ internal sealed class WindowFrames : IDisposable {
             var frameTicks=frame.SystemRelativeTime.Ticks;
             var qpc=Stopwatch.GetTimestamp();
             var age=qpc/(double)Stopwatch.Frequency-frameTicks/(double)TimeSpan.TicksPerSecond;
+            // Wuying returned a frame timestamp 20.28ms ahead of QPC. Wait for
+            // a small lead to elapse, rather than disabling WGC for the run.
+            // Never clamp the age or move capturedAt forward: re-read QPC and
+            // retain the original age checks and request-start lower bound.
+            if(age<0 && age>=-0.1) {
+                await Task.Delay(TimeSpan.FromSeconds(-age)+TimeSpan.FromMilliseconds(1),token);
+                qpc=Stopwatch.GetTimestamp();
+                age=qpc/(double)Stopwatch.Frequency-frameTicks/(double)TimeSpan.TicksPerSecond;
+            }
             if(age<0 || age>2)throw new InvalidOperationException(FormattableString.Invariant(
                 $"Invalid window frame timestamp: ageSeconds={age:R}, frameTicks={frameTicks}, qpc={qpc}, frequency={Stopwatch.Frequency}, requestElapsedMs={(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-requestedAt)*1000:R}"));
             var capturedAt=Math.Min(requestedAt,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-age);

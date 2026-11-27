@@ -114,6 +114,11 @@ public sealed class ScreenReader : IDisposable {
             var text=Regex.Replace(string.Join(" ",words.Select(w=>w.Text)),@"(?<=[\p{IsCJKUnifiedIdeographs}])\s+(?=[\p{IsCJKUnifiedIdeographs}])","");
             return new Observation(text,1,(double)x/ocrWidth,1-(double)bottom/ocrHeight,(double)(right-x)/ocrWidth,(double)(bottom-y)/ocrHeight);
         }).ToArray();
+        var supplementTimer=Stopwatch.StartNew();
+        observations=await DifficultyOcr.Supplement(ocr,pixels,width,height,observations);
+        recognitionMs+=supplementTimer.Elapsed.TotalMilliseconds;
+        ocrEnd=timer.Elapsed.TotalMilliseconds;
+        token.ThrowIfCancellationRequested();
         var pngPath=Path.Combine(directory,"current.png");var rgbaPath=Path.Combine(directory,"current.rgba");
         // Keep the exact source screenshot for evidence, without a second PNG encode.
         // OCR boxes are normalized, while the vision engine still receives calibrated 2x RGBA.

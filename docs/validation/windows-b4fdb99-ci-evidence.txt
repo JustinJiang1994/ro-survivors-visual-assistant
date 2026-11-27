@@ -1,0 +1,14 @@
+Version: b4fdb99d4632a28a3c349bffbdbf0c2de65e94fc
+Run: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46023564157
+Job: 140589061824
+Conclusion: success
+
+2026-11-27T15:20:41.3041054Z OCR geometry: null/zero, clockwise/counterclockwise, non-square center and four-corner bounds passed
+2026-11-27T15:21:19.4271340Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 459.35 ms (this host only)
+2026-11-27T15:22:03.0162656Z 135 visual classification/card/navigation policy checks passed
+2026-11-27T15:22:52.7211983Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-27T15:23:36.4256995Z Portable core, real screenshots, login protocol and stop checks passed
+2026-11-27T15:24:40.1197243Z   ROSurvivors.Windows -> D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\windows\Host\bin\Release\net8.0-windows10.0.19041.0\win-x64\ROSurvivorsVisual.dll
+2026-11-27T15:24:40.7995514Z   ROSurvivors.Windows -> D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant\dist\windows-release\
+2026-11-27T15:25:22.0126865Z D:\a\ro-survivors-visual-assistant\ro-survivors-visual-assistant/dist/ROSurvivorsVisual-Windows-x64.zip
+2026-11-27T15:25:22.2115739Z   path: dist/ROSurvivorsVisual-Windows-x64.zip

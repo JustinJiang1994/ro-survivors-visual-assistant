@@ -49,16 +49,32 @@ final class CGContext {
             // shifts a 4x minimap sample by up to 1.5 source pixels at its edges.
             let wx=weights(image.width,width),wy=weights(image.height,height)
             var horizontal=[Double](repeating:0,count:width*image.height*4)
-            for y in 0..<image.height {for x in 0..<width {for c in 0..<4 {
-                var value=0.0
-                for (sx,w) in wx[x] {value+=Double(image.bytes[(y*image.width+sx)*4+c])*w}
-                horizontal[(y*width+x)*4+c]=value
-            }}}
-            for y in 0..<height {for x in 0..<width {for c in 0..<4 {
-                var value=0.0
-                for (sy,w) in wy[y] {value+=horizontal[(sy*width+x)*4+c]*w}
-                target[y*stride+x*4+c]=UInt8(max(0,min(255,value.rounded())))
-            }}}
+            // Share each tap's index and weight across RGBA. Keep each channel's
+            // accumulation order unchanged so the rounded pixels stay identical.
+            for y in 0..<image.height {for x in 0..<width {
+                var r=0.0,g=0.0,b=0.0,a=0.0
+                let row=y*image.width*4
+                for (sx,w) in wx[x] {
+                    let i=row+sx*4
+                    r+=Double(image.bytes[i])*w;g+=Double(image.bytes[i+1])*w
+                    b+=Double(image.bytes[i+2])*w;a+=Double(image.bytes[i+3])*w
+                }
+                let i=(y*width+x)*4
+                horizontal[i]=r;horizontal[i+1]=g;horizontal[i+2]=b;horizontal[i+3]=a
+            }}
+            for y in 0..<height {for x in 0..<width {
+                var r=0.0,g=0.0,b=0.0,a=0.0
+                for (sy,w) in wy[y] {
+                    let i=(sy*width+x)*4
+                    r+=horizontal[i]*w;g+=horizontal[i+1]*w
+                    b+=horizontal[i+2]*w;a+=horizontal[i+3]*w
+                }
+                let i=y*stride+x*4
+                target[i]=UInt8(max(0,min(255,r.rounded())))
+                target[i+1]=UInt8(max(0,min(255,g.rounded())))
+                target[i+2]=UInt8(max(0,min(255,b.rounded())))
+                target[i+3]=UInt8(max(0,min(255,a.rounded())))
+            }}
             return
         }
         // Area resampling preserves thin gold rims and tiny minimap glyphs

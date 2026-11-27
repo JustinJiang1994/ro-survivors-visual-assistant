@@ -39,5 +39,15 @@ classifier=(root/'macos/VisualClassifier.swift').read_text(encoding="utf-8").rep
 a=classifier.index('enum VisualOCR {');b=classifier.index('\n enum VisualPosition',a)
 classifier=classifier[:a]+classifier[b:]
 (out/'VisualClassifier.swift').write_text(classifier,encoding="utf-8")
-(out/'VisualBattle.swift').write_text((root/'macos/VisualBattle.swift').read_text(encoding="utf-8").replace('import CoreGraphics',''),encoding="utf-8")
+battle=(root/'macos/VisualBattle.swift').read_text(encoding="utf-8").replace('import CoreGraphics','')
+# Portable CGContext uses the same cubic kernel for low and high quality.
+# Quartz needs the second render, but the Windows implementation produces the
+# identical pixels twice. Keep one immutable buffer for both consumers.
+a=battle.index('        var minimapBytes = [UInt8](repeating: 0, count: w*h*4)')
+b=battle.index('        if !mapRendered { minimapBytes = bytes }',a)+len('        if !mapRendered { minimapBytes = bytes }')
+block=battle[a:b]
+if block.count('ctx.draw(image,')!=1 or 'ctx.interpolationQuality = .high' not in block:
+    raise RuntimeError('Portable minimap render reuse requires review')
+battle=battle[:a]+'        let minimapBytes = bytes // Portable low/high cubic output is identical.'+battle[b:]
+(out/'VisualBattle.swift').write_text(battle,encoding="utf-8")
 print(out)

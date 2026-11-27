@@ -85,8 +85,13 @@ internal sealed class WindowFrames : IDisposable {
             // a small lead to elapse, rather than disabling WGC for the run.
             // Never clamp the age or move capturedAt forward: re-read QPC and
             // retain the original age checks and request-start lower bound.
-            if(age<0 && age>=-0.1) {
-                await Task.Delay(TimeSpan.FromSeconds(-age)+TimeSpan.FromMilliseconds(1),token);
+            var timestampWait=Stopwatch.StartNew();
+            while(age<0 && age>=-0.1 && timestampWait.ElapsedMilliseconds<150) {
+                // A single fractional-millisecond delay can wake slightly early
+                // on Windows: Wuying still reported -0.093ms after that delay.
+                // Wait again against the same native timestamp, with an integer
+                // delay and a strict bound. Never relabel a future frame as fresh.
+                await Task.Delay(Math.Max(10,(int)Math.Ceiling(-age*1000)+2),token);
                 qpc=Stopwatch.GetTimestamp();
                 age=qpc/(double)Stopwatch.Frequency-frameTicks/(double)TimeSpan.TicksPerSecond;
             }

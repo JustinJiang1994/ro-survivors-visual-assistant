@@ -145,6 +145,11 @@ enum VisualHealth {
 }
 
 enum VisualLobby {
+    static func isCaptainLabel(_ text: String) -> Bool {
+        // Wuying Windows OCR, 20261127-150247-333, frame 40:
+        // 遠征隊長 was read as 還征隊長. Keep this exact, scoped alias.
+        text == "遠征隊長" || text == "還征隊長"
+    }
     static func isPlaza(_ observations: [TextObservation]) -> Bool {
         let text = observations.map(\.text).joined(separator: "").filter { !$0.isWhitespace }
         if text.contains("返回普隆德拉") { return false } // character panel is not a walkable plaza
@@ -154,7 +159,7 @@ enum VisualLobby {
     }
     static func heading(_ observations: [TextObservation]) -> Set<UInt16>? {
         guard isPlaza(observations),
-              let captain = observations.first(where: { $0.confidence >= 0.4 && $0.text == "遠征隊長" }) else { return nil }
+              let captain = observations.first(where: { $0.confidence >= 0.4 && isCaptainLabel($0.text) }) else { return nil }
         // Caption sits above the NPC sprite. Both coordinates come from the
         // rendered plaza; the player stays at viewport center as the camera follows.
         let dx = captain.x + captain.width/2 - 0.5

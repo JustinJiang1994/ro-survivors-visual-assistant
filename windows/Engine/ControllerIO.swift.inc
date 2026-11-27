@@ -73,7 +73,10 @@
             }
             if let deadline=statsAuditPendingUntil,scene != .runStats {
                 releaseMovement()
-                if Date()>deadline {stopRun("属性面板未确认")}
+                if Date()>deadline {
+                    _=captureEvidence(image,scene:scene,observations:observations)
+                    stopRun("属性面板未确认")
+                }
                 return response(scene:scene.rawValue)
             }
             let dungeon=["普隆德拉地下水道","失事輪","柏伊亞嵐島"].contains(selectedStage)

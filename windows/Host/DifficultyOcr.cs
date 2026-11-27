@@ -49,7 +49,8 @@ internal static class DifficultyOcr {
             if(!Regex.IsMatch(text,@"^\d{3}%$")||!int.TryParse(text.TrimEnd('%'),out var value))continue;
             var x=line.Words.Min(w=>w.BoundingRect.X);var y=line.Words.Min(w=>w.BoundingRect.Y);
             var r=line.Words.Max(w=>w.BoundingRect.Right);var b=line.Words.Max(w=>w.BoundingRect.Bottom);
-            var item=new Observation(text,1,(left+x/scale)/width,1-(top+b/scale)/height,(r-x)/scale/width,(b-y)/scale/height);
+            var box=OcrGeometry.Restore(x,y,r-x,b-y,cw,ch,recognized.TextAngle);
+            var item=new Observation(text,1,(left+box.X/scale)/width,1-(top+(box.Y+box.Height)/scale)/height,box.Width/scale/width,box.Height/scale/height);
             var rows=labels.Select((row,i)=>(row,i)).Where(p=>Math.Abs(item.y+item.height/2-p.row.y-p.row.height/2)<.012).ToArray();
             if(rows.Length!=1||HasValue(rows[0].row)||value<100||value>Maxima[rows[0].i]||value%5!=0)continue;
             additions.Add(item);

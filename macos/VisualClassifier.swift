@@ -33,6 +33,13 @@ enum VisualScene: String, Codable {
         if text.contains("中文頻道") && text.contains("現在不要") { return .notice }
         if text.contains("選擇大廳") && text.contains("單人大廳") { return .lobby }
         if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }
+        // Wuying full-frame OCR can omit the Continue button. The two
+        // independently positioned pause-menu labels still require stopping.
+        if observations.contains(where: {
+            $0.text == "暫停" && $0.x > 0.30 && $0.x < 0.55 && $0.y > 0.55 && $0.y < 0.70 && $0.height < 0.05
+        }), observations.contains(where: {
+            $0.text == "離開到選單" && $0.x > 0.35 && $0.x < 0.60 && $0.y > 0.30 && $0.y < 0.50 && $0.height < 0.05
+        }) { return .paused }
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
         if compact.contains("選擇你的神祇") { return .picker }
         if text.contains("選擇技能") || text.contains("选择技能") || text.contains("選一張卡") || text.contains("選擇一件裝備") || text.contains("升級！") { return .picker }

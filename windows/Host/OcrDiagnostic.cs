@@ -14,7 +14,7 @@ namespace ROSurvivors.Windows;
 // Read-only comparison on one frozen screenshot; never used to drive inputs.
 internal static class OcrDiagnostic {
     private const int Width=1840,Height=1234;
-    private sealed record Word(string text,double x,double y,double width,double height);
+    private sealed record Word(string text,double x,double y,double width,double height,double? textAngle);
     private sealed record Sample(string mode,int round,double milliseconds,Word[] words,string? error);
     public static async Task<string> Run(string source,string version,CancellationToken token) {
         var output=Path.Combine(Path.GetDirectoryName(source)!,"ocr-diagnostic-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");
@@ -27,7 +27,7 @@ internal static class OcrDiagnostic {
             var converted=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
             var result=new byte[Width*Height*4];converted.CopyPixels(result,Width*4,0);return result;
         },token);
-        string[] modes=["full-bgra","full-gray","two-bands"];
+        string[] modes=["full-bgra","full-gray","two-bands","top-hud","stats-panel"];
         for(int round=0;round<3;round++) {
             for(int step=0;step<modes.Length;step++) {
                 token.ThrowIfCancellationRequested();
@@ -35,6 +35,8 @@ internal static class OcrDiagnostic {
                 var timer=Stopwatch.StartNew();
                 try {
                     var words=await Task.Run(async()=> {
+                        if(mode=="top-hud")return await Recognize(pixels,0,(int)Math.Ceiling(Height*.24),false);
+                        if(mode=="stats-panel")return await Recognize(pixels,(int)(Height*.17),(int)Math.Ceiling(Height*.67),false,(int)Math.Ceiling(Width*.32));
                         if(mode!="two-bands")return await Recognize(pixels,0,Height,mode=="full-gray");
                         const int middle=Height/2,overlap=96;
                         var top=Recognize(pixels,0,middle+overlap,false);
@@ -52,22 +54,25 @@ internal static class OcrDiagnostic {
                 // Preserve completed samples even if a later round is cancelled.
                 await File.WriteAllTextAsync(output,JsonSerializer.Serialize(new {version,source,width=Width,height=Height,samples}),CancellationToken.None);
                 var summary="Version: "+version.Trim()+"\nSource: "+source+"\nFrozen 1840x1234 image; no PNG encoding during these samples.\n"+
-                    string.Join("\n",samples.Select(s=>$"{s.mode} round {s.round+1}: {s.milliseconds:F1} ms, {s.words.Length} words"+(s.error==null?"":" ERROR "+s.error)))+
+                    string.Join("\n",samples.Select(s=>$"{s.mode} round {s.round+1}: {s.milliseconds:F1} ms, {s.words.Length} words, angles=[{string.Join(",",s.words.Select(w=>w.textAngle).Distinct())}]"+(s.error==null?"":" ERROR "+s.error)))+
                     "\n\n"+string.Join("\n\n",samples.GroupBy(s=>s.mode).Select(g=>g.Key+" latest text:\n"+string.Join(" ",g.Last().words.Select(w=>w.text))));
                 await File.WriteAllTextAsync(Path.ChangeExtension(output,".txt"),summary,CancellationToken.None);
             }
         }
         return output;
     }
-    private static async Task<Word[]> Recognize(byte[] pixels,int top,int height,bool gray) {
+    private static async Task<Word[]> Recognize(byte[] pixels,int top,int height,bool gray,int width=Width) {
         var engine=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
-        var crop=new byte[Width*height*4];Buffer.BlockCopy(pixels,top*Width*4,crop,0,crop.Length);
-        using var bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,Width,height,BitmapAlphaMode.Premultiplied);
+        var crop=new byte[width*height*4];
+        for(int y=0;y<height;y++)Buffer.BlockCopy(pixels,(top+y)*Width*4,crop,y*width*4,width*4);
+        using var bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,width,height,BitmapAlphaMode.Premultiplied);
         bitmap.CopyFromBuffer(crop.AsBuffer());
         using var converted=gray?SoftwareBitmap.Convert(bitmap,BitmapPixelFormat.Gray8,BitmapAlphaMode.Ignore):null;
         var result=await engine.RecognizeAsync(converted??bitmap);
-        return result.Lines.SelectMany(l=>l.Words).Select(w=>new Word(w.Text,w.BoundingRect.X,
-            w.BoundingRect.Y+top,w.BoundingRect.Width,w.BoundingRect.Height)).ToArray();
+        return result.Lines.SelectMany(l=>l.Words).Select(w=> {
+            var b=OcrGeometry.Restore(w.BoundingRect.X,w.BoundingRect.Y,w.BoundingRect.Width,w.BoundingRect.Height,width,height,result.TextAngle);
+            return new Word(w.Text,b.X,b.Y+top,b.Width,b.Height,result.TextAngle);
+        }).ToArray();
     }
 }

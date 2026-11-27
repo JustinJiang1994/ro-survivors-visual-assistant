@@ -17,7 +17,8 @@ namespace ROSurvivors.Windows;
 public sealed record Observation(string text,float confidence,double x,double y,double width,double height);
 // ocrMs measures the parallel OCR + lossless evidence encoding stage.
 public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrMs,double persistMs,double recognitionMs,double encodingMs);
-public sealed record CaptureDetails(string mode,int sourceWidth,int sourceHeight,string? fallbackReason);
+public sealed record CaptureDetails(string mode,int sourceWidth,int sourceHeight,string? fallbackReason,double? textAngle=null,OcrPass[]? ocrSupplements=null);
+public sealed record OcrPass(string region,double? textAngle,int observations);
 public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings,CaptureDetails capture);
 public sealed class ScreenReader : IDisposable {
     private WindowFrames? windowFrames;
@@ -97,24 +98,10 @@ public sealed class ScreenReader : IDisposable {
         png=await pngTask;
         var result=await ocrTask;
         var ocrEnd=timer.Elapsed.TotalMilliseconds;
-        var groups=new List<List<OcrWord>>();
-        foreach(var line in result.Lines) {
-            List<OcrWord> group=[];
-            foreach(var word in line.Words.OrderBy(w=>w.BoundingRect.X)) {
-                // OCR can merge three horizontally aligned cards into one line.
-                // Preserve visual columns using a gap in rendered word boxes.
-                if(group.Count>0 && word.BoundingRect.X-group[^1].BoundingRect.Right>ocrWidth*0.035) {groups.Add(group);group=[];}
-                group.Add(word);
-            }
-            if(group.Count>0)groups.Add(group);
-        }
-        var observations=groups.Select(words=> {
-            var x=words.Min(w=>w.BoundingRect.X);var y=words.Min(w=>w.BoundingRect.Y);
-            var right=words.Max(w=>w.BoundingRect.Right);var bottom=words.Max(w=>w.BoundingRect.Bottom);
-            var text=Regex.Replace(string.Join(" ",words.Select(w=>w.Text)),@"(?<=[\p{IsCJKUnifiedIdeographs}])\s+(?=[\p{IsCJKUnifiedIdeographs}])","");
-            return new Observation(text,1,(double)x/ocrWidth,1-(double)bottom/ocrHeight,(double)(right-x)/ocrWidth,(double)(bottom-y)/ocrHeight);
-        }).ToArray();
+        var observations=OcrReadings.Read(result,ocrWidth,ocrHeight,width,height);
         var supplementTimer=Stopwatch.StartNew();
+        var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations);
+        observations=supplemental.observations;
         observations=await DifficultyOcr.Supplement(ocr,pixels,width,height,observations);
         recognitionMs+=supplementTimer.Elapsed.TotalMilliseconds;
         ocrEnd=timer.Elapsed.TotalMilliseconds;
@@ -127,7 +114,7 @@ public sealed class ScreenReader : IDisposable {
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
             new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,encodingMs),
-            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,fallbackReason));
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,fallbackReason,result.TextAngle,supplemental.passes));
     }
     public void Dispose()=>windowFrames?.Dispose();
     private static byte[] EncodePng(BitmapSource source) {

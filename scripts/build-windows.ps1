@@ -8,6 +8,7 @@ if (-not (Get-Command swiftc -ErrorAction SilentlyContinue)) { throw 'Install Sw
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install .NET 8 SDK first.' }
 python scripts/generate-windows-engine.py; Check-Exit
 if(-not $SkipTests) {
+    dotnet run --project test/windows/OcrGeometryHarness -c Release; Check-Exit
     python scripts/test-windows-png.py; Check-Exit
     python scripts/test-windows-core.py; Check-Exit
 }

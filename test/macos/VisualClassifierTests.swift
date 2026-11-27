@@ -17,6 +17,15 @@ import Foundation
   }
   precondition(VisualScene.classify(windowsHUD+[obs("暫停 繼續")]) == .paused)
   precondition(VisualScene.classify(windowsHUD+[obs("選一張卡")]) == .picker)
+  // Live bc260c6 frame-1795791579823-6-unknown: Continue was absent.
+  let missingContinue=[
+      TextObservation(text:"暫停",confidence:1,x:0.3782608695652174,y:0.6166936790923825,width:0.029891304347826088,height:0.02106969205834684),
+      TextObservation(text:"離開到選單",confidence:1,x:0.46793478260869564,y:0.3889789303079416,width:0.0641304347826087,height:0.017017828200972446)
+  ]
+  precondition(VisualScene.classify(windowsHUD+missingContinue) == .paused,"Actual pause menu must mask HUD even without Continue OCR")
+  precondition(VisualScene.classify([missingContinue[0]]) == .unknown)
+  precondition(VisualScene.classify([missingContinue[1]]) == .unknown)
+  precondition(VisualScene.classify(missingContinue.map {TextObservation(text:$0.text,confidence:1,x:0.05,y:0.05,width:$0.width,height:$0.height)}) == .unknown,"Unrelated text outside the pause modal cannot authorize the fallback")
   precondition(VisualHealth.fraction([TextObservation(text:"396 V 396",confidence:1,x:0.5,y:0.91,width:0.05,height:0.02)]) == nil)
   precondition(VisualHealth.fraction([TextObservation(text:"397 V 396",confidence:1,x:0.2,y:0.91,width:0.05,height:0.02)]) == nil)
   let auditFrame=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/cave-stats-interrupted-chest.json")))

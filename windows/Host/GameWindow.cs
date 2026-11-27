@@ -130,10 +130,12 @@ public sealed class GameWindow : Window {
         start.IsEnabled=false;diagnose.IsEnabled=false;stop.IsEnabled=true;
         try {
             var runsPath=Path.Combine(root,"runs");
-            var source=Directory.Exists(runsPath)?Directory.GetDirectories(runsPath).OrderByDescending(x=>x)
-                .Select(x=>Path.Combine(x,"last-stale.png")).FirstOrDefault(File.Exists):null;
-            if(source==null)throw new IOException("尚无超时截图，请先运行助手并保存记录。");
-            status.Text="正在对同一张已保存截图比较完整、灰度和分区识别；不会操作游戏，可点停止取消。";
+            var latest=Directory.Exists(runsPath)?Directory.GetDirectories(runsPath).OrderByDescending(x=>x).FirstOrDefault():null;
+            if(latest==null)throw new IOException("尚无截图，请先运行助手并保存记录。");
+            var picker=new Microsoft.Win32.OpenFileDialog{Title="选择要诊断的运行截图",InitialDirectory=latest,FileName="current.png",Filter="运行截图 (*.png)|*.png",CheckFileExists=true};
+            if(picker.ShowDialog(this)!=true){status.Text="识别诊断已取消。";return;}
+            var source=picker.FileName;
+            status.Text="正在对所选截图比较完整、灰度、分区和局部识别；不会操作游戏，可点停止取消。";
             var version=await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,"build-version.txt"));
             var output=await OcrDiagnostic.Run(source,version,cancellation.Token);
             status.Text="识别诊断已保存："+output;

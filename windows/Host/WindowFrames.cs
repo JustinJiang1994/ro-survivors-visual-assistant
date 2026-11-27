@@ -76,12 +76,17 @@ internal sealed class WindowFrames : IDisposable {
             token.ThrowIfCancellationRequested();
             // SystemRelativeTime is QPC time. Include queued-frame age in the existing
             // 1.2s guard; never pretend an old frame was captured after readback/OCR.
-            var age=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency-frame.SystemRelativeTime.TotalSeconds;
-            if(age<0 || age>2)throw new InvalidOperationException("Invalid window frame timestamp");
+            // Read the native frame timestamp first, then sample QPC. Retain both
+            // values on failure so negative age and a delayed frame are distinguishable.
+            var frameTicks=frame.SystemRelativeTime.Ticks;
+            var qpc=Stopwatch.GetTimestamp();
+            var age=qpc/(double)Stopwatch.Frequency-frameTicks/(double)TimeSpan.TicksPerSecond;
+            if(age<0 || age>2)throw new InvalidOperationException(FormattableString.Invariant(
+                $"Invalid window frame timestamp: ageSeconds={age:R}, frameTicks={frameTicks}, qpc={qpc}, frequency={Stopwatch.Frequency}, requestElapsedMs={(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-requestedAt)*1000:R}"));
             var capturedAt=Math.Min(requestedAt,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0-age);
             Marshal.ThrowExceptionForHR(DwmGetWindowAttribute(hwnd,9,out var bounds,Marshal.SizeOf<NativeRect>()));
             if(Math.Abs(frame.ContentSize.Width-(bounds.right-bounds.left))>2 || Math.Abs(frame.ContentSize.Height-(bounds.bottom-bounds.top))>2)
-                throw new InvalidOperationException("Window frame size changed");
+                throw new InvalidOperationException($"Window frame size changed: frame={frame.ContentSize.Width}x{frame.ContentSize.Height}, bounds={bounds.left},{bounds.top},{bounds.right},{bounds.bottom}");
             var top=browser.PointToScreen(new Point(0,0));
             var bottom=browser.PointToScreen(new Point(browser.ActualWidth,browser.ActualHeight));
             var crop=new Int32Rect((int)Math.Round(top.X-bounds.left),(int)Math.Round(top.Y-bounds.top),

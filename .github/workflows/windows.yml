@@ -39,3 +39,17 @@ jobs:
           name: ROSurvivorsVisual-Windows-x64
           path: dist/ROSurvivorsVisual-Windows-x64.zip
           if-no-files-found: error
+      # Small diagnostic update for the already-deployed 46a6ee2 runtime bundle.
+      # This is not a standalone installation or a general engine updater.
+      - name: Package host diagnostic update
+        shell: pwsh
+        run: |
+          $target='dist/host-update'
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item dist/windows-release/ROSurvivorsVisual.exe,dist/windows-release/ROSurvivorsVisual.dll,dist/windows-release/ROSurvivorsVisual.pdb,dist/windows-release/build-version.txt $target
+          Copy-Item windows/HOST-UPDATE.md $target
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROSurvivorsVisual-HostUpdate-for-46a6ee2
+          path: dist/host-update/*
+          if-no-files-found: error

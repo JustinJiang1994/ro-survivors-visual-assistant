@@ -7,44 +7,64 @@ using System.Text.RegularExpressions;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using System.Windows;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using BitmapFrame = System.Windows.Media.Imaging.BitmapFrame;
 namespace ROSurvivors.Windows;
 public sealed record Observation(string text,float confidence,double x,double y,double width,double height);
+// ocrMs measures the parallel OCR + lossless evidence encoding stage.
 public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrMs,double persistMs);
-public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings);
-public sealed class ScreenReader {
+public sealed record CaptureDetails(string mode,int sourceWidth,int sourceHeight,string? fallbackReason);
+public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings,CaptureDetails capture);
+public sealed class ScreenReader : IDisposable {
+    private WindowFrames? windowFrames;
+    private readonly WebView2 browser;
+    private string? fallbackReason;
     private readonly OcrEngine ocr;
     private bool usePreviewFallback;
-    public ScreenReader() {
+    public ScreenReader(Window owner,WebView2 browser) {
+        this.browser=browser;
         ocr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。请管理员运行：Add-WindowsCapability -Online -Name Language.OCR~~~zh-TW~0.0.1.0，然后重启助手。");
+        try {windowFrames=new WindowFrames(owner);}
+        catch(Exception e){fallbackReason=e.GetType().Name+": "+e.Message;}
     }
-    public async Task<Frame> Capture(CoreWebView2 web,string directory) {
+    public async Task<Frame> Capture(CoreWebView2 web,string directory,CancellationToken token) {
         var capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
         var timer=Stopwatch.StartNew();
-        // Lossless PNG with fast encoding avoids spending the frame budget on compression.
-        // Capture the view, not the emulated surface. Chromium's surface path
-        // temporarily changes emulation/view sizes and caused visible shrinkage
-        // in WebView2 on the 150% DPI Wuying desktop. No page/game state is read.
-        byte[] png;
-        if(!usePreviewFallback) {
-            try {
-                var response=await web.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
-                    "{\"format\":\"png\",\"fromSurface\":false,\"captureBeyondViewport\":false,\"optimizeForSpeed\":true}");
-                using var document=JsonDocument.Parse(response);
-                png=Convert.FromBase64String(document.RootElement.GetProperty("data").GetString()!);
-            } catch(COMException) {
-                usePreviewFallback=true;
-                png=await CapturePreview(web);
+        BitmapSource? decoded=null;
+        byte[]? png=null;
+        var mode="windows-graphics-capture";
+        if(windowFrames!=null) {
+            try {(decoded,capturedAt)=await windowFrames.Capture(browser,token);}
+            catch(OperationCanceledException) when(token.IsCancellationRequested){throw;}
+            catch(Exception e) {
+                fallbackReason=e.GetType().Name+": "+e.Message;
+                windowFrames.Dispose();windowFrames=null;
             }
-        } else png=await CapturePreview(web);
-        using var stream=new MemoryStream(png,false);
+        }
+        if(decoded==null) {
+            // Start a fresh age budget only for a genuinely new fallback screenshot.
+            capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
+            if(!usePreviewFallback) {
+                try {
+                    var response=await web.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
+                        "{\"format\":\"png\",\"fromSurface\":false,\"captureBeyondViewport\":false,\"optimizeForSpeed\":true}");
+                    using var document=JsonDocument.Parse(response);
+                    png=Convert.FromBase64String(document.RootElement.GetProperty("data").GetString()!);
+                }catch(COMException){usePreviewFallback=true;}
+            }
+            if(usePreviewFallback)png=await CapturePreview(web);
+            mode=usePreviewFallback ? "webview-preview-png":"cdp-view-png";
+            using var stream=new MemoryStream(png!,false);
+            decoded=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+        }
+        token.ThrowIfCancellationRequested();
         var captureMs=timer.Elapsed.TotalMilliseconds;
-        stream.Position=0;
-        var decoded=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+        decoded.Freeze();
         // Keep the calibrated 920x617 CSS viewport, normalize its raster to 2x.
         const int width=1840,height=1234;
         if(Math.Abs((double)decoded.PixelWidth/decoded.PixelHeight-(double)width/height)>0.02)
@@ -58,7 +78,14 @@ public sealed class ScreenReader {
         using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,ocrWidth,ocrHeight,BitmapAlphaMode.Premultiplied);
         software.CopyFromBuffer(pixels.AsBuffer());
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
-        var result=await ocr.RecognizeAsync(software);
+        // Encode evidence concurrently with OCR; recognition uses untouched BGRA.
+        // Both tasks finish before publishing the frame, including on failure.
+        var pngTask=png!=null ? Task.FromResult(png):Task.Run(()=>EncodePng(decoded));
+        var ocrTask=ocr.RecognizeAsync(software).AsTask();
+        await Task.WhenAll(pngTask,ocrTask);
+        token.ThrowIfCancellationRequested();
+        png=await pngTask;
+        var result=await ocrTask;
         var ocrEnd=timer.Elapsed.TotalMilliseconds;
         var groups=new List<List<OcrWord>>();
         foreach(var line in result.Lines) {
@@ -84,7 +111,13 @@ public sealed class ScreenReader {
         for(int i=0;i<pixels.Length;i+=4)(pixels[i],pixels[i+2])=(pixels[i+2],pixels[i]);
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
-            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd));
+            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd),
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,fallbackReason));
+    }
+    public void Dispose()=>windowFrames?.Dispose();
+    private static byte[] EncodePng(BitmapSource source) {
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(source));
+        using var stream=new MemoryStream();encoder.Save(stream);return stream.ToArray();
     }
     private static async Task<byte[]> CapturePreview(CoreWebView2 web) {
         using var stream=new MemoryStream();

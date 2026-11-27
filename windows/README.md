@@ -50,4 +50,6 @@ python scripts/test-windows-core.py
 
 该测试运行原分类回归及真实图像回归，并验证启动/登录点击/停止协议。Apple 特有 `CGImage.shouldInterpolate` 测试替换为 Windows 实际 RGBA 缩放后的宝箱断言。测试通过只能证明覆盖的算法与协议，不能证明无影浏览器渲染、Windows OCR 质量或实战胜率。
 
-相关官方 API：[WebView2 截图](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.capturepreviewasync)、[Windows OCR](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine)、[窗口静音](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2_8)。
+窗口捕获优先使用 Windows Graphics Capture，只裁取助手窗口内的游戏区域；系统可能显示捕获边框。不可用、尺寸异常或超时会回退 WebView2 无损 PNG。逐帧日志的 `capture` 包含实际方式、源图尺寸和回退原因。`timings.ocrMs` 为并行识别与 PNG 编码阶段耗时，动作过期仍使用实际帧时间戳。此路径的云桌面性能和裁剪仍须实机验证。
+
+相关官方 API：[窗口帧捕获](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow)、[捕获帧时间戳](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime)、[WebView2 截图](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.capturepreviewasync)、[Windows OCR](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine)、[窗口静音](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2_8)。

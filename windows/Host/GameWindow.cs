@@ -17,7 +17,7 @@ public sealed class GameWindow : Window {
     private readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ROSurvivorsVisual");
     private readonly string[] stages=["普隆德拉原野","普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"];
     private int[] difficulty=[100,100,100,100,100];
-    private EngineClient? engine;private GameInput? input;private ScreenReader? reader;
+    private EngineClient? engine;private GameInput? input;
     private CancellationTokenSource? run;private bool active;private bool initialized;
     private string runDirectory="";private int epoch;
     public GameWindow() {
@@ -73,7 +73,7 @@ public sealed class GameWindow : Window {
         active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;
         run=new CancellationTokenSource();var token=run.Token;
         try {
-            SaveSettings();reader=new ScreenReader();input=new GameInput(browser.CoreWebView2);
+            SaveSettings();using var reader=new ScreenReader(this,browser);input=new GameInput(browser.CoreWebView2);
             runDirectory=Path.Combine(root,"runs",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(runDirectory);
             engine?.Dispose();engine=new EngineClient(runDirectory);
             var versionPath=Path.Combine(AppContext.BaseDirectory,"build-version.txt");var version=await File.ReadAllTextAsync(versionPath);
@@ -83,7 +83,7 @@ public sealed class GameWindow : Window {
             while(active&&!token.IsCancellationRequested&&generation==epoch) {
                 var drive=new DriveInfo(Path.GetPathRoot(root)!);
                 if(drive.AvailableFreeSpace<2L*1024*1024*1024)throw new IOException("磁盘剩余不足 2 GB，已停止保存和操作。");
-                var frame=await reader.Capture(browser.CoreWebView2,runDirectory);
+                var frame=await reader.Capture(browser.CoreWebView2,runDirectory,token);
                 if(!active||generation!=epoch)break;
                 var decisionTimer=System.Diagnostics.Stopwatch.StartNew();
                 reply=await engine.SendAsync(new {command="frame",frame.rgbaPath,frame.pngPath,frame.width,frame.height,frame.observations,frame.capturedAt});
@@ -98,8 +98,8 @@ public sealed class GameWindow : Window {
                     // frame before its normal scene-change snapshot writer runs.
                     File.Copy(frame.pngPath,Path.Combine(runDirectory,"last-stale.png"),true);
                     await File.WriteAllTextAsync(Path.Combine(runDirectory,"last-stale.json"),
-                        JsonSerializer.Serialize(new {frame.capturedAt,frame.timings,frame.observations,frameAgeMs,reply.scene}));
-                    status.Text=$"画面处理超时，等待新画面：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、OCR {frame.timings.ocrMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
+                        JsonSerializer.Serialize(new {frame.capturedAt,frame.timings,frame.capture,frame.observations,frameAgeMs,reply.scene}));
+                    status.Text=$"画面处理超时，等待新画面：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、识别/编码 {frame.timings.ocrMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
                 } else {
                     await input.Apply(reply,()=>active&&generation==epoch,async kind=>{
                         if(kind=="reload")browser.CoreWebView2.Reload();
@@ -107,7 +107,7 @@ public sealed class GameWindow : Window {
                     });
                     status.Text=reply.status;
                 }
-                await File.AppendAllTextAsync(Path.Combine(runDirectory,"decisions.jsonl"),JsonSerializer.Serialize(new {time=DateTimeOffset.UtcNow,frame.capturedAt,frame.timings,decisionMs,frameAgeMs,stale,reply})+"\n");
+                await File.AppendAllTextAsync(Path.Combine(runDirectory,"decisions.jsonl"),JsonSerializer.Serialize(new {time=DateTimeOffset.UtcNow,frame.capturedAt,frame.timings,frame.capture,decisionMs,frameAgeMs,stale,reply})+"\n");
                 if(!reply.active){await Stop(reply.status);break;}
                 await Task.Delay(180,token);
             }

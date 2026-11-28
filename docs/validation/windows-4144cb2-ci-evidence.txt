@@ -1,0 +1,12 @@
+Commit: 4144cb24d5cc7b613ec7f9f3b28a6dcde8cd60dc
+Run: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46128249594
+Job: 140927564640; conclusion: success
+2026-11-28T09:01:03.2411004Z OCR geometry: null/zero, clockwise/counterclockwise, non-square center and four-corner bounds passed
+2026-11-28T09:01:37.6186807Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 336.01 ms (this host only)
+2026-11-28T09:02:25.3156438Z 135 visual classification/card/navigation policy checks passed
+2026-11-28T09:03:33.3723998Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-28T09:04:21.4773610Z Portable core, real screenshots, login protocol and stop checks passed
+2026-11-28T09:07:01.4387181Z SHA256 digest of uploaded artifact zip is 8e40dd45346731a7be8b3078d07b052ad74eb59c3704106ea046a0e2d99b2aeb
+2026-11-28T09:07:01.8331447Z Artifact download URL: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46128249594/artifacts/15256118817
+2026-11-28T09:07:03.3187471Z SHA256 digest of uploaded artifact zip is 9c15801eb1c10d52a68b13a7c9daf4b68d9f83a602fe350b8c6b468aec63439c
+2026-11-28T09:07:03.6426580Z Artifact download URL: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46128249594/artifacts/15256667521

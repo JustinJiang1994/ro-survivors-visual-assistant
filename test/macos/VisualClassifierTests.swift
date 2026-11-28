@@ -2,6 +2,20 @@ import Foundation
 @main struct Checks {
  static func main() {
   func obs(_ s: String) -> TextObservation { TextObservation(text:s, confidence:1, x:0, y:0, width:1, height:1) }
+  // Transcribed relevant observations from Wuying 20c52e7,
+  // frame-1795834008940-1-unknown.json; not a synthetic full-frame fixture.
+  let spacedUpgrade=[
+      TextObservation(text:"升級 !",confidence:1,x:0.45054,y:0.91896,width:0.08641,height:0.04457),
+      TextObservation(text:"冰箭術",confidence:1,x:0.21576,y:0.41977,width:0.05707,height:0.02836),
+      TextObservation(text:"聖靈召喚",confidence:1,x:0.46141,y:0.40665,width:0.07663,height:0.02674),
+      TextObservation(text:"冰箭術",confidence:1,x:0.72772,y:0.43436,width:0.05598,height:0.02674)
+  ]
+  precondition(VisualScene.classify(spacedUpgrade) == .picker)
+  precondition(VisualStatsAudit.interruptedByPicker(spacedUpgrade))
+  for i in 0..<spacedUpgrade.count {
+      precondition(VisualScene.classify(spacedUpgrade.enumerated().filter {$0.offset != i}.map(\.element)) != .picker,"Missing heading or card column must not authorize this OCR fallback")
+  }
+  precondition(VisualScene.classify([obs("升級 !")]+Array(spacedUpgrade.dropFirst())) != .picker,"Upgrade wording outside header is not a picker")
   let auditPicker=[obs("寶箱 選擇一件裝備 選一張卡片")]+[0.15,0.45,0.75].map {x in
       TextObservation(text:"INT 料理",confidence:1,x:x,y:0.4,width:0.1,height:0.03)
   }

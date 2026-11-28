@@ -9,7 +9,13 @@ namespace ROSurvivors.Windows;
 // the classifier still requires actual text, never inferred labels or values.
 internal static class HudOcr {
     public static async Task<(Observation[] observations,OcrPass[] passes)> Supplement(OcrEngine engine,byte[] pixels,int width,int height,Observation[] observations) {
-        string[] statsNames=["STR","AGI","VIT","INT","DEX","LUK"];
+        // The panel can open on the derived-stat list, with no STR/AGI rows.
+        // Wuying's upper band can be empty while the lower band still reads
+        // DEF/armor/critical rows. Those observed labels must also trigger the
+        // focused crop; they do not by themselves classify the panel as open.
+        string[] statsNames=["STR","AGI","VIT","INT","DEX","LUK",
+            "HP","近戰 ATK","遠程 ATK","MATK","傷害","冷卻縮減","速度",
+            "DEF","護甲","受到傷害","爆擊","貫穿","普攻貫穿","爆擊傷害","迴避","尋寶率"];
         int statLabels=observations.Where(o=>o.x<.30&&o.y>.15&&o.y<.85&&statsNames.Contains(o.text.Trim())).Select(o=>o.text.Trim()).Distinct().Count();
         bool statsTitle=observations.Any(o=>o.text.Contains("本局素質"));
         bool experience=observations.Any(o=>o.text.Trim().Equals("EXP",StringComparison.OrdinalIgnoreCase)&&o.x<.25&&o.y>.85&&o.height<.04);

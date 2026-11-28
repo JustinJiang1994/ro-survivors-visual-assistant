@@ -56,11 +56,11 @@ public sealed class GameWindow : Window {
             var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
             await browser.EnsureCoreWebView2Async(environment);
             browser.CoreWebView2.Settings.IsZoomControlEnabled=false;browser.ZoomFactor=1;
-            // Cloud desktops often use 150–200% Windows scaling. Keep the game's
-            // CSS layout and input coordinates, but avoid multiplying canvas work
-            // by the desktop DPI. This changes rendering only, not game state.
+            // Render text at native 2x detail while retaining the calibrated CSS
+            // viewport and input coordinates. ScreenReader captures the browser
+            // surface before Windows downsamples it for display.
             await browser.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
-                "{\"width\":920,\"height\":617,\"deviceScaleFactor\":1,\"mobile\":false}");
+                "{\"width\":920,\"height\":617,\"deviceScaleFactor\":2,\"mobile\":false}");
             browser.CoreWebView2.IsMuted=mute.IsChecked==true;
             browser.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;status.Text="游戏请求打开新窗口，请使用游戏内返回导航。";};
             browser.CoreWebView2.ProcessFailed+=async(_,_)=>await Stop("游戏浏览器进程异常，请刷新后重试");

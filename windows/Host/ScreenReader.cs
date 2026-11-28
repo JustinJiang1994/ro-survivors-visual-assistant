@@ -25,11 +25,14 @@ public sealed class ScreenReader : IDisposable {
     private readonly WebView2 browser;
     private string? fallbackReason;
     private readonly OcrEngine ocr;
+    private readonly OcrEngine lowerOcr;
     private bool usePreviewFallback;
     public ScreenReader(Window owner,WebView2 browser) {
         this.browser=browser;
         ocr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。请管理员运行：Add-WindowsCapability -Online -Name Language.OCR~~~zh-TW~0.0.1.0，然后重启助手。");
+        lowerOcr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
+            ?? throw new InvalidOperationException("无法初始化繁体中文分区 OCR。");
         try {windowFrames=new WindowFrames(owner);}
         catch(Exception e){fallbackReason=e.GetType().Name+": "+e.Message;}
     }
@@ -75,9 +78,6 @@ public sealed class ScreenReader : IDisposable {
         var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);
         // Retain 2x text sampling: 1.5x missed navigation labels in Wuying.
         // Rendering stays at 1x; OCR and vision share the calibrated raster size.
-        const int ocrWidth=width,ocrHeight=height;
-        using var software=new SoftwareBitmap(BitmapPixelFormat.Bgra8,ocrWidth,ocrHeight,BitmapAlphaMode.Premultiplied);
-        software.CopyFromBuffer(pixels.AsBuffer());
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
         // Encode evidence concurrently with OCR; recognition uses untouched BGRA.
         // Both tasks finish before publishing the frame, including on failure.
@@ -87,9 +87,9 @@ public sealed class ScreenReader : IDisposable {
             var encoded=EncodePng(decoded);encodingMs=encodingTimer.Elapsed.TotalMilliseconds;
             return encoded;
         });
-        async Task<OcrResult> Recognize() {
+        async Task<(Observation[] observations,OcrPass[] passes)> Recognize() {
             var recognitionTimer=Stopwatch.StartNew();
-            var recognized=await ocr.RecognizeAsync(software);
+            var recognized=await BandedOcr.Read(ocr,lowerOcr,pixels,width,height);
             recognitionMs=recognitionTimer.Elapsed.TotalMilliseconds;return recognized;
         }
         var ocrTask=Recognize();
@@ -98,7 +98,7 @@ public sealed class ScreenReader : IDisposable {
         png=await pngTask;
         var result=await ocrTask;
         var ocrEnd=timer.Elapsed.TotalMilliseconds;
-        var observations=OcrReadings.Read(result,ocrWidth,ocrHeight,width,height);
+        var observations=result.observations;
         var supplementTimer=Stopwatch.StartNew();
         var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations);
         observations=supplemental.observations;
@@ -114,7 +114,7 @@ public sealed class ScreenReader : IDisposable {
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
             new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,encodingMs),
-            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,fallbackReason,result.TextAngle,supplemental.passes));
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,fallbackReason,null,result.passes.Concat(supplemental.passes).ToArray()));
     }
     public void Dispose()=>windowFrames?.Dispose();
     private static byte[] EncodePng(BitmapSource source) {

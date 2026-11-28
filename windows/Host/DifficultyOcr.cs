@@ -23,12 +23,15 @@ internal static class DifficultyOcr {
         }
         bool HasValue(Observation row)=>observations.Any(o=>o.x>row.x+row.width&&Math.Abs(o.y+o.height/2-row.y-row.height/2)<.012&&o.text.Contains('%'));
         if(labels.All(HasValue))return observations;
-        // The column is anchored to a percentage actually seen in this panel.
+        // Prefer a percentage anchor. Wuying's frozen difficulty image can
+        // omit every percent sign, so the five aligned, observed row labels
+        // may also anchor the numeric column in the calibrated panel layout.
+        // This selects pixels only; values still must be recognized and validated.
         var anchors=observations.Where(o=>Regex.IsMatch(o.text,@"^\s*\d{3}\s*%\s*$")&&
             labels.Any(row=>o.x>row.x+.25&&o.x<row.x+.5&&Math.Abs(o.y+o.height/2-row.y-row.height/2)<.012)).ToArray();
-        if(anchors.Length==0)return observations;
-        var left=Math.Max(0,(int)((anchors.Min(o=>o.x)-.012)*width));
-        var right=Math.Min(width,(int)Math.Ceiling((anchors.Max(o=>o.x+o.width)+.018)*width));
+        if(anchors.Length==0&&!observations.Any(o=>o.text.Contains("前往野外")||o.text.Contains("難度")))return observations;
+        var left=Math.Max(0,(int)((anchors.Length>0?anchors.Min(o=>o.x)-.012:labels[0].x+.35)*width));
+        var right=Math.Min(width,(int)Math.Ceiling((anchors.Length>0?anchors.Max(o=>o.x+o.width)+.018:labels[0].x+.46)*width));
         var top=Math.Max(0,(int)((1-labels[0].y-labels[0].height-.018)*height));
         var bottom=Math.Min(height,(int)Math.Ceiling((1-labels[^1].y+.018)*height));
         const int scale=2;

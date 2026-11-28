@@ -1,0 +1,17 @@
+Commit: 569c26ba53cace1862cedd29626feb2f563b92eb
+Run: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46100054698
+Job: 140840215861
+Conclusion: success
+
+2026-11-28T02:53:49.9512141Z OCR geometry: null/zero, clockwise/counterclockwise, non-square center and four-corner bounds passed
+2026-11-28T02:53:51.3217938Z Build succeeded.
+2026-11-28T02:54:24.1183184Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 330.57 ms (this host only)
+2026-11-28T02:55:10.5698235Z 135 visual classification/card/navigation policy checks passed
+2026-11-28T02:56:21.9419638Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-28T02:57:08.7918996Z Portable core, real screenshots, login protocol and stop checks passed
+2026-11-28T02:59:22.1041913Z SHA256 digest of uploaded artifact zip is 29edb313eea1374fb032089eeadc717b285643cc50602ef1c631bbdc16db751b
+2026-11-28T02:59:22.4729855Z Artifact ROSurvivorsVisual-Windows-x64 has been successfully uploaded! Final size is 442149650 bytes. Artifact ID is 15245183165
+2026-11-28T02:59:22.4743359Z Artifact download URL: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46100054698/artifacts/15245183165
+2026-11-28T02:59:24.0396307Z SHA256 digest of uploaded artifact zip is 7b2db3d626d7d728b630dd477f4a5dc83081e264082208367eb1b95cc3cfceb3
+2026-11-28T02:59:24.3378091Z Artifact ROSurvivorsVisual-Update-for-261e9d6 has been successfully uploaded! Final size is 427491 bytes. Artifact ID is 15244529060
+2026-11-28T02:59:24.3390240Z Artifact download URL: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46100054698/artifacts/15244529060

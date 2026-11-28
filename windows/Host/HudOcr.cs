@@ -17,11 +17,11 @@ internal static class HudOcr {
             "HP","近戰 ATK","遠程 ATK","MATK","傷害","冷卻縮減","速度",
             "DEF","護甲","受到傷害","爆擊","貫穿","普攻貫穿","爆擊傷害","迴避","尋寶率"];
         int statLabels=observations.Where(o=>o.x<.30&&o.y>.15&&o.y<.85&&statsNames.Contains(o.text.Trim())).Select(o=>o.text.Trim()).Distinct().Count();
-        bool statsTitle=observations.Any(o=>o.text.Contains("本局素質"));
         bool experience=observations.Any(o=>o.text.Trim().Equals("EXP",StringComparison.OrdinalIgnoreCase)&&o.x<.25&&o.y>.85&&o.height<.04);
         bool timer=observations.Any(o=>o.x>.30&&o.x<.60&&o.y>.90&&o.height<.06&&Regex.IsMatch(o.text,@"\b\d{2}\s*:\s*\d{2}\b"));
         bool position=observations.Any(o=>o.x>.78&&o.y>.90&&Regex.IsMatch(o.text,@"[（(]\s*\d+\s*[,，]\s*\d+"));
-        bool stats=statLabels>=3&&!statsTitle;
+        bool completeStats=HasIdentity(observations);
+        bool stats=statLabels>=3&&!completeStats;
         if(!stats&&(!experience||!timer||position))return(observations,[]);
         int left=0,top=stats?(int)(height*.17):0;
         int cw=stats?(int)Math.Ceiling(width*.32):width,ch=(int)Math.Ceiling(height*(stats ? .67 : .24));
@@ -36,6 +36,14 @@ internal static class HudOcr {
         if(stats&&additions.Any(o=>o.text.Contains("本局素質"))&&additions.Any(o=>o.text.Contains("總計")))
             observations=observations.Where(o=>!(o.x+o.width/2<.32&&o.y+o.height/2>.16&&o.y+o.height/2<.83)).ToArray();
         var merged=observations.Concat(additions.Where(item=>!observations.Any(o=>o.text==item.text&&Math.Abs(o.x-item.x)<.01&&Math.Abs(o.y-item.y)<.01))).ToArray();
-        return(merged,[new(stats?"stats-panel":"top-hud",result.TextAngle,additions.Length)]);
+        var passes=new List<OcrPass>{new(stats?"stats-panel":"top-hud",result.TextAngle,additions.Length)};
+        if(stats&&!HasIdentity(merged)) {
+            var focused=await StatsIdentityOcr.Read(engine,pixels,width,height);
+            merged=merged.Concat(focused.observations.Where(item=>!merged.Any(o=>o.text==item.text&&Math.Abs(o.x-item.x)<.01&&Math.Abs(o.y-item.y)<.01))).ToArray();
+            passes.AddRange(focused.passes);
+        }
+        return(merged,passes.ToArray());
     }
+    private static bool HasIdentity(Observation[] observations)=>observations.Any(o=>o.text.Contains("本局素質"))&&
+        ((observations.Any(o=>o.text.Contains("總計"))&&observations.Any(o=>o.text.Contains("基礎")))||observations.Any(o=>o.text.Contains("遊戲已暫停")));
 }

@@ -2,6 +2,8 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Microsoft.Win32;
@@ -104,9 +106,10 @@ public sealed class GameWindow : Window {
                         JsonSerializer.Serialize(new {frame.capturedAt,frame.timings,frame.capture,frame.observations,frameAgeMs,reply.scene}));
                     status.Text=$"画面处理超时：截图 {frame.timings.captureMs:F0}、转换 {frame.timings.rasterMs:F0}、识别 {frame.timings.recognitionMs:F0}、编码 {frame.timings.encodingMs:F0}、保存 {frame.timings.persistMs:F0}、决策 {decisionMs:F0} 毫秒";
                 } else {
-                    await input.Apply(reply,()=>active&&generation==epoch,async kind=>{
+                    await input.Apply(reply,()=>active&&generation==epoch,kind=>{
                         if(kind=="reload")browser.CoreWebView2.Reload();
-                        else {browser.Visibility=Visibility.Hidden;await Dispatcher.InvokeAsync(()=>browser.Visibility=Visibility.Visible);}
+                        else RepaintGame();
+                        return Task.CompletedTask;
                     });
                     status.Text=reply.status;
                 }
@@ -116,6 +119,17 @@ public sealed class GameWindow : Window {
             }
         }catch(OperationCanceledException){}catch(Exception e){if(generation==epoch)await Stop("自动操作失败："+e.Message);}
     }
+    private void RepaintGame() {
+        // Hiding WebView2 triggers the game's visibility pause. Repaint the
+        // existing native surface without changing visibility, focus or viewport.
+        const uint invalidate=0x0001,allChildren=0x0080,updateNow=0x0100;
+        var hwnd=new WindowInteropHelper(this).Handle;
+        if(hwnd==0||!RedrawWindow(hwnd,0,0,invalidate|allChildren|updateNow))
+            throw new IOException("游戏画面重绘失败，已停止。");
+    }
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RedrawWindow(nint hwnd,nint updateRect,nint updateRegion,uint flags);
     private async Task Stop(string reason) {
         diagnosticRun?.Cancel();
         active=false;epoch++;run?.Cancel();engine?.Dispose();engine=null;

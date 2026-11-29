@@ -17,6 +17,8 @@ public sealed class GameWindow : Window {
     private readonly Button difficultyButton=new(){Content="出征设置",Margin=new Thickness(4)};
     private readonly CheckBox mute=new(){Content="静音",Margin=new Thickness(8)};
     private readonly Button diagnose=new(){Content="识别诊断",Margin=new Thickness(4)};
+    private readonly ComboBox captureMode=new(){ItemsSource=ScreenshotCapture.Modes,SelectedIndex=0,Width=85,Margin=new Thickness(4),ToolTip="无损截图方式；先在游戏暂停画面运行性能对比"};
+    private readonly Button compareCapture=new(){Content="性能对比",Margin=new Thickness(4)};
     private CancellationTokenSource? diagnosticRun;
     private readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ROSurvivorsVisual");
     private readonly string[] stages=["普隆德拉原野","普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"];
@@ -37,6 +39,9 @@ public sealed class GameWindow : Window {
         var reload=new Button{Content="刷新 / 换账号",Margin=new Thickness(4)};
         reload.Click+=async(_,_)=>{await Stop("已停止；可在游戏内退出并切换账号");browser.CoreWebView2?.Reload();};bar.Children.Add(reload);
         bar.Children.Add(diagnose);diagnose.Click+=async(_,_)=>await Diagnose();
+        bar.Children.Add(captureMode);bar.Children.Add(compareCapture);
+        captureMode.SelectionChanged+=(_,_)=>{if(initialized)SaveSettings();};
+        compareCapture.Click+=async(_,_)=>await CompareCapture();
         panel.Children.Add(bar);panel.Children.Add(status);Content=panel;
         Loaded+=async(_,_)=>await Initialize();
         start.Click+=async(_,_)=>await Start();stop.Click+=async(_,_)=>await Stop("用户停止；游戏本身不会自动暂停");
@@ -75,7 +80,7 @@ public sealed class GameWindow : Window {
     }
     private async Task Start() {
         if(active||!initialized||diagnosticRun!=null)return;
-        active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;
+        active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;
         run=new CancellationTokenSource();var token=run.Token;
         try {
             SaveSettings();using var reader=new ScreenReader(this,browser);input=new GameInput(browser.CoreWebView2);
@@ -88,7 +93,7 @@ public sealed class GameWindow : Window {
             while(active&&!token.IsCancellationRequested&&generation==epoch) {
                 var drive=new DriveInfo(Path.GetPathRoot(root)!);
                 if(drive.AvailableFreeSpace<2L*1024*1024*1024)throw new IOException("磁盘剩余不足 2 GB，已停止保存和操作。");
-                var frame=await reader.Capture(browser.CoreWebView2,runDirectory,token);
+                var frame=await reader.Capture(browser.CoreWebView2,runDirectory,token,captureMode.SelectedIndex);
                 if(!active||generation!=epoch)break;
                 var decisionTimer=System.Diagnostics.Stopwatch.StartNew();
                 reply=await engine.SendAsync(new {command="frame",frame.rgbaPath,frame.pngPath,frame.width,frame.height,frame.observations,frame.capturedAt});
@@ -117,7 +122,7 @@ public sealed class GameWindow : Window {
                 // If IPC/evidence writing crossed the deadline after a UI
                 // transition was proposed, its controller state is speculative.
                 // Stop rather than wait for an input the host never delivered.
-                if(stale&&reply.actions.Any(a=>a.kind is "click" or "drag" or "reload" or "redraw")) {
+                if(stale&&reply.actions.Any(a=>a.kind is "click" or "drag" or "reload" or "redraw" or "keyDown" or "keyUp")) {
                     await Stop("操作因画面过期未发送；已停止，避免等待未执行的界面操作");break;
                 }
                 if(!reply.active){await Stop(reply.status);break;}
@@ -139,15 +144,38 @@ public sealed class GameWindow : Window {
     private async Task Stop(string reason) {
         diagnosticRun?.Cancel();
         active=false;epoch++;run?.Cancel();engine?.Dispose();engine=null;
-        if(input!=null)try{await input.Release();}catch(Exception){}
-        start.IsEnabled=initialized&&diagnosticRun==null;stop.IsEnabled=false;stage.IsEnabled=true;difficultyButton.IsEnabled=true;status.Text=reason;
+        bool? releaseCommandsCompleted=null;string? releaseError=null;
+        if(input!=null)try{await input.Release();releaseCommandsCompleted=true;}catch(Exception e){releaseCommandsCompleted=false;releaseError=e.Message;}
+        if(!string.IsNullOrEmpty(runDirectory))try {
+            await File.AppendAllTextAsync(Path.Combine(runDirectory,"stop-events.jsonl"),JsonSerializer.Serialize(new {
+                time=DateTimeOffset.UtcNow,reason,releaseCommandsCompleted,releaseError,
+                note="Command completion is not independent proof of in-game movement stopping."
+            })+"\n");
+        }catch(Exception e){reason+="；停止记录保存失败："+e.Message;}
+        start.IsEnabled=initialized&&diagnosticRun==null;stop.IsEnabled=false;stage.IsEnabled=true;difficultyButton.IsEnabled=true;
+        captureMode.IsEnabled=diagnosticRun==null;compareCapture.IsEnabled=initialized&&diagnosticRun==null;status.Text=reason;
+    }
+    private async Task CompareCapture() {
+        if(diagnosticRun!=null||!initialized)return;
+        await Stop("准备截图性能对比…");
+        using var cancellation=new CancellationTokenSource();diagnosticRun=cancellation;
+        start.IsEnabled=false;diagnose.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;stop.IsEnabled=true;
+        try {
+            status.Text="正在比较三种原生无损截图；不操作游戏。请保持暂停画面，可点停止取消。";
+            var version=await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,"build-version.txt"));
+            var output=await ScreenshotCapture.Compare(browser.CoreWebView2,root,version,cancellation.Token);
+            status.Text="截图性能对比已保存："+output;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(output){UseShellExecute=true});
+        }catch(OperationCanceledException){status.Text="截图对比已取消，完成的样本已保留。";}
+        catch(Exception e){status.Text="截图对比失败："+e.Message;}
+        finally {diagnosticRun=null;start.IsEnabled=initialized;diagnose.IsEnabled=true;captureMode.IsEnabled=true;compareCapture.IsEnabled=true;stop.IsEnabled=false;}
     }
     private async Task Diagnose() {
         if(diagnosticRun!=null||!diagnose.IsEnabled)return;
         diagnose.IsEnabled=false;
         await Stop("准备识别诊断…");
         using var cancellation=new CancellationTokenSource();diagnosticRun=cancellation;
-        start.IsEnabled=false;diagnose.IsEnabled=false;stop.IsEnabled=true;
+        start.IsEnabled=false;diagnose.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;stop.IsEnabled=true;
         try {
             var runsPath=Path.Combine(root,"runs");
             var latest=Directory.Exists(runsPath)?Directory.GetDirectories(runsPath).OrderByDescending(x=>x).FirstOrDefault():null;
@@ -161,7 +189,7 @@ public sealed class GameWindow : Window {
             status.Text="识别诊断已保存："+output;
         }catch(OperationCanceledException){status.Text="识别诊断已取消，已完成的样本保留。";}
         catch(Exception e){status.Text="识别诊断失败："+e.Message;}
-        finally {diagnosticRun=null;start.IsEnabled=initialized;diagnose.IsEnabled=true;stop.IsEnabled=false;}
+        finally {diagnosticRun=null;start.IsEnabled=initialized;diagnose.IsEnabled=true;captureMode.IsEnabled=true;compareCapture.IsEnabled=true;stop.IsEnabled=false;}
     }
     private void EditDifficulty() {
         if(active)return;
@@ -171,13 +199,14 @@ public sealed class GameWindow : Window {
         for(int i=0;i<5;i++) {panel.Children.Add(new TextBlock{Text=labels[i]});inputs[i]=new ComboBox{ItemsSource=Enumerable.Range(0,(max[i]-100)/25+1).Select(x=>100+x*25),SelectedItem=difficulty[i],Width=200,Margin=new Thickness(0,4,0,8)};panel.Children.Add(inputs[i]);}
         var save=new Button{Content="保存"};save.Click+=(_,_)=>{difficulty=inputs.Select(x=>(int)x.SelectedItem).ToArray();SaveSettings();dialog.Close();};panel.Children.Add(save);dialog.Content=panel;dialog.ShowDialog();
     }
-    private void SaveSettings()=>File.WriteAllText(Path.Combine(root,"settings.json"),JsonSerializer.Serialize(new Settings(stage.SelectedItem?.ToString()??stages[0],difficulty,mute.IsChecked==true)));
+    private void SaveSettings()=>File.WriteAllText(Path.Combine(root,"settings.json"),JsonSerializer.Serialize(new Settings(stage.SelectedItem?.ToString()??stages[0],difficulty,mute.IsChecked==true,captureMode.SelectedIndex)));
     private void LoadSettings() {
         try {var s=JsonSerializer.Deserialize<Settings>(File.ReadAllText(Path.Combine(root,"settings.json")));if(s==null)return;
             if(stages.Contains(s.Stage))stage.SelectedItem=s.Stage;
             int[] max=[350,175,250,175,250];if(s.Difficulty.Length==5&&s.Difficulty.Select((x,i)=>x>=100&&x<=max[i]&&x%25==0).All(x=>x))difficulty=s.Difficulty;
             mute.IsChecked=s.Muted;
+            captureMode.SelectedIndex=s.CaptureMode>=0&&s.CaptureMode<ScreenshotCapture.Modes.Length?s.CaptureMode:0;
         }catch(IOException){}catch(JsonException){}
     }
-    private sealed record Settings(string Stage,int[] Difficulty,bool Muted);
+    private sealed record Settings(string Stage,int[] Difficulty,bool Muted,int CaptureMode=0);
 }

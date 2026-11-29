@@ -13,7 +13,7 @@ namespace ROSurvivors.Windows;
 public sealed record Observation(string text,float confidence,double x,double y,double width,double height);
 // ocrMs measures recognition including supplemental regions; source PNG is reused.
 public sealed record CaptureTimings(double captureMs,double rasterMs,double ocrMs,double persistMs,double recognitionMs,double encodingMs);
-public sealed record CaptureDetails(string mode,int sourceWidth,int sourceHeight,string? fallbackReason,double? textAngle=null,OcrPass[]? ocrSupplements=null);
+public sealed record CaptureDetails(string mode,int sourceWidth,int sourceHeight,string? fallbackReason,double? textAngle=null,OcrPass[]? ocrSupplements=null,double? protocolMs=null,double? decodeMs=null);
 public sealed record OcrPass(string region,double? textAngle,int observations);
 public sealed record Frame(string rgbaPath,string pngPath,int width,int height,Observation[] observations,double capturedAt,CaptureTimings timings,CaptureDetails capture);
 public sealed class ScreenReader : IDisposable {
@@ -29,18 +29,14 @@ public sealed class ScreenReader : IDisposable {
         headerOcr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("无法初始化顶部 OCR。");
     }
-    public async Task<Frame> Capture(CoreWebView2 web,string directory,CancellationToken token) {
+    public async Task<Frame> Capture(CoreWebView2 web,string directory,CancellationToken token,int captureMode=0) {
         var capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
         var timer=Stopwatch.StartNew();
         // Capture the rendered surface, not the low-resolution desktop window.
         // Do not silently fall back to a smaller screenshot and upscale lost text.
-        var response=await web.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
-            "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":false,\"optimizeForSpeed\":true}");
-        using var document=JsonDocument.Parse(response);
-        byte[] png=Convert.FromBase64String(document.RootElement.GetProperty("data").GetString()!);
-        using var stream=new MemoryStream(png,false);
-        BitmapSource decoded=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
-        const string mode="cdp-surface-2x-png";
+        var source=await ScreenshotCapture.Read(web,captureMode,token);
+        var png=source.png;var decoded=source.bitmap;
+        var mode="cdp-surface-2x-png-"+captureMode;
         token.ThrowIfCancellationRequested();
         var captureMs=timer.Elapsed.TotalMilliseconds;
         decoded.Freeze();
@@ -86,7 +82,7 @@ public sealed class ScreenReader : IDisposable {
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
             new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,0),
-            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).ToArray()));
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).ToArray(),source.protocolMs,source.decodeMs));
     }
     public void Dispose() {}
 }

@@ -106,6 +106,11 @@
                     return response(scene:scene.rawValue)
                 }
             } else {battleSurfaceWatchdog=VisualBattleSurfaceWatchdog()}
+            // Perception can consume hundreds of milliseconds. Do not advance
+            // UI state (e.g. arm a stats-open timeout) for an already stale frame.
+            guard Date().timeIntervalSince1970-(request.capturedAt ?? 0)<1.2 else {
+                releaseMovement();status.stringValue="视觉决策超时，等待新帧";return response(scene:scene.rawValue)
+            }
             status.stringValue="视觉：\(scene.rawValue) · 自动操作中"
             advanceRun(scene:scene,observations:observations)
             if Date().timeIntervalSince(lastCapture)>5 || scene != lastEvidenceScene {

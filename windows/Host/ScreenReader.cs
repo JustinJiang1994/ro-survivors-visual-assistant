@@ -19,11 +19,14 @@ public sealed record Frame(string rgbaPath,string pngPath,int width,int height,O
 public sealed class ScreenReader : IDisposable {
     private readonly OcrEngine ocr;
     private readonly OcrEngine lowerOcr;
+    private readonly OcrEngine headerOcr;
     public ScreenReader(Window owner,WebView2 browser) {
         ocr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。请管理员运行：Add-WindowsCapability -Online -Name Language.OCR~~~zh-TW~0.0.1.0，然后重启助手。");
         lowerOcr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("无法初始化繁体中文分区 OCR。");
+        headerOcr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
+            ?? throw new InvalidOperationException("无法初始化顶部 OCR。");
     }
     public async Task<Frame> Capture(CoreWebView2 web,string directory,CancellationToken token) {
         var capturedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/1000.0;
@@ -49,10 +52,17 @@ public sealed class ScreenReader : IDisposable {
         // OCR and vision consume the same native 2x raster.
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
         var recognitionTimer=Stopwatch.StartNew();
-        var result=await BandedOcr.Read(ocr,lowerOcr,pixels,width,height);
+        // Frozen native screenshots on Wuying: both bands can return zero
+        // while the top crop reads EXP, timer and position in all three trials.
+        // Run independently; never require an EXP reading to recover missing EXP.
+        var bandsTask=BandedOcr.Read(ocr,lowerOcr,pixels,width,height);
+        var headerTask=HeaderOcr.Read(headerOcr,pixels,width,height);
+        await Task.WhenAll(bandsTask,headerTask);
+        var result=await bandsTask;var header=await headerTask;
         double recognitionMs=recognitionTimer.Elapsed.TotalMilliseconds;
         token.ThrowIfCancellationRequested();
-        var observations=result.observations;
+        var observations=result.observations.Concat(header.observations.Where(item=>
+            !result.observations.Any(o=>o.text==item.text&&Math.Abs(o.x-item.x)<.01&&Math.Abs(o.y-item.y)<.01))).ToArray();
         var supplementTimer=Stopwatch.StartNew();
         var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations);
         observations=supplemental.observations;
@@ -68,7 +78,7 @@ public sealed class ScreenReader : IDisposable {
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
             new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,0),
-            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(supplemental.passes).ToArray()));
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).ToArray()));
     }
     public void Dispose() {}
 }

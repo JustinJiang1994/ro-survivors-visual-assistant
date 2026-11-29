@@ -1,0 +1,17 @@
+Commit: a5402b51f65a97688956cf7da4b98efa8dc295f1
+CI: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46258509884
+Conclusion: success
+Release: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/releases/tag/windows-a5402b5-46258509884-1
+Full ZIP: 443599564 bytes; SHA256 c6609840daaafea03f0bee7fabe9167ea1c934a54d75870704da7714b5d865dc
+Update ZIP: 431839 bytes; SHA256 2d9cabc167898de66796b80a575157662db4b8223de50e2067a65a1935d60f2b
+Runtime acceptance NOT complete.
+
+2026-11-29T11:44:34.1343272Z OCR geometry: null/zero, clockwise/counterclockwise, non-square center and four-corner bounds passed
+2026-11-29T11:44:35.5001279Z Build succeeded.
+2026-11-29T11:44:35.5016632Z     0 Error(s)
+2026-11-29T11:45:09.6959598Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 351.39 ms (this host only)
+2026-11-29T11:46:04.6573387Z 135 visual classification/card/navigation policy checks passed
+2026-11-29T11:47:08.6710966Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-29T11:47:53.1371386Z Portable core, real screenshots, login protocol and stop checks passed
+
+2026-11-29 19:53 Shanghai: Wuying Chrome download completed (422 KB). Extracted to C:/Users/admin/Downloads/ROSurvivorsVisual-Update-for-261e9d6 (11). Notepad displayed build-version.txt full SHA a5402b51f65a97688956cf7da4b98efa8dc295f1. Awaiting action-time confirmation before installing/running unsigned candidate. Local ZIP hash was not independently measured on Wuying; SHA256 above is release API metadata.

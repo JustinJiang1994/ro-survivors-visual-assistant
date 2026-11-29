@@ -20,6 +20,7 @@ public sealed class ScreenReader : IDisposable {
     private readonly OcrEngine ocr;
     private readonly OcrEngine lowerOcr;
     private readonly OcrEngine headerOcr;
+    private bool preferStats;
     public ScreenReader(Window owner,WebView2 browser) {
         ocr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。请管理员运行：Add-WindowsCapability -Online -Name Language.OCR~~~zh-TW~0.0.1.0，然后重启助手。");
@@ -55,10 +56,16 @@ public sealed class ScreenReader : IDisposable {
         // Frozen native screenshots on Wuying: both bands can return zero
         // while the top crop reads EXP, timer and position in all three trials.
         // Run independently; never require an EXP reading to recover missing EXP.
-        var bandsTask=BandedOcr.Read(ocr,lowerOcr,pixels,width,height);
         var headerTask=HeaderOcr.Read(headerOcr,pixels,width,height);
-        await Task.WhenAll(bandsTask,headerTask);
-        var result=await bandsTask;var header=await headerTask;
+        (Observation[] observations,OcrPass[] passes) result;
+        if(preferStats) {
+            // The prior frame only selects the strategy. The current crop must
+            // independently confirm the complete identity before bypassing bands.
+            result=await HeaderOcr.ReadStats(ocr,pixels,width,height);
+            if(!HudOcr.HasIdentity(result.observations))
+                result=await BandedOcr.Read(ocr,lowerOcr,pixels,width,height);
+        } else result=await BandedOcr.Read(ocr,lowerOcr,pixels,width,height);
+        var header=await headerTask;
         double recognitionMs=recognitionTimer.Elapsed.TotalMilliseconds;
         token.ThrowIfCancellationRequested();
         var observations=result.observations.Concat(header.observations.Where(item=>
@@ -67,6 +74,7 @@ public sealed class ScreenReader : IDisposable {
         var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations);
         observations=supplemental.observations;
         observations=await DifficultyOcr.Supplement(ocr,pixels,width,height,observations);
+        preferStats=observations.Any(o=>o.text.Contains("本局素質"));
         recognitionMs+=supplementTimer.Elapsed.TotalMilliseconds;
         var ocrEnd=timer.Elapsed.TotalMilliseconds;
         token.ThrowIfCancellationRequested();

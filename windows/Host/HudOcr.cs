@@ -44,6 +44,6 @@ internal static class HudOcr {
         }
         return(merged,passes.ToArray());
     }
-    private static bool HasIdentity(Observation[] observations)=>observations.Any(o=>o.text.Contains("本局素質"))&&
+    internal static bool HasIdentity(Observation[] observations)=>observations.Any(o=>o.text.Contains("本局素質"))&&
         ((observations.Any(o=>o.text.Contains("總計"))&&observations.Any(o=>o.text.Contains("基礎")))||observations.Any(o=>o.text.Contains("遊戲已暫停")));
 }

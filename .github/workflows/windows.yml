@@ -8,6 +8,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
+    permissions:
+      contents: write # Publish tested packages as private-repository prereleases.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +36,6 @@ jobs:
       - name: Build, regress and package
         shell: pwsh
         run: ./scripts/build-windows.ps1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ROSurvivorsVisual-Windows-x64
-          path: dist/ROSurvivorsVisual-Windows-x64.zip
-          if-no-files-found: error
       # Engine and host update for the already-deployed 261e9d6 runtime bundle.
       - name: Package engine and host update
         shell: pwsh
@@ -48,8 +45,17 @@ jobs:
           Copy-Item dist/windows-release/engine/ro-engine.exe "$target/engine"
           Copy-Item dist/windows-release/ROSurvivorsVisual.exe,dist/windows-release/ROSurvivorsVisual.dll,dist/windows-release/ROSurvivorsVisual.pdb,dist/windows-release/build-version.txt $target
           Copy-Item windows/HOST-UPDATE.md $target
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ROSurvivorsVisual-Update-for-261e9d6
-          path: dist/host-update/*
-          if-no-files-found: error
+          Compress-Archive -Path "$target/*" -DestinationPath dist/ROSurvivorsVisual-Update-for-261e9d6.zip
+      - name: Publish candidate packages and checksums
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $short=$env:GITHUB_SHA.Substring(0,7)
+          $tag="windows-$short-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $files=@('dist/ROSurvivorsVisual-Windows-x64.zip','dist/ROSurvivorsVisual-Update-for-261e9d6.zip')
+          $lines=$files | ForEach-Object { $h=Get-FileHash $_ -Algorithm SHA256; "$($h.Hash.ToLower())  $([IO.Path]::GetFileName($_))" }
+          $lines | Set-Content dist/SHA256SUMS.txt -Encoding utf8
+          @("Build: $env:GITHUB_SHA",'',"Windows build and regression passed. Wuying runtime acceptance is NOT complete.",'',"CI: https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID") | Set-Content dist/release-notes.txt -Encoding utf8
+          gh release create $tag @files dist/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Windows candidate $short" --notes-file dist/release-notes.txt --prerelease --latest=false
+          if($LASTEXITCODE -ne 0){throw "Candidate package publishing failed: $LASTEXITCODE"}

@@ -1,0 +1,13 @@
+Commit: ee91f4dc00fb3d6002384a4e4fec99e5df252059
+Run: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46206975861
+Job: 141171797636
+Build/regression/package succeeded; artifact upload FAILED; no installable artifact from this run.
+
+2026-11-29T00:36:33.7957605Z OCR geometry: null/zero, clockwise/counterclockwise, non-square center and four-corner bounds passed
+2026-11-29T00:36:35.0651393Z Build succeeded.
+2026-11-29T00:36:35.0665743Z     0 Error(s)
+2026-11-29T00:37:06.9771981Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 329.35 ms (this host only)
+2026-11-29T00:37:51.0403543Z 135 visual classification/card/navigation policy checks passed
+2026-11-29T00:38:50.7725434Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-29T00:39:33.4780117Z Portable core, real screenshots, login protocol and stop checks passed
+2026-11-29T00:41:21.2028723Z ##[error]Failed to CreateArtifact: Artifact storage quota has been hit. Unable to upload any new artifacts. Usage is recalculated every 6-12 hours.

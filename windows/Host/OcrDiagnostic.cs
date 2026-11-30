@@ -15,7 +15,7 @@ namespace ROSurvivors.Windows;
 internal static class OcrDiagnostic {
     private const int Width=1840,Height=1234;
     private sealed record Word(string text,double x,double y,double width,double height,double? textAngle);
-    private sealed record Sample(string mode,int round,double milliseconds,Word[] words,string? error);
+    private sealed record Sample(string mode,int round,double milliseconds,Word[] words,string? error,string[] trace);
     public static async Task<string> Run(string source,string version,CancellationToken token) {
         var output=Path.Combine(Path.GetDirectoryName(source)!,"ocr-diagnostic-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");
         var samples=new List<Sample>();
@@ -33,13 +33,14 @@ internal static class OcrDiagnostic {
                 token.ThrowIfCancellationRequested();
                 var mode=modes[(round+step)%modes.Length];
                 var timer=Stopwatch.StartNew();
+                var trace=new List<string>();
                 try {
                     var words=await Task.Run(async()=> {
                         if(mode=="difficulty-supplement") {
                             var upper=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
                             var lower=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
                             var bands=await BandedOcr.Read(upper,lower,pixels,Width,Height);
-                            var complete=await DifficultyOcr.Supplement(upper,pixels,Width,Height,bands.observations);
+                            var complete=await DifficultyOcr.Supplement(upper,pixels,Width,Height,bands.observations,trace.Add);
                             return complete.Select(o=>new Word(o.text,o.x*Width,(1-o.y-o.height)*Height,o.width*Width,o.height*Height,null)).ToArray();
                         }
                         if(mode.StartsWith("stage-detail")) {
@@ -64,14 +65,15 @@ internal static class OcrDiagnostic {
                         return (await top).Where(w=>w.y+w.height/2<middle)
                             .Concat((await bottom).Where(w=>w.y+w.height/2>=middle)).ToArray();
                     },token);
-                    samples.Add(new(mode,round,timer.Elapsed.TotalMilliseconds,words,null));
+                    samples.Add(new(mode,round,timer.Elapsed.TotalMilliseconds,words,null,trace.ToArray()));
                 } catch(Exception e) when(e is not OperationCanceledException) {
-                    samples.Add(new(mode,round,timer.Elapsed.TotalMilliseconds,[],e.GetType().Name+": "+e.Message));
+                    samples.Add(new(mode,round,timer.Elapsed.TotalMilliseconds,[],e.GetType().Name+": "+e.Message,trace.ToArray()));
                 }
                 // Preserve completed samples even if a later round is cancelled.
                 await File.WriteAllTextAsync(output,JsonSerializer.Serialize(new {version,source,width=Width,height=Height,samples}),CancellationToken.None);
                 var summary="Version: "+version.Trim()+"\nSource: "+source+"\nFrozen 1840x1234 image; no PNG encoding during these samples.\n"+
                     string.Join("\n",samples.Select(s=>$"{s.mode} round {s.round+1}: {s.milliseconds:F1} ms, {s.words.Length} words, angles=[{string.Join(",",s.words.Select(w=>w.textAngle).Distinct())}]"+(s.error==null?"":" ERROR "+s.error)))+
+                    "\n\n"+string.Join("\n\n",samples.Where(s=>s.trace.Length>0).Select(s=>$"{s.mode} round {s.round+1} trace:\n"+string.Join("\n",s.trace)))+
                     "\n\n"+string.Join("\n\n",samples.GroupBy(s=>s.mode).Select(g=>g.Key+" latest text:\n"+string.Join(" ",g.Last().words.Select(w=>w.text))));
                 await File.WriteAllTextAsync(Path.ChangeExtension(output,".txt"),summary,CancellationToken.None);
             }

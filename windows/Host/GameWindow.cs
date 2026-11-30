@@ -25,7 +25,7 @@ public sealed class GameWindow : Window {
     private readonly string[] stages=["普隆德拉原野","普隆德拉地下水道","失事輪","柏伊亞嵐島","斐揚森林","斐揚洞穴"];
     private int[] difficulty=[100,100,100,100,100];
     private EngineClient? engine;private GameInput? input;
-    private CancellationTokenSource? run;private bool active;private bool initialized;
+    private CancellationTokenSource? run;private bool active;private bool initialized;private bool configuringCapture;
     private string runDirectory="";private int epoch;
     public GameWindow() {
         Title="RO Survivors 视觉助手 · Windows";ResizeMode=ResizeMode.CanMinimize;SizeToContent=SizeToContent.WidthAndHeight;
@@ -41,10 +41,16 @@ public sealed class GameWindow : Window {
         reload.Click+=async(_,_)=>{await Stop("已停止；可在游戏内退出并切换账号");browser.CoreWebView2?.Reload();};bar.Children.Add(reload);
         bar.Children.Add(diagnose);diagnose.Click+=async(_,_)=>await Diagnose();
         bar.Children.Add(captureMode);bar.Children.Add(compareCapture);
-        captureMode.SelectionChanged+=(_,_)=> {
-            if(!initialized)return;
-            try {ConfigureCaptureView();SaveSettings();}
-            catch(Exception e){captureMode.SelectedIndex=0;status.Text=e.Message;}
+        captureMode.SelectionChanged+=async(_,_)=> {
+            if(!initialized||configuringCapture)return;
+            configuringCapture=true;start.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;diagnose.IsEnabled=false;
+            try {await ConfigureCaptureView();SaveSettings();}
+            catch(Exception e){
+                captureMode.SelectedIndex=0;
+                try {await ConfigureCaptureView();SaveSettings();}catch(Exception fallback){status.Text=e.Message+"；恢复失败："+fallback.Message;return;}
+                status.Text=e.Message;
+            }
+            finally {configuringCapture=false;start.IsEnabled=initialized&&!active&&diagnosticRun==null;captureMode.IsEnabled=!active&&diagnosticRun==null;compareCapture.IsEnabled=captureMode.IsEnabled;diagnose.IsEnabled=diagnosticRun==null;}
         };
         compareCapture.Click+=async(_,_)=>await CompareCapture();
         panel.Children.Add(bar);panel.Children.Add(status);Content=panel;
@@ -66,12 +72,7 @@ public sealed class GameWindow : Window {
             var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"WebView2"));
             await browser.EnsureCoreWebView2Async(environment);
             browser.CoreWebView2.Settings.IsZoomControlEnabled=false;
-            try {ConfigureCaptureView();}catch {captureMode.SelectedIndex=0;ConfigureCaptureView();}
-            // Render text at native 2x detail while retaining the calibrated CSS
-            // viewport and input coordinates. ScreenReader captures the browser
-            // surface before Windows downsamples it for display.
-            await browser.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
-                "{\"width\":920,\"height\":617,\"deviceScaleFactor\":2,\"mobile\":false}");
+            try {await ConfigureCaptureView();}catch {captureMode.SelectedIndex=0;await ConfigureCaptureView();}
             browser.CoreWebView2.IsMuted=mute.IsChecked==true;
             browser.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;status.Text="游戏请求打开新窗口，请使用游戏内返回导航。";};
             browser.CoreWebView2.ProcessFailed+=async(_,_)=>await Stop("游戏浏览器进程异常，请刷新后重试");
@@ -84,7 +85,7 @@ public sealed class GameWindow : Window {
             status.Text="请在游戏内登录并选择角色，再选择关卡和系数。开始后无限循环；停止立即释放按键。";
         }catch(Exception e){status.Text="启动失败："+e.Message+"。请安装 Microsoft Edge WebView2 Runtime。";}
     }
-    private void ConfigureCaptureView() {
+    private async Task ConfigureCaptureView() {
         bool native=captureMode.SelectedIndex==3;
         // Keep native pixels intact; recover desktop space from our own chrome.
         // A wrapping status row can otherwise prevent a 1234px view fitting on
@@ -120,8 +121,9 @@ public sealed class GameWindow : Window {
         }
         browser.Width=targetWidth;browser.Height=targetHeight;
         status.Width=targetWidth-(native?4:16);
-        // Physical pixels per CSS pixel become exactly 2. Emulated CSS size
-        // stays 920x617, so OCR and CDP input coordinates keep their calibration.
+        // Native mode uses the real surface with two physical pixels per CSS
+        // pixel. Combining page zoom with device emulation retained the old
+        // 1380x926 visible surface on Wuying, leaving black pixels around it.
         browser.ZoomFactor=native?2/dpi.DpiScaleX:1;
         UpdateLayout();
         if(native) {
@@ -130,6 +132,19 @@ public sealed class GameWindow : Window {
             int top=Math.Max(monitor.work.top,Math.Min(bounds.top,monitor.work.bottom-(bounds.bottom-bounds.top)));
             if(!SetWindowPos(hwnd,0,left,top,0,0,0x0015))throw new IOException("无法将原生窗口放入工作区。");
         }
+        await browser.CoreWebView2.CallDevToolsProtocolMethodAsync(
+            native?"Emulation.clearDeviceMetricsOverride":"Emulation.setDeviceMetricsOverride",
+            native?"{}":"{\"width\":920,\"height\":617,\"deviceScaleFactor\":2,\"mobile\":false}");
+    }
+    private async Task VerifyCaptureViewport() {
+        if(captureMode.SelectedIndex!=3)return;
+        var metrics=await browser.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics","{}");
+        await File.WriteAllTextAsync(Path.Combine(root,"native-page-metrics.json"),metrics);
+        using var document=JsonDocument.Parse(metrics);
+        var viewport=document.RootElement.GetProperty("cssLayoutViewport");
+        double width=viewport.GetProperty("clientWidth").GetDouble(),height=viewport.GetProperty("clientHeight").GetDouble();
+        if(Math.Abs(width-920)>1||Math.Abs(height-617)>1)
+            throw new InvalidOperationException($"原生页面尺寸{width}×{height}不匹配920×617，已保存页面尺寸，未发送游戏操作。");
     }
     [StructLayout(LayoutKind.Sequential)] private struct ScreenRect {public int left,top,right,bottom;}
     [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo {public int size;public ScreenRect monitor,work;public uint flags;}
@@ -141,11 +156,13 @@ public sealed class GameWindow : Window {
     [DllImport("user32.dll")]
     [return:MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowPos(nint hwnd,nint after,int x,int y,int width,int height,uint flags);
     private async Task Start() {
-        if(active||!initialized||diagnosticRun!=null)return;
+        if(active||!initialized||diagnosticRun!=null||configuringCapture)return;
         active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;
         run=new CancellationTokenSource();var token=run.Token;
         try {
-            ConfigureCaptureView();SaveSettings();using var reader=new ScreenReader(this,browser);input=new GameInput(browser.CoreWebView2);
+            await ConfigureCaptureView();await VerifyCaptureViewport();
+            if(!active||token.IsCancellationRequested||generation!=epoch)return;
+            SaveSettings();using var reader=new ScreenReader(this,browser);input=new GameInput(browser.CoreWebView2);
             runDirectory=Path.Combine(root,"runs",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(runDirectory);
             engine?.Dispose();engine=new EngineClient(runDirectory);
             var versionPath=Path.Combine(AppContext.BaseDirectory,"build-version.txt");var version=await File.ReadAllTextAsync(versionPath);
@@ -218,11 +235,12 @@ public sealed class GameWindow : Window {
         captureMode.IsEnabled=diagnosticRun==null;compareCapture.IsEnabled=initialized&&diagnosticRun==null;status.Text=reason;
     }
     private async Task CompareCapture() {
-        if(diagnosticRun!=null||!initialized)return;
+        if(diagnosticRun!=null||!initialized||configuringCapture)return;
         await Stop("准备截图性能对比…");
         using var cancellation=new CancellationTokenSource();diagnosticRun=cancellation;
         start.IsEnabled=false;diagnose.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;stop.IsEnabled=true;
         try {
+            await VerifyCaptureViewport();
             status.Text="正在比较原生无损截图；不操作游戏。请保持暂停画面，可点停止取消。";
             var version=await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,"build-version.txt"));
             var output=await ScreenshotCapture.Compare(browser.CoreWebView2,root,version,cancellation.Token,captureMode.SelectedIndex==3?this:null,browser);

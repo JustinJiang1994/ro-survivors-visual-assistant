@@ -1208,11 +1208,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         case .runStats:
             guard Date().timeIntervalSince(statsClosedAt)>1.5 else { return }
             if VisualTreasureRate.read(observations)==nil,
-               let total=observations.first(where: {$0.text == "總計"}),
+               let anchor=VisualStatsAudit.scrollAnchor(observations),
                statsScrollAt == .distantPast {
                 statsScrollAt=Date()
                 statsAuditPendingUntil=Date().addingTimeInterval(6)
-                dragStatsScrollbar(total)
+                dragStatsScrollbar(anchor)
                 traceFlow("run stats: scroll visible table to treasure row")
                 return
             }
@@ -1261,10 +1261,10 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 lobbyRecoverySince = nil
                 lobbyRecoverySteps = 0
                 act("單人大廳", observations: observations) { $0.contains("單人大廳") }
-            } else if all.contains("與隊長交談") {
+            } else if let target = VisualLobby.interactionTarget(observations) {
                 lobbyRecoverySince = nil
                 lobbyRecoverySteps = 0
-                act("與隊長交談", observations: observations) { $0.contains("與隊長交談") }
+                act("與隊長交談", observations: observations, preferredTarget: target) { $0.contains("與隊長交談") }
             } else { returnToCaptain(observations) }
         case .menu:
             if VisualDifficulty.isPanel(observations) || all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
@@ -1521,12 +1521,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         traceFlow("scroll stage list: \(down ? "down" : "up")")
     }
 
-    private func dragStatsScrollbar(_ total: TextObservation) {
+    private func dragStatsScrollbar(_ anchor: (x:Double,y:Double)) {
         guard let window else { return }
-        // The visible table scrollbar sits just right of its Total column.
-        // Anchor to OCR so this remains relative to the actual modal position.
-        let x=min(0.98,total.x+total.width+0.02)
-        let startY=total.y-0.02
+        // The classifier bounds the anchor to the observed stats panel.
+        let x=anchor.x
+        let startY=anchor.y
         let endY=max(0.1,startY-0.40)
         window.makeFirstResponder(webView)
         for (type,y) in [(NSEvent.EventType.leftMouseDown,startY),(.leftMouseDragged,endY),(.leftMouseUp,endY)] {

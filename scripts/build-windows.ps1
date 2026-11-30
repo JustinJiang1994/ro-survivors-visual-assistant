@@ -9,6 +9,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install .N
 python scripts/generate-windows-engine.py; Check-Exit
 if(-not $SkipTests) {
     dotnet run --project test/windows/OcrGeometryHarness -c Release; Check-Exit
+    dotnet run --project test/windows/InputPolicyHarness -c Release; Check-Exit
     python scripts/test-windows-png.py; Check-Exit
     python scripts/test-windows-core.py; Check-Exit
 }

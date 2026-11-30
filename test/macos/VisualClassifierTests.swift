@@ -23,6 +23,12 @@ import Foundation
   precondition(!VisualStatsAudit.interruptedByPicker(Array(auditPicker.prefix(2))),"Partial picker animation must not release the audit guard")
   precondition(!VisualStatsAudit.interruptedByPicker([obs("本局素質 總計 暫停")]),"Stats panel is not an interrupting picker")
   struct AuditFrame:Decodable { let observations:[TextObservation] }
+  let missingStatsColumns=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/windows-stats-missing-columns.json"))).observations
+  let statsAnchor=VisualStatsAudit.scrollAnchor(missingStatsColumns)!
+  precondition(statsAnchor.x > 0.29 && statsAnchor.x < 0.30 && statsAnchor.y > 0.73 && statsAnchor.y < 0.75)
+  precondition(VisualStatsAudit.scrollAnchor(missingStatsColumns.filter {!$0.text.contains("遊戲已暫停")}) == nil)
+  precondition(VisualStatsAudit.scrollAnchor(missingStatsColumns.filter {$0.text != "本局素質"}) == nil)
+  precondition(VisualStatsAudit.scrollAnchor([obs("總計 1.4M DPS")]) == nil,"Damage total cannot anchor the stats scrollbar")
   let windowsHUD=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/windows-forest-spaced-hud.json"))).observations
   precondition(VisualScene.classify(windowsHUD) == .battle,"Real Windows forest HUD with spaced timer must remain combat")
   precondition(VisualHealth.fraction(windowsHUD) == 1,"Observed HP slash read as V remains a scoped fraction")
@@ -331,6 +337,14 @@ import Foundation
   precondition(VisualLobby.heading(plaza+[wuyingCaptain,obs("返回普隆德拉")]) == nil, "Alias cannot navigate behind a character panel")
   precondition(!VisualLobby.isCaptainLabel("還征隊長任務"), "Do not fuzzy-match unrelated text")
   precondition(!VisualLobby.isPlaza(plaza+[obs("返回普隆德拉")]), "Do not walk behind character panels")
+  let keycapPlaza=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/windows-plaza-space-keycap.json"))).observations
+  precondition(VisualScene.classify(keycapPlaza) == .lobby)
+  precondition(VisualLobby.interactionTarget(keycapPlaza)?.text == "空格", "Actual surviving keycap must open the captain interaction")
+  precondition(VisualLobby.interactionTarget(keycapPlaza.filter {!$0.text.contains("噴泉廣場")}) == nil)
+  precondition(VisualLobby.interactionTarget(keycapPlaza.filter {$0.text != "空格"}) == nil)
+  precondition(VisualLobby.interactionTarget(keycapPlaza+[obs("返回普隆德拉")]) == nil)
+  let misplacedKeycap=keycapPlaza.map { $0.text == "空格" ? TextObservation(text:$0.text,confidence:1,x:0.1,y:0.5,width:$0.width,height:$0.height) : $0 }
+  precondition(VisualLobby.interactionTarget(misplacedKeycap) == nil,"Space text elsewhere must not trigger a plaza click")
   precondition(VisualScene.classify([obs("角色選擇 巧巧冒險家")]) == .title)
   precondition(VisualScene.classify(plaza+[obs("遠征 出發")]) == .menu, "Menu takes priority over plaza behind it")
   precondition(VisualScene.battle.requiresChangingFrames)

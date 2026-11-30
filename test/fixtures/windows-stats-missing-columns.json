@@ -1,0 +1,9 @@
+{
+  "source": "Relevant observations transcribed from Wuying f503922, runs/20261130-161137-363/frame-1796026489206-188-runStats.json. Screenshot shows 02:20, Lv8 and a left panel at HP/ATK rows; column headings absent in OCR.",
+  "observations": [
+    {"text":"本局素質","confidence":1,"x":0.1331521739130435,"y":0.7747163695299838,"width":0.04782608695652174,"height":0.017828200972447326},
+    {"text":"這局遊戲中累積的加成。 遊戲已暫停。","confidence":1,"x":0.025543478260869567,"y":0.20988654781199356,"width":0.18515217391304348,"height":0.014586709886547812},
+    {"text":"DEF","confidence":1,"x":0.029347826086956522,"y":0.48541329011345213,"width":0.021739130434782608,"height":0.012965964343598054},
+    {"text":"護甲","confidence":1,"x":0.028804347826086957,"y":0.45380875202593197,"width":0.02282608695652174,"height":0.01539708265802269}
+  ]
+}

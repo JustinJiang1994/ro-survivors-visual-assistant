@@ -170,6 +170,17 @@ enum VisualHealth {
 }
 
 enum VisualLobby {
+    static func interactionTarget(_ observations: [TextObservation]) -> TextObservation? {
+        guard isPlaza(observations) else { return nil }
+        if let label = observations.first(where: { $0.confidence >= 0.4 && $0.text.contains("與隊長交談") }) { return label }
+        // Wuying f503922 frame 359: the blue button's caption is absent,
+        // but its visible 空格 keycap survives at x=.534, y=.089.
+        // Require the independently observed plaza header and the small keycap
+        // inside this button; unrelated space prompts must not authorize a click.
+        guard observations.contains(where: { $0.confidence >= 0.4 && $0.text.contains("噴泉廣場") && $0.x > 0.40 && $0.x < 0.60 && $0.y > 0.85 }) else { return nil }
+        return observations.first { $0.confidence >= 0.4 && $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == "空格" &&
+            $0.x > 0.50 && $0.x < 0.58 && $0.y > 0.06 && $0.y < 0.12 && $0.width < 0.05 && $0.height < 0.04 }
+    }
     static func isCaptainLabel(_ text: String) -> Bool {
         // Wuying Windows OCR, 20261127-150247-333, frame 40:
         // 遠征隊長 was read as 還征隊長. Keep this exact, scoped alias.
@@ -232,6 +243,18 @@ enum VisualPickerReadiness {
 }
 
 enum VisualStatsAudit {
+    static func scrollAnchor(_ observations:[TextObservation])->(x:Double,y:Double)? {
+        guard VisualScene.classify(observations) == .runStats else { return nil }
+        if let total=observations.first(where: { $0.confidence >= 0.4 && $0.text.trimmingCharacters(in:.whitespacesAndNewlines) == "總計" && $0.x > 0.20 && $0.x < 0.30 && $0.y > 0.65 && $0.y < 0.80 && $0.width < 0.08 }) {
+            return (total.x+total.width+0.02,total.y-0.02)
+        }
+        // Wuying f503922 frame 188 retains 本局素質 and 遊戲已暫停,
+        // but drops the table headings. The narrow panel title anchors its
+        // scrollbar without inventing OCR labels or borrowing the damage total.
+        guard observations.contains(where: {$0.text.contains("遊戲已暫停")}),
+              let title=observations.first(where: {$0.confidence >= 0.4 && $0.text == "本局素質" && $0.x > 0.08 && $0.x < 0.20 && $0.y > 0.70 && $0.y < 0.83 && $0.width < 0.10 && $0.height < 0.05}) else { return nil }
+        return (title.x+title.width/2+0.138,title.y+title.height/2-0.044)
+    }
     static func interruptedByPicker(_ observations:[TextObservation])->Bool {
         VisualScene.classify(observations) == .picker && VisualPickerReadiness.hasReadyCandidates(observations)
     }

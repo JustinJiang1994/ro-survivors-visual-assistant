@@ -201,7 +201,7 @@ public sealed class GameWindow : Window {
                 // If IPC/evidence writing crossed the deadline after a UI
                 // transition was proposed, its controller state is speculative.
                 // Stop rather than wait for an input the host never delivered.
-                if(stale&&reply.actions.Any(a=>a.kind is "click" or "drag" or "reload" or "redraw" or "keyDown" or "keyUp")) {
+                if(stale&&StaleInputPolicy.RequiresStop(reply)) {
                     await Stop("操作因画面过期未发送；已停止，避免等待未执行的界面操作");break;
                 }
                 if(!reply.active){await Stop(reply.status);break;}

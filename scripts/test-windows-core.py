@@ -36,5 +36,18 @@ with tempfile.TemporaryDirectory() as d:
  r=send(dict(frame,capturedAt=time.time()))
  assert any(a['kind']=='click' for a in r['actions']),r
  r=send(dict(command='stop'));assert not r['active'] and not r['keys']
+ # Real Wuying plaza OCR loses the button caption but keeps its space keycap.
+ r=send(dict(command='start',stage='斐揚森林',difficulty=[325,175,250,175,250],directory=d,version='test'))
+ plaza=json.loads((root/'test/fixtures/windows-plaza-space-keycap.json').read_text(encoding='utf-8'))['observations']
+ r=send(dict(frame,observations=plaza,capturedAt=time.time()))
+ clicks=[a for a in r['actions'] if a['kind']=='click']
+ assert r['scene']=='lobby' and len(clicks)==1 and .53<clicks[0]['x']<.57 and .88<clicks[0]['y']<.93,r
+ r=send(dict(command='stop'));assert not r['active'] and not r['keys']
+ r=send(dict(command='start',stage='斐揚森林',difficulty=[325,175,250,175,250],directory=d,version='test'))
+ stats=json.loads((root/'test/fixtures/windows-stats-missing-columns.json').read_text(encoding='utf-8'))['observations']
+ r=send(dict(frame,observations=stats,capturedAt=time.time()))
+ drags=[a for a in r['actions'] if a['kind']=='drag']
+ assert r['scene']=='runStats' and len(drags)==1 and .29<drags[0]['x']<.30 and .25<drags[0]['fromY']<.28 and .65<drags[0]['y']<.68,r
+ r=send(dict(command='stop'));assert not r['active'] and not r['keys']
  p.stdin.close();assert p.wait(timeout=5)==0
 print('Portable core, real screenshots, login protocol and stop checks passed')

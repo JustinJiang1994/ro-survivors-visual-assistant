@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../windows/Host/EngineClient.cs" Link="EngineClient.cs" />
+    <Compile Include="../../../windows/Host/StaleInputPolicy.cs" Link="StaleInputPolicy.cs" />
+  </ItemGroup>
+</Project>

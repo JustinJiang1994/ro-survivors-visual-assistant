@@ -23,8 +23,8 @@
         actions.append(HostAction(kind:"drag",x:0.345,y:down ? 0.76:0.25,fromX:0.345,fromY:down ? 0.35:0.70))
         traceFlow("scroll stage list: \(down ? "down":"up")")
     }
-    private func dragStatsScrollbar(_ total:TextObservation) {
-        let x=min(0.98,total.x+total.width+0.02),start=total.y-0.02
+    private func dragStatsScrollbar(_ anchor:(x:Double,y:Double)) {
+        let x=anchor.x,start=anchor.y
         actions.append(HostAction(kind:"drag",x:x,y:1-max(0.1,start-0.4),fromX:x,fromY:1-start))
     }
     private func captureEvidence(_ image:CGImage,scene:VisualScene,observations:[TextObservation])->Bool {

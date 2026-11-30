@@ -223,11 +223,11 @@ public sealed class GameWindow : Window {
     private async Task Stop(string reason) {
         diagnosticRun?.Cancel();
         active=false;epoch++;run?.Cancel();engine?.Dispose();engine=null;
-        bool? releaseCommandsCompleted=null;string? releaseError=null;
-        if(input!=null)try{await input.Release();releaseCommandsCompleted=true;}catch(Exception e){releaseCommandsCompleted=false;releaseError=e.Message;}
+        bool? releaseCommandsCompleted=null;string? releaseError=null;int[]? heldKeysBeforeRelease=null;
+        if(input!=null)try{heldKeysBeforeRelease=await input.ReleaseWithSnapshot();releaseCommandsCompleted=true;}catch(Exception e){releaseCommandsCompleted=false;releaseError=e.Message;}
         if(!string.IsNullOrEmpty(runDirectory))try {
             await File.AppendAllTextAsync(Path.Combine(runDirectory,"stop-events.jsonl"),JsonSerializer.Serialize(new {
-                time=DateTimeOffset.UtcNow,reason,releaseCommandsCompleted,releaseError,
+                time=DateTimeOffset.UtcNow,reason,heldKeysBeforeRelease,releaseCommandsCompleted,releaseError,
                 note="Command completion is not independent proof of in-game movement stopping."
             })+"\n");
         }catch(Exception e){reason+="；停止记录保存失败："+e.Message;}

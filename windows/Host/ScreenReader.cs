@@ -92,6 +92,8 @@ public sealed class ScreenReader : IDisposable {
         // Keep stats recovery, but do not run that same top crop a second time.
         var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations,topAlreadyRead:true);
         observations=supplemental.observations;
+        var position=await PositionOcr.Supplement(headerOcr,pixels,width,height,observations);
+        observations=position.observations;
         observations=await DifficultyOcr.Supplement(ocr,pixels,width,height,observations);
         var stage=await StageDetailOcr.Supplement(ocr,pixels,width,height,observations);
         observations=stage.observations;
@@ -107,7 +109,7 @@ public sealed class ScreenReader : IDisposable {
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
             new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,encodingMs),
-            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).Concat(stage.passes).ToArray(),protocolMs,decodeMs));
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).Concat(position.passes).Concat(stage.passes).ToArray(),protocolMs,decodeMs));
     }
     public void Dispose() {windowFrames?.Dispose();}
 }

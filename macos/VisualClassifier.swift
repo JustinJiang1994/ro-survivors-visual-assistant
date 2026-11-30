@@ -28,8 +28,8 @@ enum VisualScene: String, Codable {
         if compact.contains("伺服器已滿") && compact.contains("正在排隊") { return .queue }
         if compact.contains("你的上一局") && compact.contains("這局結束時無法領取") && compact.contains("已經放進你的帳號") && observations.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == "接受" }) { return .rewardReceipt }
         if text.contains("暫離") && text.contains("沒有動作") && text.contains("已離開遊戲") && text.contains("接受") { return .away }
-        if text.contains("未完成的一局") && text.contains("這局已經結束") && observations.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "OK" }) { return .expiredRun }
-        if text.contains("未完成的一局") && (text.contains("繼續") || observations.contains(where: {VisualResume.isContinueButton($0.text)})) { return .resume }
+        if VisualResume.hasHeading(observations) && compact.contains("這局已經結束") && observations.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "OK" }) { return .expiredRun }
+        if VisualResume.hasHeading(observations) && (text.contains("繼續") || observations.contains(where: {VisualResume.isContinueButton($0.text)})) { return .resume }
         if text.contains("中文頻道") && text.contains("現在不要") { return .notice }
         if text.contains("選擇大廳") && text.contains("單人大廳") { return .lobby }
         if (text.contains("暫停") || text.contains("暂停")) && (text.contains("繼續") || text.contains("继续")) { return .paused }
@@ -122,6 +122,21 @@ enum BrowserNavigation {
 }
 
 enum VisualResume {
+    static func hasHeading(_ observations: [TextObservation]) -> Bool {
+        if observations.contains(where: { $0.text.filter { !$0.isWhitespace }.contains("未完成的一局") }) { return true }
+        // Wuying 1fc8bd6 frame-1796031665876-29: 一 becomes an ASCII
+        // dash with whitespace. Only accept the exact modal heading in its
+        // observed location, with independent explanatory body text.
+        return observations.contains {
+            $0.text.filter { !$0.isWhitespace } == "未完成的-局" &&
+            $0.confidence >= 0.4 && $0.x > 0.25 && $0.x < 0.4 &&
+            $0.y > 0.55 && $0.y < 0.65 && $0.width < 0.15 && $0.height < 0.05
+        } && observations.contains {
+            let body = $0.text.filter { !$0.isWhitespace }
+            return $0.x > 0.25 && $0.x < 0.4 && $0.y > 0.45 && $0.y < 0.57 &&
+                (body.contains("離開了一局") || body.contains("這局已經結束"))
+        }
+    }
     static func waitsForTransition(scene: VisualScene, elapsed: TimeInterval) -> Bool {
         elapsed>=0 && elapsed<10 && [.resume,.lobby,.menu,.title,.unknown].contains(scene)
     }

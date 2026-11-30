@@ -18,8 +18,10 @@ public sealed class GameInput {
         if(down)pressed.Add(key);else pressed.Remove(key);
     }
     private async Task ReleaseUnsafe() {foreach(var key in pressed.ToArray())await Key(key,false);}
-    public async Task Release() {
-        lease?.Cancel();await gate.WaitAsync();try{await ReleaseUnsafe();}finally{gate.Release();}
+    public async Task Release() {await ReleaseWithSnapshot();}
+    public async Task<int[]> ReleaseWithSnapshot() {
+        lease?.Cancel();await gate.WaitAsync();
+        try{var held=pressed.Order().ToArray();await ReleaseUnsafe();return held;}finally{gate.Release();}
     }
     public async Task Apply(Reply reply,Func<bool> allowed,Func<string,Task> surface) {
         lease?.Cancel();await gate.WaitAsync();

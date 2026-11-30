@@ -36,6 +36,13 @@ with tempfile.TemporaryDirectory() as d:
  r=send(dict(frame,capturedAt=time.time()))
  assert any(a['kind']=='click' for a in r['actions']),r
  r=send(dict(command='stop'));assert not r['active'] and not r['keys']
+ # The actual dash-heading resume modal must win over the plaza behind it.
+ r=send(dict(command='start',stage='斐揚森林',difficulty=[325,175,250,175,250],directory=d,version='test'))
+ resume=json.loads((root/'test/fixtures/windows-resume-dash-heading.json').read_text(encoding='utf-8'))['observations']
+ r=send(dict(frame,observations=resume,capturedAt=time.time()))
+ clicks=[a for a in r['actions'] if a['kind']=='click']
+ assert r['scene']=='resume' and len(clicks)==1 and .66<clicks[0]['x']<.70 and .57<clicks[0]['y']<.62,r
+ r=send(dict(command='stop'));assert not r['active'] and not r['keys']
  # Real Wuying plaza OCR loses the button caption but keeps its space keycap.
  r=send(dict(command='start',stage='斐揚森林',difficulty=[325,175,250,175,250],directory=d,version='test'))
  plaza=json.loads((root/'test/fixtures/windows-plaza-space-keycap.json').read_text(encoding='utf-8'))['observations']

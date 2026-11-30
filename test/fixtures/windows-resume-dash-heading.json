@@ -1,0 +1,10 @@
+{
+  "source": "Relevant observations transcribed via Wuying Notepad from 1fc8bd6 runs/20261130-174050-700/frame-1796031665876-29-lobby.json at 18:05 Shanghai 2026-11-30; not a reconstructed OCR output for the entire screenshot",
+  "observations": [
+    {"text":"噴泉廣場","confidence":1,"x":0.4771739130434783,"y":0.919773095623987,"width":0.04619565217391304,"height":0.01539708265802269},
+    {"text":"未完成的 - 局","confidence":1,"x":0.30869565217391304,"y":0.5980551053484603,"width":0.09130434782608696,"height":0.02106969205834684},
+    {"text":"你在斐揚森林第 2 : 50 分鐘 ( Lv 13 ) 離開了一局。 要從那裡繼續","confidence":1,"x":0.28695652173913044,"y":0.526742301458671,"width":0.41793478260869565,"height":0.022690437601296597},
+    {"text":"繼續","confidence":1,"x":0.6635869565217392,"y":0.40437601296596437,"width":0.025543478260869567,"height":0.017828200972447326},
+    {"text":"空格","confidence":1,"x":0.5342391304347827,"y":0.08914100486223664,"width":0.020652173913043477,"height":0.014586709886547812}
+  ]
+}

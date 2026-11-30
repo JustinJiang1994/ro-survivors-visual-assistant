@@ -378,6 +378,11 @@ import Foundation
   precondition(VisualResume.isContinueButton("繼續"))
   precondition(!VisualResume.isContinueButton("離開了一局。要從那裡繼續嗎？"))
   precondition(!VisualResume.isContinueButton("捨棄"))
+  let dashResume=try! JSONDecoder().decode(AuditFrame.self,from:Data(contentsOf:URL(fileURLWithPath:"test/fixtures/windows-resume-dash-heading.json"))).observations
+  precondition(VisualScene.classify(dashResume) == .resume,"Actual Wuying dash heading must mask the plaza")
+  precondition(VisualScene.classify(dashResume.filter { !$0.text.contains("離開了一局") }) != .resume,"Damaged heading alone must not authorize resume")
+  precondition(VisualScene.classify(dashResume.filter { !$0.text.contains("未完成的") }) != .resume,"Body and continue without heading cannot authorize resume")
+  precondition(VisualScene.classify(dashResume.map { $0.text.contains("未完成的") ? TextObservation(text:$0.text,confidence:1,x:0.8,y:0.9,width:$0.width,height:$0.height) : $0 }) != .resume,"Chat text outside modal cannot become a resume heading")
   precondition(VisualScene.classify(plaza + [obs("未完成的一局 這局已經結束 戰利品會放進你的帳號"),obs("OK")]) == .expiredRun)
   precondition(!VisualScene.expiredRun.requiresChangingFrames)
   precondition(VisualHealth.fraction([hp("20 / 82")]) == 20.0/82.0)
@@ -432,6 +437,6 @@ import Foundation
   precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:true) == "fresh", "Post-result stale resume prompt must not lose a completed fresh run")
   precondition(VisualResume.originAfterPrompt(current:"fresh",resultSaved:false) == "fresh", "Reconnecting this flow's own fresh run preserves its origin")
   precondition(VisualResume.originAfterPrompt(current:"unknown",resultSaved:false) == "resumed", "A genuinely pre-existing run is still not counted as fresh")
-  print("135 visual classification/card/navigation policy checks passed")
+  print("139 visual classification/card/navigation policy checks passed")
  }
 }

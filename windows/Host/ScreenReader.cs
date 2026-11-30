@@ -21,7 +21,11 @@ public sealed class ScreenReader : IDisposable {
     private readonly OcrEngine lowerOcr;
     private readonly OcrEngine headerOcr;
     private bool preferStats;
+    private readonly Window owner;
+    private readonly WebView2 browser;
+    private WindowFrames? windowFrames;
     public ScreenReader(Window owner,WebView2 browser) {
+        this.owner=owner;this.browser=browser;
         ocr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
             ?? throw new InvalidOperationException("缺少繁体中文 OCR。请管理员运行：Add-WindowsCapability -Online -Name Language.OCR~~~zh-TW~0.0.1.0，然后重启助手。");
         lowerOcr=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant"))
@@ -34,9 +38,18 @@ public sealed class ScreenReader : IDisposable {
         var timer=Stopwatch.StartNew();
         // Capture the rendered surface, not the low-resolution desktop window.
         // Do not silently fall back to a smaller screenshot and upscale lost text.
-        var source=await ScreenshotCapture.Read(web,captureMode,token);
-        var png=source.png;var decoded=source.bitmap;
-        var mode="cdp-surface-2x-png-"+captureMode;
+        byte[]? png=null;BitmapSource decoded;double? protocolMs=null,decodeMs=null;
+        string mode;
+        if(captureMode==3) {
+            windowFrames??=new WindowFrames(owner);
+            var native=await windowFrames.Capture(browser,token);
+            decoded=native.image;capturedAt=native.capturedAt;
+            mode="windows-graphics-capture-native-2x";
+        } else {
+            var source=await ScreenshotCapture.Read(web,captureMode,token);
+            png=source.png;decoded=source.bitmap;protocolMs=source.protocolMs;decodeMs=source.decodeMs;
+            mode="cdp-surface-2x-png-"+captureMode;
+        }
         token.ThrowIfCancellationRequested();
         var captureMs=timer.Elapsed.TotalMilliseconds;
         decoded.Freeze();
@@ -44,10 +57,18 @@ public sealed class ScreenReader : IDisposable {
         const int width=1840,height=1234;
         if(decoded.PixelWidth!=width||decoded.PixelHeight!=height)
             throw new InvalidOperationException($"原始截图尺寸 {decoded.PixelWidth}x{decoded.PixelHeight}，需要1840x1234；已停止，未发送操作。");
-        var bitmap=new FormatConvertedBitmap(decoded,PixelFormats.Pbgra32,null,0);
+        var bitmap=new FormatConvertedBitmap(decoded,PixelFormats.Bgra32,null,0);
         var pixels=new byte[width*height*4];bitmap.CopyPixels(pixels,width*4,0);
         // OCR and vision consume the same native 2x raster.
         var rasterEnd=timer.Elapsed.TotalMilliseconds;
+        // Encode the exact native window pixels while OCR reads the same frame.
+        // No resize and no fallback to a smaller source are permitted.
+        var encodeTimer=Stopwatch.StartNew();
+        double encodingMs=0;
+        var pngTask=png!=null?Task.FromResult(png):Task.Run(()=> {
+            var encoded=FastPng.Encode(pixels,width,height);
+            encodingMs=encodeTimer.Elapsed.TotalMilliseconds;return encoded;
+        },token);
         var recognitionTimer=Stopwatch.StartNew();
         // Frozen native screenshots on Wuying: both bands can return zero
         // while the top crop reads EXP, timer and position in all three trials.
@@ -70,6 +91,8 @@ public sealed class ScreenReader : IDisposable {
         var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations);
         observations=supplemental.observations;
         observations=await DifficultyOcr.Supplement(ocr,pixels,width,height,observations);
+        var stage=await StageDetailOcr.Supplement(ocr,pixels,width,height,observations);
+        observations=stage.observations;
         preferStats=observations.Any(o=>o.text.Contains("本局素質"));
         recognitionMs+=supplementTimer.Elapsed.TotalMilliseconds;
         var ocrEnd=timer.Elapsed.TotalMilliseconds;
@@ -77,12 +100,12 @@ public sealed class ScreenReader : IDisposable {
         var pngPath=Path.Combine(directory,"current.png");var rgbaPath=Path.Combine(directory,"current.rgba");
         // Keep the exact source screenshot for evidence, without a second PNG encode.
         // OCR boxes are normalized, while the vision engine still receives calibrated 2x RGBA.
-        await File.WriteAllBytesAsync(pngPath,png);
+        await File.WriteAllBytesAsync(pngPath,await pngTask,token);
         for(int i=0;i<pixels.Length;i+=4)(pixels[i],pixels[i+2])=(pixels[i+2],pixels[i]);
         await File.WriteAllBytesAsync(rgbaPath,pixels);
         return new Frame(rgbaPath,pngPath,width,height,observations,capturedAt,
-            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,0),
-            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).ToArray(),source.protocolMs,source.decodeMs));
+            new CaptureTimings(captureMs,rasterEnd-captureMs,ocrEnd-rasterEnd,timer.Elapsed.TotalMilliseconds-ocrEnd,recognitionMs,encodingMs),
+            new CaptureDetails(mode,decoded.PixelWidth,decoded.PixelHeight,null,null,result.passes.Concat(header.passes).Concat(supplemental.passes).Concat(stage.passes).ToArray(),protocolMs,decodeMs));
     }
-    public void Dispose() {}
+    public void Dispose() {windowFrames?.Dispose();}
 }

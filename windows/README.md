@@ -50,6 +50,6 @@ python scripts/test-windows-core.py
 
 该测试运行原分类回归及真实图像回归，并验证启动/登录点击/停止协议。Apple 特有 `CGImage.shouldInterpolate` 测试替换为 Windows 实际 RGBA 缩放后的宝箱断言。测试通过只能证明覆盖的算法与协议，不能证明无影浏览器渲染、Windows OCR 质量或实战胜率。
 
-窗口捕获优先使用 Windows Graphics Capture，只裁取助手窗口内的游戏区域；系统可能显示捕获边框。不可用、尺寸异常或超时会回退 WebView2 无损 PNG。逐帧日志的 `capture` 包含实际方式、源图尺寸和回退原因。`timings.ocrMs` 为并行识别与 PNG 编码阶段耗时，动作过期仍使用实际帧时间戳。此路径的云桌面性能和裁剪仍须实机验证。
+默认使用1840×1234原生CDP无损PNG（快速/紧凑/区域三种）。可选“原生窗口”只调整本应用显示尺寸和WebView缩放，保持920×617 CSS视口，要求实际游戏客户区1840×1234；桌面空间不足会拒绝。此模式用Windows Graphics Capture采集本窗口并裁剪游戏区，直接BGRA进入OCR/视觉，PNG证据编码与识别并行。任何尺寸不符或捕获失败均停止，禁止低分辨率上采样或静默回退。切换后先在暂停画面运行性能对比，检查原生窗口PNG与CDP PNG的布局、文字、点击坐标和耗时；原生窗口的新组合尚待无影实测。逐帧capture和timings记录实际来源、尺寸和耗时，1.2秒过期保护继续使用真实采集时间。
 
 相关官方 API：[窗口帧捕获](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow)、[捕获帧时间戳](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime)、[WebView2 截图](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.capturepreviewasync)、[Windows OCR](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine)、[窗口静音](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2_8)。

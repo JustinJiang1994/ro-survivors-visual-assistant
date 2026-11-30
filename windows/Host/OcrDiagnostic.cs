@@ -27,7 +27,7 @@ internal static class OcrDiagnostic {
             var converted=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
             var result=new byte[Width*Height*4];converted.CopyPixels(result,Width*4,0);return result;
         },token);
-        string[] modes=["full-bgra","full-gray","two-bands","top-hud","stats-panel","stats-identity-2x"];
+        string[] modes=["full-bgra","full-gray","two-bands","top-hud","stats-panel","stats-identity-2x","stage-detail","stage-detail-inverted"];
         for(int round=0;round<3;round++) {
             for(int step=0;step<modes.Length;step++) {
                 token.ThrowIfCancellationRequested();
@@ -35,6 +35,11 @@ internal static class OcrDiagnostic {
                 var timer=Stopwatch.StartNew();
                 try {
                     var words=await Task.Run(async()=> {
+                        if(mode.StartsWith("stage-detail")) {
+                            var engine=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
+                            var focused=await StageDetailOcr.Read(engine,pixels,Width,Height,mode.EndsWith("inverted"));
+                            return focused.observations.Select(o=>new Word(o.text,o.x*Width,(1-o.y-o.height)*Height,o.width*Width,o.height*Height,null)).ToArray();
+                        }
                         if(mode=="stats-identity-2x") {
                             var engine=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
                             var focused=await StatsIdentityOcr.Read(engine,pixels,Width,Height);

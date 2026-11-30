@@ -90,7 +90,11 @@ public sealed class GameWindow : Window {
         double targetWidth=native?1840/dpi.DpiScaleX:920;
         double targetHeight=native?1234/dpi.DpiScaleY:617;
         var work=SystemParameters.WorkArea;
-        if(native&&(targetWidth+24>work.Width||targetHeight+100>work.Height))
+        // Use this window's measured chrome and controls. A fixed 100-DIP
+        // allowance incorrectly rejects a fitting window on a 150% desktop.
+        double extraWidth=Math.Max(0,ActualWidth-browser.ActualWidth);
+        double extraHeight=Math.Max(0,ActualHeight-browser.ActualHeight);
+        if(native&&(targetWidth+extraWidth>work.Width||targetHeight+extraHeight>work.Height))
             throw new InvalidOperationException("桌面空间不足以完整显示原生1840×1234窗口，继续使用快速无损截图。");
         browser.Width=targetWidth;browser.Height=targetHeight;
         // Physical pixels per CSS pixel become exactly 2. Emulated CSS size

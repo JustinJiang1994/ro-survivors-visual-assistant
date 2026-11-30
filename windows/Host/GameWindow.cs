@@ -86,26 +86,60 @@ public sealed class GameWindow : Window {
     }
     private void ConfigureCaptureView() {
         bool native=captureMode.SelectedIndex==3;
+        // Keep native pixels intact; recover desktop space from our own chrome.
+        // A wrapping status row can otherwise prevent a 1234px view fitting on
+        // a 1440px desktop with a 150% taskbar and window decorations.
+        status.Margin=new Thickness(native?2:8);
+        status.FontSize=native?11:SystemFonts.MessageFontSize;
+        status.TextWrapping=native?TextWrapping.NoWrap:TextWrapping.Wrap;
+        status.TextTrimming=native?TextTrimming.CharacterEllipsis:TextTrimming.None;
+        status.Width=Math.Max(1,browser.Width-(native?4:16));
+        status.SetBinding(ToolTipProperty,new System.Windows.Data.Binding("Text"){Source=status});
+        UpdateLayout();
         var dpi=VisualTreeHelper.GetDpi(browser);
         double targetWidth=native?1840/dpi.DpiScaleX:920;
         double targetHeight=native?1234/dpi.DpiScaleY:617;
-        var work=SystemParameters.WorkArea;
-        // Use this window's measured chrome and controls. A fixed 100-DIP
-        // allowance incorrectly rejects a fitting window on a 150% desktop.
-        double extraWidth=Math.Max(0,ActualWidth-browser.ActualWidth);
-        double extraHeight=Math.Max(0,ActualHeight-browser.ActualHeight);
-        if(native&&(targetWidth+extraWidth>work.Width||targetHeight+extraHeight>work.Height))
-            throw new InvalidOperationException("桌面空间不足以完整显示原生1840×1234窗口，继续使用快速无损截图。");
+        var hwnd=new WindowInteropHelper(this).Handle;
+        var monitor=new MonitorInfo{size=Marshal.SizeOf<MonitorInfo>()};
+        if(native) {
+            if(!GetMonitorInfo(MonitorFromWindow(hwnd,2),ref monitor)||!GetWindowRect(hwnd,out var bounds))
+                throw new IOException("无法读取当前显示器工作区，未启用原生窗口。");
+            // Both operands are physical screen pixels in this PerMonitorV2
+            // process. SystemParameters.WorkArea uses primary-monitor WPF units.
+            double extraWidth=Math.Max(0,bounds.right-bounds.left-browser.ActualWidth*dpi.DpiScaleX);
+            double extraHeight=Math.Max(0,bounds.bottom-bounds.top-browser.ActualHeight*dpi.DpiScaleY);
+            double requiredWidth=1840+extraWidth,requiredHeight=1234+extraHeight;
+            int availableWidth=monitor.work.right-monitor.work.left,availableHeight=monitor.work.bottom-monitor.work.top;
+            var fits=requiredWidth<=availableWidth&&requiredHeight<=availableHeight;
+            File.WriteAllText(Path.Combine(root,"native-view-layout.json"),JsonSerializer.Serialize(new {
+                time=DateTimeOffset.UtcNow,dpi.DpiScaleX,dpi.DpiScaleY,requiredWidth,requiredHeight,
+                availableWidth,availableHeight,extraWidth,extraHeight,fits,
+                wpfWorkWidth=SystemParameters.WorkArea.Width,wpfWorkHeight=SystemParameters.WorkArea.Height
+            },new JsonSerializerOptions{WriteIndented=true}));
+            if(!fits)throw new InvalidOperationException($"原生窗口需{requiredWidth:F0}×{requiredHeight:F0}像素，工作区{availableWidth}×{availableHeight}；尺寸记录已保存。");
+        }
         browser.Width=targetWidth;browser.Height=targetHeight;
+        status.Width=targetWidth-(native?4:16);
         // Physical pixels per CSS pixel become exactly 2. Emulated CSS size
         // stays 920x617, so OCR and CDP input coordinates keep their calibration.
         browser.ZoomFactor=native?2/dpi.DpiScaleX:1;
         UpdateLayout();
         if(native) {
-            Left=Math.Max(work.Left,Math.Min(Left,work.Right-ActualWidth));
-            Top=Math.Max(work.Top,Math.Min(Top,work.Bottom-ActualHeight));
+            if(!GetWindowRect(hwnd,out var bounds))throw new IOException("无法读取原生窗口位置。");
+            int left=Math.Max(monitor.work.left,Math.Min(bounds.left,monitor.work.right-(bounds.right-bounds.left)));
+            int top=Math.Max(monitor.work.top,Math.Min(bounds.top,monitor.work.bottom-(bounds.bottom-bounds.top)));
+            if(!SetWindowPos(hwnd,0,left,top,0,0,0x0015))throw new IOException("无法将原生窗口放入工作区。");
         }
     }
+    [StructLayout(LayoutKind.Sequential)] private struct ScreenRect {public int left,top,right,bottom;}
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo {public int size;public ScreenRect monitor,work;public uint flags;}
+    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint hwnd,uint flags);
+    [DllImport("user32.dll",EntryPoint="GetMonitorInfoW")]
+    [return:MarshalAs(UnmanagedType.Bool)] private static extern bool GetMonitorInfo(nint monitor,ref MonitorInfo info);
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)] private static extern bool GetWindowRect(nint hwnd,out ScreenRect rect);
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowPos(nint hwnd,nint after,int x,int y,int width,int height,uint flags);
     private async Task Start() {
         if(active||!initialized||diagnosticRun!=null)return;
         active=true;var generation=++epoch;start.IsEnabled=false;stop.IsEnabled=true;stage.IsEnabled=false;difficultyButton.IsEnabled=false;captureMode.IsEnabled=false;compareCapture.IsEnabled=false;

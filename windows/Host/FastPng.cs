@@ -19,7 +19,11 @@ public static class FastPng {
         header[8]=8;header[9]=6; // 8-bit RGBA, no interlacing.
         WriteChunk(output,"IHDR"u8,header);
         using var compressed=new MemoryStream();
-        using(var zlib=new ZLibStream(compressed,CompressionLevel.Fastest,true)) {
+        // Wuying battle frames spent 646 ms here while OCR ran concurrently.
+        // Stored DEFLATE blocks retain exact pixels but avoid compression work
+        // competing with OCR and game rendering on the latency-critical path.
+        // This increases evidence size (about 9.1 MB at 1840x1234).
+        using(var zlib=new ZLibStream(compressed,CompressionLevel.NoCompression,true)) {
             var row=new byte[checked(width*4+1)]; // PNG filter 0 (None).
             for(int y=0;y<height;y++) {
                 int source=y*width*4;

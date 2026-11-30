@@ -27,7 +27,7 @@ internal static class OcrDiagnostic {
             var converted=new FormatConvertedBitmap(resized,PixelFormats.Pbgra32,null,0);
             var result=new byte[Width*Height*4];converted.CopyPixels(result,Width*4,0);return result;
         },token);
-        string[] modes=["full-bgra","full-gray","two-bands","top-hud","stats-panel","stats-identity-2x","stage-detail","stage-detail-inverted"];
+        string[] modes=["full-bgra","full-gray","two-bands","top-hud","stats-panel","stats-identity-2x","stage-detail","stage-detail-inverted","difficulty-supplement"];
         for(int round=0;round<3;round++) {
             for(int step=0;step<modes.Length;step++) {
                 token.ThrowIfCancellationRequested();
@@ -35,6 +35,13 @@ internal static class OcrDiagnostic {
                 var timer=Stopwatch.StartNew();
                 try {
                     var words=await Task.Run(async()=> {
+                        if(mode=="difficulty-supplement") {
+                            var upper=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
+                            var lower=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
+                            var bands=await BandedOcr.Read(upper,lower,pixels,Width,Height);
+                            var complete=await DifficultyOcr.Supplement(upper,pixels,Width,Height,bands.observations);
+                            return complete.Select(o=>new Word(o.text,o.x*Width,(1-o.y-o.height)*Height,o.width*Width,o.height*Height,null)).ToArray();
+                        }
                         if(mode.StartsWith("stage-detail")) {
                             var engine=OcrEngine.TryCreateFromLanguage(new Language("zh-Hant")) ?? throw new InvalidOperationException("缺少繁体中文 OCR。");
                             var focused=await StageDetailOcr.Read(engine,pixels,Width,Height,mode.EndsWith("inverted"));

@@ -11,6 +11,7 @@ internal static class DifficultyOcr {
     private static readonly string[] Names=["敵人數量","敵人傷害","敵人血量","敵人速度","事件數量"];
     private static readonly int[] Maxima=[350,175,250,175,250];
     public static async Task<Observation[]> Supplement(OcrEngine engine,byte[] pixels,int width,int height,Observation[] observations) {
+        observations=await RecoverLabels(engine,pixels,width,height,observations);
         var labels=new List<Observation>();
         foreach(var name in Names) {
             var matches=observations.Where(o=>o.text==name).ToArray();
@@ -59,6 +60,40 @@ internal static class DifficultyOcr {
             additions.Add(item);
         }
         // Ambiguous duplicates are retained: the controller rejects the row.
+        return observations.Concat(additions).ToArray();
+    }
+
+    private static async Task<Observation[]> RecoverLabels(OcrEngine engine,byte[] pixels,int width,int height,Observation[] observations) {
+        // On the frozen 20261130-112604-137 frame, band OCR omits 敵人速度.
+        // Requiring all five labels before reading any crop deadlocked the
+        // numeric fallback. Use aligned observed labels to locate pixels only;
+        // every missing label still has to be read from that same image.
+        var known=Names.Select((name,index)=>(index,items:observations.Where(o=>o.text==name).ToArray()))
+            .Where(p=>p.items.Length==1).Select(p=>(p.index,item:p.items[0])).ToArray();
+        if(known.Length<3||known.Length==5||!observations.Any(o=>o.text.Contains("難度")||o.text.Contains("前往野外")))return observations;
+        if(known.Any(p=>Math.Abs(p.item.x-known[0].item.x)>.015))return observations;
+        var gaps=known.Zip(known.Skip(1),(a,b)=>(a.item.y+a.item.height/2-b.item.y-b.item.height/2)/(b.index-a.index)).ToArray();
+        if(gaps.Any(g=>g<.025||g>.065)||gaps.Max()-gaps.Min()>.008)return observations;
+        var gap=gaps.Average();
+        var firstCenter=known.Average(p=>p.item.y+p.item.height/2+p.index*gap);
+        var halfHeight=known.Max(p=>p.item.height)/2;
+        int left=Math.Max(0,(int)((known.Min(p=>p.item.x)-.01)*width));
+        int right=Math.Min(width,(int)Math.Ceiling((known.Max(p=>p.item.x+p.item.width)+.02)*width));
+        int top=Math.Max(0,(int)((1-firstCenter-halfHeight-.015)*height));
+        int bottom=Math.Min(height,(int)Math.Ceiling((1-firstCenter+4*gap+halfHeight+.015)*height));
+        int cw=right-left,ch=bottom-top;
+        if(cw<=0||ch<=0)return observations;
+        var crop=new byte[cw*ch*4];
+        for(int y=0;y<ch;y++)Buffer.BlockCopy(pixels,((top+y)*width+left)*4,crop,y*cw*4,cw*4);
+        using var bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,cw,ch,BitmapAlphaMode.Premultiplied);
+        bitmap.CopyFromBuffer(crop.AsBuffer());
+        var recognized=await engine.RecognizeAsync(bitmap);
+        var additions=OcrReadings.Read(recognized,cw,ch,width,height,left,top).Where(o=> {
+            int index=Array.IndexOf(Names,o.text);
+            return index>=0&&!observations.Any(old=>old.text==o.text)
+                &&Math.Abs(o.x-known[0].item.x)<.015
+                &&Math.Abs(o.y+o.height/2-(firstCenter-index*gap))<.012;
+        });
         return observations.Concat(additions).ToArray();
     }
 }

@@ -1,0 +1,12 @@
+Code: cfef128f4bf70aa617dadf52cfec13f8599bc0f9
+CI: https://github.com/JustinJiang1994/ro-survivors-visual-assistant/actions/runs/46397375710
+Job: 141774722664
+Conclusion: success
+Extracted from downloaded GitHub job log; UTC timestamps below. This is CI evidence, not Wuying runtime acceptance.
+
+2026-11-30T10:13:18.3061579Z OCR geometry: null/zero, clockwise/counterclockwise, non-square center and four-corner bounds passed
+2026-11-30T10:13:20.7121989Z Stale input: real Wuying movement, WASD recovery, UI shortcuts, mixed actions and malformed keys passed
+2026-11-30T10:13:47.3530529Z Lossless PNG round-trip passed: 77 images, including transparent pixels; max encode 180.43 ms (this host only)
+2026-11-30T10:14:34.6382662Z 139 visual classification/card/navigation policy checks passed
+2026-11-30T10:15:32.9845756Z Real-frame regression checks (27 fixtures), movement keys, steering, chest search, stall recovery, damage retreat and terrain routing passed
+2026-11-30T10:16:16.0613648Z Portable core, real screenshots, login protocol and stop checks passed

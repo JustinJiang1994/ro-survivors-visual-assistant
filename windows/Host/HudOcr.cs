@@ -8,7 +8,7 @@ namespace ROSurvivors.Windows;
 // Re-read only an observed, incomplete UI region. Crops use original pixels;
 // the classifier still requires actual text, never inferred labels or values.
 internal static class HudOcr {
-    public static async Task<(Observation[] observations,OcrPass[] passes)> Supplement(OcrEngine engine,byte[] pixels,int width,int height,Observation[] observations) {
+    public static async Task<(Observation[] observations,OcrPass[] passes)> Supplement(OcrEngine engine,byte[] pixels,int width,int height,Observation[] observations,bool topAlreadyRead=false) {
         // The panel can open on the derived-stat list, with no STR/AGI rows.
         // Wuying's upper band can be empty while the lower band still reads
         // DEF/armor/critical rows. Those observed labels must also trigger the
@@ -22,7 +22,7 @@ internal static class HudOcr {
         bool position=observations.Any(o=>o.x>.78&&o.y>.90&&Regex.IsMatch(o.text,@"[（(]\s*\d+\s*[,，]\s*\d+"));
         bool completeStats=HasIdentity(observations);
         bool stats=statLabels>=3&&!completeStats;
-        if(!stats&&(!experience||!timer||position))return(observations,[]);
+        if(!stats&&(topAlreadyRead||!experience||!timer||position))return(observations,[]);
         int left=0,top=stats?(int)(height*.17):0;
         int cw=stats?(int)Math.Ceiling(width*.32):width,ch=(int)Math.Ceiling(height*(stats ? .67 : .24));
         var crop=new byte[cw*ch*4];

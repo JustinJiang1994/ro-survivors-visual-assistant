@@ -24,7 +24,16 @@ with tempfile.TemporaryDirectory() as d:
  # Existing login fixture text must yield a scoped click; stop cannot emit held movement.
  raw=out/'fixtures/minimap-chest.png.rgba';data=raw.read_bytes();import struct
  w,h=struct.unpack('<II',data[:8]);rgba=Path(d)/'frame.rgba';rgba.write_bytes(data[8:])
- r=send(dict(command='frame',rgbaPath=str(rgba),pngPath=str(root/'test/fixtures/minimap-chest.png'),width=w,height=h,capturedAt=time.time(),observations=[dict(text='開始遊戲！',confidence=1,x=.4,y=.4,width=.2,height=.08)]))
+ frame=dict(command='frame',rgbaPath=str(rgba),pngPath=str(root/'test/fixtures/minimap-chest.png'),width=w,height=h,observations=[dict(text='開始遊戲！',confidence=1,x=.4,y=.4,width=.2,height=.08)])
+ # An expired request must release input and leave the next fresh frame usable.
+ r=send(dict(frame,capturedAt=time.time()-2))
+ assert r['active'] and not r['keys'] and all(a['kind']=='release' for a in r['actions']),r
+ # Evidence failure must precede UI planning: no speculative login click.
+ r=send(dict(frame,pngPath=str(Path(d)/'missing.png'),capturedAt=time.time()))
+ assert not r['active'] and not r['keys'] and not any(a['kind']=='click' for a in r['actions']),r
+ r=send(dict(command='start',stage='斐揚洞穴',difficulty=[350,175,250,175,250],directory=d,version='test'))
+ assert r['active']
+ r=send(dict(frame,capturedAt=time.time()))
  assert any(a['kind']=='click' for a in r['actions']),r
  r=send(dict(command='stop'));assert not r['active'] and not r['keys']
  p.stdin.close();assert p.wait(timeout=5)==0

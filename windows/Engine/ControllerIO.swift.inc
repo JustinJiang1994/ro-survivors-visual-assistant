@@ -106,6 +106,12 @@
                     return response(scene:scene.rawValue)
                 }
             } else {battleSurfaceWatchdog=VisualBattleSurfaceWatchdog()}
+            // Persist periodic evidence before the final freshness check. Disk
+            // latency must not age an already-generated movement/UI transition.
+            if Date().timeIntervalSince(lastCapture)>5 || scene != lastEvidenceScene {
+                guard captureEvidence(image,scene:scene,observations:observations) else {return response(scene:scene.rawValue)}
+                lastCapture=Date();lastEvidenceScene=scene
+            }
             // Perception can consume hundreds of milliseconds. Do not advance
             // UI state (e.g. arm a stats-open timeout) for an already stale frame.
             guard Date().timeIntervalSince1970-(request.capturedAt ?? 0)<1.2 else {
@@ -113,10 +119,6 @@
             }
             status.stringValue="视觉：\(scene.rawValue) · 自动操作中"
             advanceRun(scene:scene,observations:observations)
-            if Date().timeIntervalSince(lastCapture)>5 || scene != lastEvidenceScene {
-                lastCapture=Date();lastEvidenceScene=scene
-                _=captureEvidence(image,scene:scene,observations:observations)
-            }
             return response(scene:scene.rawValue)
         }
         return response(scene:"")

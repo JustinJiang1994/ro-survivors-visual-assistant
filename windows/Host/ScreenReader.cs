@@ -88,7 +88,9 @@ public sealed class ScreenReader : IDisposable {
         var observations=result.observations.Concat(header.observations.Where(item=>
             !result.observations.Any(o=>o.text==item.text&&Math.Abs(o.x-item.x)<.01&&Math.Abs(o.y-item.y)<.01))).ToArray();
         var supplementTimer=Stopwatch.StartNew();
-        var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations);
+        // HeaderOcr already recognized the identical full-width top 24% crop.
+        // Keep stats recovery, but do not run that same top crop a second time.
+        var supplemental=await HudOcr.Supplement(ocr,pixels,width,height,observations,topAlreadyRead:true);
         observations=supplemental.observations;
         observations=await DifficultyOcr.Supplement(ocr,pixels,width,height,observations);
         var stage=await StageDetailOcr.Supplement(ocr,pixels,width,height,observations);

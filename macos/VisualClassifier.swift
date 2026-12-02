@@ -41,7 +41,7 @@ enum VisualScene: String, Codable {
             $0.text == "離開到選單" && $0.x > 0.35 && $0.x < 0.60 && $0.y > 0.30 && $0.y < 0.50 && $0.height < 0.05
         }) { return .paused }
         if text.contains("你死了") || text.contains("返回角色") || text.contains("通關成功") || text.contains("你存活下來了") { return .result }
-        if compact.contains("選擇你的神祇") { return .picker }
+        if VisualPickerReadiness.isDeityPicker(observations) { return .picker }
         // Wuying OCR reads the upgrade heading with spaces and ASCII punctuation.
         // Require its actual top-center location and all three ready card columns.
         if observations.contains(where: {
@@ -57,7 +57,7 @@ enum VisualScene: String, Codable {
         if (compact.contains("空白鍵") && (compact.contains("點擊") || compact.contains("繼續"))) || (dialoguePrompt && dialogueBody) { return .dialogue }
         if observations.contains(where: {$0.x<0.25 && $0.y>0.60 && $0.y<0.85 && $0.text.contains("任務")}),
            observations.contains(where: {$0.x>0.8 && $0.y>0.9 && $0.text.contains("失")}) { return .quest }
-        if VisualStage.isSelectionPanel(observations) || text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
+        if VisualLanternFestival.isPanel(observations) || VisualStage.isSelectionPanel(observations) || text.contains("難度") || text.contains("前往野外") || text.contains("遠征") && text.contains("出發") || (text.contains("敵人數量") && text.contains("敵人傷害") && text.contains("戰利品")) || (text.contains("出發") && text.contains("普隆德拉原野") && text.contains("頭目") && text.contains("可挑戰")) { return .menu }
         if compact.contains("返回普隆德拉") && compact.contains("裝備分數") && (compact.contains("職業") || compact.contains("天賦點數")) { return .characterPanel }
         // The modal can lose its title and one glyph per label to OCR.
         // Its verified five-row structure still masks the plaza behind it.
@@ -208,13 +208,13 @@ enum VisualLobby {
         let labels = ["遠征隊長", "寵物管理員", "事蹟記錄者", "礦石商人", "武器商人", "塔之守護者"]
         return text.contains("切換角色") && labels.filter { text.contains($0) }.count >= 2
     }
-    static func heading(_ observations: [TextObservation]) -> Set<UInt16>? {
+    static func heading(_ observations: [TextObservation], matches: (String) -> Bool = isCaptainLabel) -> Set<UInt16>? {
         guard isPlaza(observations),
-              let captain = observations.first(where: { $0.confidence >= 0.4 && isCaptainLabel($0.text) }) else { return nil }
+              let target = observations.first(where: { $0.confidence >= 0.4 && matches($0.text) }) else { return nil }
         // Caption sits above the NPC sprite. Both coordinates come from the
         // rendered plaza; the player stays at viewport center as the camera follows.
-        let dx = captain.x + captain.width/2 - 0.5
-        let dy = 1 - captain.y - captain.height/2 + 0.13 - 0.55
+        let dx = target.x + target.width/2 - 0.5
+        let dy = 1 - target.y - target.height/2 + 0.13 - 0.55
         var keys = Set<UInt16>()
         if abs(dx) > 0.035 { keys.insert(dx > 0 ? 2 : 0) }
         if abs(dy) > 0.045 { keys.insert(dy > 0 ? 1 : 13) }
@@ -237,13 +237,24 @@ enum VisualVictory {
 }
 
 enum VisualPickerReadiness {
+    static func isDeityPicker(_ observations: [TextObservation]) -> Bool {
+        observations.map(\.text).joined().filter { !$0.isWhitespace }.contains("選擇你的神祇") ||
+            deityTitles(observations).count >= 2 && observations.contains {
+                $0.y > 0.70 && $0.y < 0.91 && $0.text.filter { !$0.isWhitespace } == "神祇"
+            }
+    }
+
+    static func deityTitles(_ observations: [TextObservation]) -> [TextObservation] {
+        observations.filter {
+            $0.confidence >= 0.25 && $0.y < 0.74 &&
+            $0.text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("deity") &&
+            $0.text.range(of: #"[\u4E00-\u9FFF]"#, options: .regularExpression) != nil
+        }
+    }
+
     static func hasReadyCandidates(_ observations: [TextObservation]) -> Bool {
-        if observations.map(\.text).joined().filter({!$0.isWhitespace}).contains("選擇你的神祇") {
-            // Deity choices depend on eligible skills: the observed panel can
-            // have two cards or four wrapped cards. Require distinct titles,
-            // never relax the normal three-column animation guard.
-            let titles=Set(observations.filter {$0.y<0.74 && $0.text.lowercased().contains("deity")}.map {$0.text.lowercased().filter {!$0.isWhitespace}})
-            return titles.count>=2
+        if isDeityPicker(observations) {
+            return Set(deityTitles(observations).map { $0.text.filter { !$0.isWhitespace } }).count >= 2
         }
         var columns=Set<Int>()
         for item in observations where item.y>0.33 && item.y<0.58 {
@@ -295,8 +306,29 @@ enum VisualTreasureRate {
 
 // These are chest controls, not skill-upgrade rerolls. All targets come from
 // visible OCR columns; bounded attempts also cover disabled/unreadable counts.
+enum VisualSkillTooltip {
+    static func isVisible(_ observations: [TextObservation]) -> Bool {
+        let hud = observations.contains {
+            $0.x < 0.25 && $0.y > 0.85 && $0.text == "EXP"
+        } && VisualHealth.fraction(observations) != nil
+        guard hud, observations.contains(where: {
+            $0.x > 0.48 && $0.x < 0.72 && $0.y > 0.92 &&
+            $0.text.range(of: #"[(（][A-Za-z][A-Za-z ]+[)）]"#, options: .regularExpression) != nil
+        }) else { return false }
+        let labels = Set(observations.filter { $0.x > 0.47 && $0.x < 0.56 && $0.y > 0.55 && $0.y < 0.83 }.map(\.text))
+        return ["每擊", "冷卻", "數量", "爆擊"].filter(labels.contains).count >= 3
+    }
+}
+
 // Measure consecutive unknown observations, never time since an unrelated click.
 struct VisualUnknownRecovery {
+    static func showsLoading(_ observations: [TextObservation]) -> Bool {
+        observations.contains {
+            $0.x > 0.30 && $0.x < 0.60 && $0.y > 0.35 && $0.y < 0.55 &&
+            $0.text.filter { !$0.isWhitespace }.hasPrefix("正在進入")
+        }
+    }
+
     private var since:Date?
     private var redrawn=false
     mutating func reset() { since=nil; redrawn=false }
@@ -541,16 +573,58 @@ enum VisualWallet {
     }
 }
 
+enum VisualLanternFestival {
+    static let option = "燈籠節（節慶主持人）"
+    static let map = "洛陽"
+    static let host = "節慶主持人"
+    static let talk = "與主持人交談"
+
+    static func approach(_ observations: [TextObservation], crossedSouthSide: inout Bool) -> Set<UInt16>? {
+        guard VisualLobby.isPlaza(observations) else { return nil }
+        let label = observations.first { $0.confidence >= 0.4 && $0.text.filter { !$0.isWhitespace } == host }
+        let captain = observations.first { $0.confidence >= 0.4 && VisualLobby.isCaptainLabel($0.text) }
+        let position: (x: Double, y: Double)
+        if let label {
+            position = (label.x + label.width/2, label.y)
+        } else if let captain, captain.y > 0.63 {
+            // When the host's label goes behind the top toolbar, the captain
+            // below and to its west still anchors the south-side approach.
+            position = (captain.x + captain.width/2 + 0.21, captain.y + 0.26)
+        } else { return nil }
+
+        if position.x > 0.55 {
+            if position.y > 0.89 { crossedSouthSide = true }
+            return crossedSouthSide ? [2] : [1]
+        }
+        if label == nil { return [13] }
+        return VisualLobby.heading(observations, matches: { $0.filter { !$0.isWhitespace } == host })
+    }
+
+    static func isPanel(_ observations: [TextObservation]) -> Bool {
+        let text = observations.map(\.text).joined()
+        return text.contains("燈籠節") && text.contains("開始遊戲") &&
+            (text.contains("扭蛋") || text.contains("季節活動"))
+    }
+
+    static func isDeparture(_ observations: [TextObservation]) -> Bool {
+        let text = observations.map(\.text).joined().filter { !$0.isWhitespace }
+        return ["正常", "簡單", "速度", "立即", "累積", "前往野外"].allSatisfy(text.contains)
+    }
+}
+
 // A stage name in the left list does not prove it is the active detail panel.
 enum VisualStage {
     static let names = ["普隆德拉原野", "普隆德拉地下水道", "失事輪", "柏伊亞嵐島", "斐揚森林", "斐揚洞穴", "普隆德拉城"]
     static func recognizedName(in text: String) -> String? {
         let normalized = text.replacingOccurrences(of: "斐揚洞究", with: "斐揚洞穴").replacingOccurrences(of: "婓揚森林", with: "斐揚森林").replacingOccurrences(of: "失事精", with: "失事輪").replacingOccurrences(of: "柏伊亞嵐神殿", with: "柏伊亞嵐島")
+        if normalized.contains(VisualLanternFestival.map) || normalized.contains("燈籠節") {
+            return VisualLanternFestival.map
+        }
         return names.sorted { $0.count > $1.count }.first { normalized.contains($0) }
     }
     static func isSelectionPanel(_ observations: [TextObservation]) -> Bool {
         let text = observations.map(\.text).joined(separator:" ")
-        return text.contains("遠征") && text.contains("裝備分數") && text.contains("頭目") &&
+        return text.contains("遠征") && (text.contains("裝備分數") || text.contains("装備分數")) && text.contains("頭目") &&
             observations.contains { recognizedName(in:$0.text) != nil }
     }
     static func isUnavailable(_ observations: [TextObservation], name: String) -> Bool {

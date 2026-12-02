@@ -21,6 +21,13 @@ import AppKit
   unknownAnchor.minimapPlayer = VisualTarget(x:0.91,y:0.19,pixels:9)
   unknownAnchor.anchorScrollingMap(world:[],scale:1.35)
   precondition(unknownAnchor.minimapPlayer == nil,"Unknown HUD anchor must not invent a stable navigation position")
+  var hiddenForestMarker = BattlePerception()
+  hiddenForestMarker.chests = [VisualTarget(x:0.92,y:0.20,pixels:10)]
+  hiddenForestMarker.anchorScrollingMap(world:[112,215],scale:1.35)
+  let forestPosition = VisualMap.world(hiddenForestMarker.minimapPlayer!)
+  precondition(abs(forestPosition.x-81.2)<0.001 && abs(forestPosition.y-220.25)<0.001)
+  precondition(hiddenForestMarker.minimapPlayerFromHUD == true && hiddenForestMarker.chests.isEmpty,
+      "HUD fallback locates the player without inventing chest positions")
   var chestEscape=BattlePerception()
   chestEscape.player=VisualTarget(x:0.5,y:0.55,pixels:20)
   chestEscape.minimapPlayer=VisualTarget(x:0.90,y:0.15,pixels:8)

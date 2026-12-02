@@ -89,6 +89,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var questSeenAt = Date.distantPast
     private var questMissingSince: Date?
     private var dialogueAt = Date.distantPast
+    private var festivalSelected: Bool { selectedStage == VisualLanternFestival.map }
+    private var festivalPatrolCenter: (Double, Double)?
+    private var festivalCrossedSouthSide = false
     private var selectedStage = VisualStage.names[0]
     private var stageConfirmed = false
     private var sessionGeneration = 0
@@ -121,6 +124,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var lobbyReentries = 0
     private var lobbyRefreshes = 0
     private var menuUnclearSince: Date?
+    private var tooltipDismissedAt = Date.distantPast
     private var unknownRecovery=VisualUnknownRecovery()
     private var completedRuns = 0
     private var chosenCards: [String] = []
@@ -134,6 +138,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var statsAuditPendingUntil: Date?
     private var statsScrollAt = Date.distantPast
     private var resumeActionAt = Date.distantPast
+    private var resumeUnclearSince: Date?
     private var runOrigin = "unknown"
     private var lastAction = ""
     private var actionAttempts = 0
@@ -251,9 +256,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // back through the boss pack. Begin a lateral turn before that edge.
         let patrolBoundary: Double? = victoryLoot ? nil :
             (selectedStage == "斐揚洞穴" ? 70*navigationScale :
-             (["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil))
+             (selectedStage == "斐揚森林" ? 60*navigationScale :
+              (["失事輪","柏伊亞嵐島"].contains(selectedStage) ? 25*navigationScale : nil)))
         let radius=18*navigationScale
-        let desiredCorners: [(Double,Double)] = [(200+radius,200+radius),(200+radius,200-radius),(200-radius,200-radius),(200-radius,200+radius)]
+        if festivalSelected, festivalPatrolCenter == nil, world.count == 2 {
+            festivalPatrolCenter = (world[0], world[1])
+        }
+        let (cx, cy) = festivalPatrolCenter ?? (200, 200)
+        let desiredCorners = [(cx+radius,cy+radius),(cx+radius,cy-radius),(cx-radius,cy-radius),(cx-radius,cy+radius)]
         let corners = desiredCorners.map { goal -> (Double,Double) in
             if dungeon, let p=perception.terrain?.reachableGoal(from:world,near:[goal.0,goal.1]) {return (p[0],p[1])}
             return goal
@@ -265,7 +275,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                   let center=terrain.reachableGoal(from:world,near:[200,200]) else {return nil}
             return terrain.waypoint(from:world,to:center)
         }()
-        let keepNearNavigationCenter = !victoryLoot && (!dungeon || dungeonReturnPoint != nil)
+        let keepNearNavigationCenter = !festivalSelected && !victoryLoot && (!dungeon || dungeonReturnPoint != nil)
         var key: CGKeyCode = 2
         if world.count == 2 {
             if hypot(corners[patrolCorner].0-world[0],corners[patrolCorner].1-world[1]) < 4 {
@@ -547,6 +557,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
         }
         let preferred = Set([Optional(key), secondary].compactMap { $0 })
+        // A forest wall stall can persist while the short-range floor mask
+        // favors a tangent. Try the interior heading using visible HUD motion.
+        let forestStallRecovery = selectedStage == "斐揚森林" && !victoryLoot &&
+            stationaryFrames >= 12 && world.count == 2 &&
+            !healthState.critical && !movementReason.contains("危险区")
         // A canopy is visual occlusion, not proof of a blocking trunk. Near
         // a known post-victory chest, try the goal heading; measured stalls
         // still invoke normal obstacle-aware recovery below.
@@ -632,7 +647,24 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             secondary = nil
             movementReason = "头目冲锋预告：垂直冲锋方向躲避"
         }
-        if dungeon {
+        if forestStallRecovery, Date() >= bossDodgeUntil,
+           !movementReason.contains("危险区") {
+            let dx = 200-world[0], dy = world[1]-200
+            let horizontal: CGKeyCode = dx > 0 ? 2 : 0
+            let vertical: CGKeyCode = dy > 0 ? 1 : 13
+            let oppositeHorizontal: CGKeyCode = horizontal == 2 ? 0 : 2
+            let oppositeVertical: CGKeyCode = vertical == 1 ? 13 : 1
+            // Try every cardinal direction with sustained input. Local
+            // steering already failed and can repeatedly favor the same wall.
+            let directions = abs(dx) > abs(dy)
+                ? [horizontal, vertical, oppositeVertical, oppositeHorizontal]
+                : [vertical, horizontal, oppositeHorizontal, oppositeVertical]
+            let probe = (stationaryFrames - 12) / 7
+            key = directions[probe]
+            secondary = nil
+            plannedPrimary = key
+            movementReason = "森林原地脱困：尝试方向 \(probe + 1)/4"
+        } else if dungeon {
             let proposed=Set([Optional(key),secondary].compactMap {$0})
             let constrained=VisualSteering.choose(perception,preferred:proposed,world:world,
                 keepNearCenter:false,
@@ -745,11 +777,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let container = NSView()
         container.translatesAutoresizingMaskIntoConstraints = false
         webView.translatesAutoresizingMaskIntoConstraints = false
-        stagePicker.addItems(withTitles: VisualStage.names)
-        if let saved = UserDefaults.standard.string(forKey: "selectedStage"), VisualStage.names.contains(saved) {
+        stagePicker.addItems(withTitles: VisualStage.names + [VisualLanternFestival.option])
+        if let saved = UserDefaults.standard.string(forKey: "selectedStage") {
             stagePicker.selectItem(withTitle: saved)
         }
         stagePicker.toolTip = "选择刷关地图；未解锁的关卡会停止并提示"
+        stagePicker.target = self
+        stagePicker.action = #selector(refreshStageSettings)
+        refreshStageSettings()
         difficultyButton.target = self
         difficultyButton.action = #selector(editDifficulty)
         if let saved = UserDefaults.standard.array(forKey: "difficultyValues") as? [Int],
@@ -891,6 +926,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     @objc private func reloadPage() { stopRun("已刷新游戏"); webView.reload() }
 
+    @objc private func refreshStageSettings() {
+        let festival = stagePicker.titleOfSelectedItem == VisualLanternFestival.option
+        difficultyButton.isEnabled = !runActive && !festival
+        difficultyButton.toolTip = festival ? "燈籠節使用遊戲內的活動設定" : nil
+    }
+
     @objc private func userStop() { stopRun("已停止操作；游戏本身不会自动暂停") }
 
     @objc private func openAccessibilitySettings() {
@@ -908,11 +949,14 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         storyRoute=VisualStoryRoute();questMarkers=[];questPrevious=nil;questSeenAt = .distantPast;questMissingSince=nil;dialogueAt = .distantPast
         releaseMovement()
         runOrigin = "unknown"
+        festivalPatrolCenter = nil
+        festivalCrossedSouthSide = false
         enteredBattle = false
         resultSaved = false
         chosenCards = []
         survivalFoundation = []; pendingFoundation = []
         resumeActionAt = .distantPast
+        resumeUnclearSince = nil
         treasureAuditAt = .distantPast; statsClosedAt = .distantPast
         statsAuditPendingUntil = nil
         statsScrollAt = .distantPast
@@ -982,8 +1026,9 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         // Minimap recognition is calibrated to this CSS viewport. Large-window
         // inspection is allowed, but must not silently shift navigation regions.
         window?.setContentSize(NSSize(width:920,height:650))
-        selectedStage = stagePicker.titleOfSelectedItem ?? VisualStage.names[0]
-        UserDefaults.standard.set(selectedStage, forKey: "selectedStage")
+        let option = stagePicker.titleOfSelectedItem ?? VisualStage.names[0]
+        selectedStage = option == VisualLanternFestival.option ? VisualLanternFestival.map : option
+        UserDefaults.standard.set(option, forKey: "selectedStage")
         sessionGeneration += 1
         runActive = true
         stagePicker.isEnabled = false
@@ -1014,7 +1059,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         timer?.invalidate(); timer = nil
         visionButton.title = "视觉观察：关"
         stagePicker.isEnabled = true
-        difficultyButton.isEnabled = true
+        refreshStageSettings()
         runButton.isEnabled = true
         stopButton.isEnabled = false
         if let activity = runActivity { ProcessInfo.processInfo.endActivity(activity); runActivity = nil }
@@ -1083,14 +1128,20 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let sent: Bool
         if name.hasPrefix("选卡 ") {
             if let latestFrame, !captureEvidence(latestFrame, scene: .picker, observations: observations) { return }
-            // The picker visibly documents 1–3. Use its OCR column to select
-            // locally without relying on inactive-window mouse acceptance.
-            let center = target.x + target.width / 2
-            let key: CGKeyCode = center < 0.37 ? 18 : (center < 0.63 ? 19 : 20)
-            window?.makeFirstResponder(webView)
-            sendKey(key, down: true)
-            sendKey(key, down: false)
-            sent = true
+            if VisualPickerReadiness.isDeityPicker(observations) {
+                // Deity cards can wrap onto a second row or use two columns.
+                // The visible title supplies the click point for either layout.
+                sent = clickVisual(target)
+            } else {
+                // The picker visibly documents 1–3. Use its OCR column to select
+                // locally without relying on inactive-window mouse acceptance.
+                let center = target.x + target.width / 2
+                let key: CGKeyCode = center < 0.37 ? 18 : (center < 0.63 ? 19 : 20)
+                window?.makeFirstResponder(webView)
+                sendKey(key, down: true)
+                sendKey(key, down: false)
+                sent = true
+            }
         } else { sent = clickVisual(target) }
         if sent {
             traceFlow("\(ISO8601DateFormatter().string(from: Date())) action: \(name)")
@@ -1104,19 +1155,21 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         else { stopRun("无法发送 \(name)") }
     }
 
-    private func returnToCaptain(_ observations: [TextObservation]) {
+    private func approachLobbyNPC(_ observations: [TextObservation]) {
+        let npc = festivalSelected ? VisualLanternFestival.host : "遠征隊長"
         let now = Date()
         if lobbyRecoverySince == nil {
             lobbyRecoverySince = now
-            traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic captain homing")
+            traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic lobby homing: \(npc)")
         }
         lobbyRecoverySteps += 1
         // Only fresh observed homing steps count. Frozen frames and modal
         // loading time must not exhaust the navigation budget.
-        if lobbyRecoverySteps > 40 {
+        if lobbyRecoverySteps > (festivalSelected ? 85 : 40) {
             if lobbyReentries >= 1 {
-                guard lobbyRefreshes < 1 else { stopRun("大厅重新进入及页面刷新后仍未找到队长"); return }
+                guard lobbyRefreshes < 1 else { stopRun("大厅重新进入及页面刷新后仍未找到\(npc)"); return }
                 lobbyRefreshes += 1
+                festivalCrossedSouthSide = false
                 lobbyRecoverySteps=0; lobbyRecoverySince=nil
                 releaseMovement(); actionAt=now; lastAction="大厅页面刷新"
                 traceFlow("automatic lobby page reload after failed reentry")
@@ -1125,6 +1178,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 return
             }
             lobbyReentries += 1
+            festivalCrossedSouthSide = false
             traceFlow("\(ISO8601DateFormatter().string(from: now)) automatic lobby reentry")
             lobbyRecoverySince = nil
             window?.makeFirstResponder(webView)
@@ -1135,8 +1189,11 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             status.stringValue = "大厅归位超时 · 返回角色选择重新进入"
             return
         }
-        guard let keys = VisualLobby.heading(observations), !keys.isEmpty else {
-            status.stringValue = "大厅归位：等待队长位置或交谈提示"
+        let keys = festivalSelected
+            ? VisualLanternFestival.approach(observations, crossedSouthSide: &festivalCrossedSouthSide)
+            : VisualLobby.heading(observations)
+        guard let keys, !keys.isEmpty else {
+            status.stringValue = "大厅归位：等待\(npc)位置或交谈提示"
             return
         }
         window?.makeFirstResponder(webView)
@@ -1150,7 +1207,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         }
         releaseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
-        status.stringValue = "大厅归位：按视觉位置靠近远征队长"
+        status.stringValue = "大厅归位：按视觉位置靠近\(npc)"
     }
 
     private func advanceRun(scene: VisualScene, observations: [TextObservation]) {
@@ -1163,6 +1220,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         let all = observations.map(\.text).joined(separator: " ")
         if scene != .battle && scene != .quest { releaseMovement() }
         if scene != .picker {pickerOCRRecovery=false}
+        if scene != .resume { resumeUnclearSince = nil }
         if scene != .menu { menuUnclearSince = nil }
         if scene != .unknown { unknownRecovery.reset() }
         if scene != .lobby { lobbyRecoverySince = nil; lobbyRecoverySteps = 0 }
@@ -1241,8 +1299,19 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             act("确认遗留局已结束", observations: observations) { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "OK" }
         case .resume:
             guard let savedStage = VisualStage.recognizedName(in: all) else {
-                stopRun("无法确认续局地图，未继续旧存档"); return
+                let now = Date()
+                if resumeUnclearSince == nil {
+                    resumeUnclearSince = now
+                    traceFlow("resume map unreadable; waiting for a stable frame")
+                }
+                if let since = resumeUnclearSince, now.timeIntervalSince(since) > 12 {
+                    stopRun("续局地图持续无法确认，未继续旧存档")
+                } else {
+                    status.stringValue = "等待续局地图名称显示完整"
+                }
+                return
             }
+            resumeUnclearSince = nil
             guard savedStage == selectedStage else {
                 stopRun("续局地图\(savedStage)与所选\(selectedStage)不符，请舍弃旧局或切换目标地图"); return
             }
@@ -1261,12 +1330,43 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                 lobbyRecoverySince = nil
                 lobbyRecoverySteps = 0
                 act("單人大廳", observations: observations) { $0.contains("單人大廳") }
-            } else if let target = VisualLobby.interactionTarget(observations) {
-                lobbyRecoverySince = nil
-                lobbyRecoverySteps = 0
-                act("與隊長交談", observations: observations, preferredTarget: target) { $0.contains("與隊長交談") }
-            } else { returnToCaptain(observations) }
+            } else {
+                let prompt = festivalSelected ? VisualLanternFestival.talk : "與隊長交談"
+                let target = festivalSelected
+                    ? observations.first { $0.confidence >= 0.25 && $0.y < 0.18 && $0.text.filter { !$0.isWhitespace }.contains(prompt) }
+                    : VisualLobby.interactionTarget(observations)
+                if let target {
+                    lobbyRecoverySince = nil
+                    lobbyRecoverySteps = 0
+                    act(prompt, observations: observations, preferredTarget: target) { $0.contains(prompt) }
+                } else { approachLobbyNPC(observations) }
+            }
         case .menu:
+            if festivalSelected {
+                if VisualLanternFestival.isPanel(observations) {
+                    stageConfirmed = true
+                    act("開始燈籠節", observations: observations) { $0.filter { !$0.isWhitespace } == "開始遊戲" }
+                    return
+                }
+                if stageConfirmed && VisualLanternFestival.isDeparture(observations) {
+                    runOrigin = "fresh"
+                    act("前往野外", observations: observations) { $0.filter { !$0.isWhitespace } == "前往野外" }
+                    return
+                }
+                if let cancel = observations.first(where: { ["取消", "關閉"].contains($0.text) }) {
+                    act("返回主城尋找節慶主持人", observations: observations, preferredTarget: cancel) { _ in false }
+                    return
+                }
+                if menuUnclearSince == nil { menuUnclearSince = Date() }
+                if let since = menuUnclearSince, Date().timeIntervalSince(since) > 12 {
+                    stopRun("未识别燈籠節挑战页面")
+                }
+                return
+            }
+            if VisualLanternFestival.isPanel(observations) {
+                act("關閉燈籠節", observations: observations) { $0 == "關閉" }
+                return
+            }
             if VisualDifficulty.isPanel(observations) || all.contains("前往野外") || (all.contains("前征野外") && all.contains("敵人數量") && all.contains("敵人傷害")) {
                 menuUnclearSince = nil
                 guard stageConfirmed else { stopRun("请先返回选关页面，再点击开始"); return }
@@ -1365,6 +1465,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             lastAction = ""
             pickerSince = nil
         case .picker:
+            // A picker pauses movement. Do not combine separate combat
+            // intervals into one stall, especially through chained upgrades.
+            stationaryFrames = 0
+            lastPosition = nil
+            positionTrail.removeAll()
+            recoveryUntil = .distantPast
             if all.contains("寶箱") && all.contains("選擇一件") {
                 groundChestMemory = VisualGroundChestMemory()
                 let world = (navigationPosition(observations) ?? lastPosition)?.filter { "0123456789,.".contains($0) }.split(separator:",").compactMap { Double($0) } ?? []
@@ -1384,8 +1490,12 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             }
             if VisualPickerReadiness.hasReadyCandidates(observations), let choice = MageCardPolicy.choose(observations, needsArmor: false, needsVitality: false, favorTreasure:farmReadiness.favorsTreasure(at:Date())) {
                 let previous = lastAction
+                let isDeity = VisualPickerReadiness.isDeityPicker(observations)
                 let treasureTarget = ["尋寶","掉寶率"].contains(choice) ? MageCardPolicy.bestTreasureTarget(observations) : nil
-                act("选卡 \(choice)", observations: observations, preferredTarget:treasureTarget) { MageCardPolicy.optionMatches($0, keyword: choice) }
+                let deityTitles = isDeity ? VisualPickerReadiness.deityTitles(observations) : []
+                let target = isDeity ? (deityTitles.first { $0.text.contains(choice) } ?? deityTitles.first) : treasureTarget
+                let chosen = isDeity ? (target?.text ?? choice) : choice
+                act("选卡 \(chosen)", observations: observations, preferredTarget:target) { MageCardPolicy.optionMatches($0, keyword: chosen) }
                 if previous != lastAction {
                     chosenCards.append(choice)
                     if choice == "護甲" { pendingFoundation.insert("armor") }
@@ -1428,8 +1538,16 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             } else if Date().timeIntervalSince(actionAt) > 20 { stopRun("需要登录或选择角色") }
         case .unknown:
             releaseMovement()
-            let loading=lastAction.isEmpty || lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新" || lastAction=="前往野外"
+            let loading=VisualUnknownRecovery.showsLoading(observations) || lastAction.isEmpty || lastAction.contains("開始遊戲") || lastAction=="大厅页面刷新" || lastAction=="前往野外"
             let recovery=unknownRecovery.observe(at:Date(),loading:loading)
+            if VisualSkillTooltip.isVisible(observations),
+               Date().timeIntervalSince(tooltipDismissedAt) > 3 {
+                tooltipDismissedAt = Date()
+                // Move the WebKit pointer away from the skill bar and tooltip.
+                // The follow-up click is on empty playfield, outside the HUD.
+                let emptyPlayfield = TextObservation(text: "", confidence: 1, x: 0.20, y: 0.55, width: 0, height: 0)
+                if clickVisual(emptyPlayfield, movePointer: true) { traceFlow("dismissed visible skill tooltip; rereading battle") }
+            }
             if recovery.redraw {
                 lastSurfaceRecovery=Date(); recoverSurface()
                 traceFlow("automatic unknown-scene surface redraw; movement released")
@@ -1486,7 +1604,7 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
             stopRun("结算截图未保存，已停止；保留当前结算供恢复")
             return false
         }
-        let record = RunRecord(stage: selectedStage, difficulty: difficultyValues, bossLoot: bossLoot.records, bossEncounters: bossLoot.encounters, date: ISO8601DateFormatter().string(from: Date()),
+        let record = RunRecord(stage: selectedStage, difficulty: festivalSelected ? [] : difficultyValues, bossLoot: bossLoot.records, bossEncounters: bossLoot.encounters, date: ISO8601DateFormatter().string(from: Date()),
                                resultText: observations.map(\.text), chosenCards: chosenCards,
                                codeVersion: buildVersion, origin: runOrigin, flowEvents: flowEvents)
         do {
@@ -1549,12 +1667,17 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if down { webView.keyDown(with: event) } else { webView.keyUp(with: event) }
     }
 
-    private func clickVisual(_ observation: TextObservation, dragFromX: Double? = nil) -> Bool {
+    private func clickVisual(_ observation: TextObservation, dragFromX: Double? = nil, movePointer: Bool = false) -> Bool {
         guard let window, window.isVisible, !window.isMiniaturized else { return false }
         let y = observation.y + observation.height / 2
         let point = CGPoint(x: (observation.x + observation.width / 2) * webView.bounds.width,
                             y: (webView.isFlipped ? 1 - y : y) * webView.bounds.height)
         let location = webView.convert(point, to: nil)
+        if movePointer, let event = NSEvent.mouseEvent(with: .mouseMoved, location: location,
+            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) {
+            webView.mouseMoved(with: event)
+        }
         window.makeFirstResponder(webView)
         let startLocation = dragFromX.map { webView.convert(CGPoint(x:$0 * webView.bounds.width,y:point.y),to:nil) } ?? location
         let types: [NSEvent.EventType] = dragFromX == nil ? [.leftMouseDown,.leftMouseUp] : [.leftMouseDown,.leftMouseDragged,.leftMouseUp]
@@ -1811,6 +1934,13 @@ final class GameWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
                     }
                     self.latestFrame = cgImage
                     self.perception = perception
+                    if self.festivalSelected && scene == .battle {
+                        // The expedition minimap transform is uncalibrated for 洛陽.
+                        self.perception.chests = []
+                        self.perception.magnets = []
+                        self.perception.minimapBoss = nil
+                        self.perception.terrain = nil
+                    }
                     if self.selectedStage == "斐揚森林", scene == .battle {
                         let world = (VisualPosition.read(observations) ?? "")
                             .trimmingCharacters(in:CharacterSet(charactersIn:"()"))

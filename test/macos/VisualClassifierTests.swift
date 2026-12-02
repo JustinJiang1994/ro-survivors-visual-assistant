@@ -114,6 +114,40 @@ import Foundation
   precondition(north.1>0,"Second-floor search follows the observed north passage")
   struct SewerFrame: Decodable { let observations: [TextObservation] }
   let sewerURL=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/sewer-truncated-hud.json")
+  func hostLabel(_ x: Double, _ y: Double) -> TextObservation {
+    TextObservation(text: VisualLanternFestival.host, confidence: 1, x: x, y: y, width: 0.08, height: 0.03)
+  }
+  var crossedFountain = false
+  let festivalPlaza = obs("噴泉廣場")
+  precondition(VisualLanternFestival.approach([festivalPlaza,hostLabel(0.79,0.62)], crossedSouthSide:&crossedFountain) == [1])
+  precondition(VisualLanternFestival.approach([festivalPlaza,hostLabel(0.79,0.91)], crossedSouthSide:&crossedFountain) == [2])
+  precondition(VisualLanternFestival.approach([festivalPlaza,hostLabel(0.60,0.88)], crossedSouthSide:&crossedFountain) == [2])
+  precondition(VisualLanternFestival.approach([festivalPlaza,hostLabel(0.47,0.85)], crossedSouthSide:&crossedFountain) == [13])
+  let captainBelowToolbar = TextObservation(text: "遠征隊長", confidence: 1, x: 0.61, y: 0.70, width: 0.08, height: 0.03)
+  var hiddenHostDetour = false
+  precondition(VisualLanternFestival.approach([festivalPlaza,captainBelowToolbar], crossedSouthSide:&hiddenHostDetour) == [2])
+  precondition(VisualScene.classify([festivalPlaza,obs("燈籠節"),obs("節慶扭蛋"),obs("開始遊戲")]) == .menu)
+  precondition(VisualLanternFestival.isDeparture(["正常","簡單","速度","立即","累積","前往野外"].map(obs)))
+  precondition(!VisualLanternFestival.isDeparture(["敵人數量","敵人傷害","前往野外"].map(obs)))
+  precondition(VisualStage.recognizedName(in: "你在洛陽第1:05分鐘") == VisualLanternFestival.map)
+  let forestStops = try! JSONDecoder().decode([String:[TextObservation]].self, from: Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("macos-forest-stops.json")))
+  precondition(VisualSkillTooltip.isVisible(forestStops["skillTooltip"]!))
+  precondition(!VisualSkillTooltip.isVisible(forestStops["deityReady"]!))
+  precondition(VisualStage.isSelectionPanel(forestStops["expeditionMenu"]!))
+  precondition(!VisualStage.isSelected(forestStops["expeditionMenu"]!, name: "斐揚森林"))
+  let forestDeity = forestStops["deityReady"]!
+  precondition(VisualScene.classify(forestDeity) == .picker)
+  precondition(VisualPickerReadiness.hasReadyCandidates(forestDeity))
+  precondition(VisualPickerReadiness.deityTitles(forestDeity).first?.text == "冰箭術 Deity")
+  precondition(MageCardPolicy.choose(forestDeity) == "冰箭術")
+  precondition(VisualScene.classify(forestDeity.filter { $0.y < 0.85 }) == .picker)
+  precondition(VisualScene.classify(forestStops["deityEntering"]!) == .picker)
+  precondition(!VisualPickerReadiness.hasReadyCandidates(forestStops["deityEntering"]!))
+  for name in ["plazaLoading","forestLoading"] {
+    let loading = forestStops[name]!
+    precondition(VisualScene.classify(loading) == .unknown)
+    precondition(VisualUnknownRecovery.showsLoading(loading))
+  }
   let deityFrame=try! JSONDecoder().decode(SewerFrame.self,from:Data(contentsOf:sewerURL.deletingLastPathComponent().appendingPathComponent("cave-deity-picker.json"))).observations
   precondition(VisualScene.classify(deityFrame) == .picker,"Maintenance update deity selector must not become an unknown loading surface")
   precondition(VisualPickerReadiness.hasReadyCandidates(deityFrame),"Observed wrapped four-card deity picker must be ready without its clipped bottom prompt")

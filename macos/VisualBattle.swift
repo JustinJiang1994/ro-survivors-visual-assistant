@@ -23,12 +23,23 @@ struct BattlePerception: Codable {
     var moonPulseCenter: VisualTarget?
     var moonBellWarningVisible: Bool?
     mutating func anchorScrollingMap(world: [Double], scale: Double) {
-        guard world.count == 2, let player = minimapPlayer else {
-            minimapPlayer = nil; terrain = nil; return
+        let anchor = world.count == 2 ? world.map { 200 + ($0 - 200) * scale } : []
+        guard let player = minimapPlayer, anchor.count == 2 else {
+            // HUD coordinates locate the player even when the minimap marker
+            // is occluded. Unanchored map features have no reliable positions.
+            minimapPlayer = anchor.count == 2 ? VisualMap.target(x: anchor[0], y: anchor[1]) : nil
+            minimapPlayerFromHUD = minimapPlayer != nil
+            minimapNavigationOffset = nil
+            minimapBoss = nil
+            chests = []
+            magnets = []
+            minimapClearance = []
+            terrain = nil
+            return
         }
         let measured = VisualMap.world(player)
-        let dx = 200+(world[0]-200)*scale-measured.x
-        let dy = 200+(world[1]-200)*scale-measured.y
+        let dx = anchor[0]-measured.x
+        let dy = anchor[1]-measured.y
         let sx = dx/2275.4708, sy = -dy/1561.5654
         minimapNavigationOffset = [sx,sy]
         func shifted(_ p: VisualTarget) -> VisualTarget {
@@ -165,6 +176,9 @@ enum VisualMap {
     static let chestSearchOffsets: [(Double,Double)] = [(0,0),(2,0),(2,2),(-2,2),(-2,-2),(4,-2),(4,4),(-4,4),(-4,-4),(6,-4),(6,6),(-6,6),(-6,-6),(8,-6),(8,8),(-8,8),(-8,-8)]
     // Calibrated only from visible HUD coordinates and minimap arrow pixels
     // in the fixed 920x617 content viewport; retained samples have ~3.3-unit RMS.
+    static func target(x: Double, y: Double) -> VisualTarget {
+        VisualTarget(x: (x + 1846.4293) / 2275.4708, y: (493.4274 - y) / 1561.5654, pixels: 0)
+    }
     static func world(_ target: VisualTarget) -> (x: Double, y: Double) {
         (2275.4708*target.x-1846.4293, -1561.5654*target.y+493.4274)
     }
